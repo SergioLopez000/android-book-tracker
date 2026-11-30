@@ -184,3 +184,37 @@ Existing `AuthGateTest` and `AuthGateContentTest` stay green unchanged: the `sig
 - Signed-out graph in `MainActivity` (`SignedOutNavHost`: sign-in and password reset) is passed as the `AuthGate` `signedOut` slot; the root tag `sign_in_screen` stays on the sign-in screen. Route names live in a private object because ktlint (screaming snake case) and detekt (top-level constant pattern) conflict on top-level `const val`.
 - Strings are hardcoded English in the screens (no `values-es` exists). Invalid credentials show one message that never names the field (P6).
 - **[USER]** (2b.3.1): enable the Google and Email/Password providers in the Firebase console and register the SHA-1 (README checklist at slice 5). Not attempted.
+
+## Slice 3a (users rules and `rules-tests` job): 3a.1.1-3a.3.1 complete; 3a.3.2 (commits) left to the orchestrator
+Mode: Strict TDD. All changes uncommitted. Reviewed size: 423 added + 9 deleted = 432 lines (limit 800), excluding openspec and the generated `firebase/package-lock.json` (+1306/-10 from adding `@firebase/rules-unit-testing` and `firebase`).
+
+### TDD Cycle Evidence
+| Task | Test file | Layer | Safety net | RED | GREEN | TRIANGULATE | REFACTOR |
+|------|-----------|-------|------------|-----|-------|-------------|----------|
+| 3a.1.1 / 3a.2.1 | `firebase/tests/users.test.js` | Integration (Firestore emulator) | N/A (new) | Written; suite ran 53 tests (both files), 0 pass, setup failed with `ENOENT firebase/firestore.rules` | 15/15 pass after the rules | unauthenticated read/write/list, unknown top-level and nested paths, owner create/read/list/update/delete, other user read/list/create/update/delete | None needed |
+| 3a.1.2 / 3a.2.1 | `firebase/tests/validation.test.js` | Integration (Firestore emulator) | N/A (new) | Same RED run | 38/38 pass | 300/301 title and author, 5000/5001 review, coverUrl null/2048/2049/non-string, rating 0.5/3.5/5 accepted and 0/0.7/4.3/5.5/6/-1/"4" rejected, int vs fractional vs string epoch day, extra field, each of 7 fields missing, `updatedAt` client timestamp/string rejected | None needed |
+| 3a.1.3 / 3a.2.2 | `scripts/test-rules-ci-config.sh` | Static (workflow and Dependabot text) | N/A (new) | 18 checks failed (no job, gate, Dependabot entry) | 0 failures after `ci.yml` and `dependabot.yml` edits | job shape, no needs/if, `contents: read` only, no `secrets.`, JDK 21, `.nvmrc`, `npm ci`, emulator command, gate needs, Dependabot `/firebase` fields | Moved the job after `e2e-tests` so the e2e comment does not fall inside its body |
+| 3a.2.3 | `scripts/test-e2e-ci-config.sh` | Static | pass at baseline | New assertion "/e2e entry separate from /firebase" failed (1 check) once the `/firebase` entry existed | 0 failures after `update_entry` selects by ecosystem and directory | n/a | `update_entry` shared shape with the new script |
+| 3a.3.1 | `firebase/tests/*.test.js` | Mutation | n/a | n/a | n/a | n/a | n/a |
+
+### Work Unit Evidence
+| Evidence | Value |
+|---|---|
+| Focused test command and result | `cd firebase && JAVA_HOME=/opt/homebrew/opt/openjdk@21/libexec/openjdk.jdk/Contents/Home PATH=~/.nvm/versions/node/v24.22.3/bin:$PATH node_modules/.bin/firebase emulators:exec --only firestore --project demo-libros "npm test"`: 53 tests, 53 pass, 0 fail, exit 0 |
+| Runtime harness | Same command: real Firestore emulator (firebase-tools 15.37.0) with the rules loaded by `initializeTestEnvironment`; no emulator process left running |
+| Rollback boundary | Revert `firebase.json`, `firebase/{firestore.rules,firestore.indexes.json,tests/**}`, the `package.json` and lockfile changes, the `rules-tests` job and `ci-gate.needs` entry in `ci.yml`, the `/firebase` Dependabot entry, `scripts/test-rules-ci-config.sh` and the `update_entry` change in `scripts/test-e2e-ci-config.sh` |
+
+### 3a.3.1 mutation (weakened rule blocks the gate)
+Changed `users/{uid}/books` rules from `isOwner(uid)` to `signedIn()` (read, delete, create, update). `npm test` under the emulator: 53 tests, 48 pass, 5 FAIL (`denies another user reading/listing/creating/updating/deleting`), exit non-zero. Reverted; re-run 53/53 pass.
+
+### Decisions and notes
+- JDK 21 used locally: `/opt/homebrew/opt/openjdk@21/libexec/openjdk.jdk/Contents/Home` (brew `openjdk@21`); it is not registered with `java_home`. CI uses `actions/setup-java@v6` temurin 21. Gradle stays on JDK 17.
+- Test runner: node's built-in `node --test --test-concurrency=1 "tests/*.test.js"` (no extra framework). `@firebase/rules-unit-testing` 6.0.0 requires `firebase` ^13 as a peer and Node >= 24.12, so `firebase` 13.4.0 is pinned and `engines.node` is `>=24.12.0` (`.nvmrc` is 24.22.3).
+- `validBook()` is the field list from the design: `title, author, coverUrl|null, rating, review, dateFinishedEpochDay, updatedAt` (all required, `updatedAt == request.time`). Rating: int or float in 0.5..5 and `rating * 2 == int(rating * 2)`.
+- `firebase.json` lives at the repo root (rules and indexes point into `firebase/`, UI emulator disabled); firebase-tools finds it from `firebase/` upward. `firestore.indexes.json` is empty; the `members` collection-group override is reserved for slice 4a.
+- Only users rules and default deny (`/{document=**}` deny) are present; lists and invites rules are slices 4a/4c.
+- `ci.yml`: `rules-tests` runs `npm ci` and the emulator command in `firebase/`, `permissions: contents: read`, no needs, no `if`, no secrets, Node from `.nvmrc` with the npm cache keyed by `firebase/package-lock.json`; `ci-gate.needs` is now `[unit-tests, secret-scan, rules-tests]`; `report` unchanged (it needs only unit and e2e results). Actions in this repo are pinned by major tag (`@v6`, `@v7`), not SHA, so the new job follows that.
+- Dependabot: npm `/firebase` weekly on Monday to `dev`, prefix `build` with scope, one `firebase` group (`firebase`, `firebase-tools`, `@firebase/*`). Checks live in `scripts/test-rules-ci-config.sh`; `scripts/test-e2e-ci-config.sh` now selects its npm entry by directory.
+- Gates: rules tests 53/53, `test-rules-ci-config.sh`, `test-e2e-ci-config.sh`, `actionlint`, `shellcheck scripts/*.sh`, `test-secrets-contract.sh`, `gitleaks dir .` (no leaks), `./gradlew :app:testDebugUnitTest` all exit 0.
+- Planned commits: (1) `feat(rules): add Firestore users rules and the rules-tests job`: `firebase.json`, `firebase/{firestore.rules,firestore.indexes.json,package.json,package-lock.json,tests/**}`; (2) `ci: gate ci-gate on rules-tests`: `.github/workflows/ci.yml`, `.github/dependabot.yml`, `scripts/test-rules-ci-config.sh`, `scripts/test-e2e-ci-config.sh`.
+- Deviations from design: none.
