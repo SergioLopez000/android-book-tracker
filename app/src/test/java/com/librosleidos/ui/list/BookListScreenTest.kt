@@ -293,4 +293,46 @@ class BookListScreenTest {
         assert(BookListTags.removeButton("7") == "book_list_remove_button_7")
         assert(BookListTags.filter(DateRangeFilter.LAST_YEAR) == "book_list_filter_last_year")
     }
+
+    @Test
+    fun tags_uuidAndSeparatorIds_produceItemAndRemoveTags() {
+        val uuid = "3f2b8c1e-9a4d-4f6b-8e21-5c7d0a9b1234"
+        val snake = dune.copy(id = "a_b-1", title = "Snake")
+        setList(
+            BookListUiState(
+                books = listOf(dune.copy(id = uuid), snake),
+                isLoading = false,
+                isEmpty = false
+            )
+        )
+
+        composeTestRule.onNodeWithTag("book_list_item_$uuid").assertExists()
+        composeTestRule.onNodeWithTag("book_list_remove_button_$uuid").assertExists()
+        composeTestRule.onNodeWithTag("book_list_item_a_b-1").assertExists()
+        composeTestRule.onNodeWithTag("book_list_remove_button_a_b-1").assertExists()
+    }
+
+    @Test
+    fun removeButton_withUuidId_requestsDeleteWithThatId() {
+        val uuid = "3f2b8c1e-9a4d-4f6b-8e21-5c7d0a9b1234"
+        var requested: String? = null
+        composeTestRule.setContent {
+            BookListScreen(
+                state = BookListUiState(
+                    books = listOf(dune.copy(id = uuid)),
+                    isLoading = false,
+                    isEmpty = false
+                ),
+                onSortSelected = {},
+                onMinRatingSelected = {},
+                onDeleteRequested = { requested = it },
+                onDeleteConfirmed = {},
+                onDeleteCancelled = {}
+            )
+        }
+
+        composeTestRule.onNodeWithTag("book_list_remove_button_$uuid").performClick()
+
+        assert(requested == uuid) { "expected delete request for $uuid but was $requested" }
+    }
 }

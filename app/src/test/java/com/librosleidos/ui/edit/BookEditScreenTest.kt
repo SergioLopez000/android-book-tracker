@@ -255,4 +255,30 @@ class BookEditScreenTest {
         setEdit(noOpState)
         composeTestRule.onNodeWithTag("book_edit_search_status").assertDoesNotExist()
     }
+
+    @Test
+    fun notFound_rendersMessageAndBackAction_andInvokesCancel() {
+        var backInvoked = false
+        composeTestRule.setContent {
+            BookEditScreen(
+                state = noOpState.copy(notFound = true),
+                onTitleChanged = {},
+                onAuthorChanged = {},
+                onRatingChanged = {},
+                onReviewChanged = {},
+                onSearchQueryChanged = {},
+                onSearchRequested = {},
+                onResultSelected = {},
+                onSaveRequested = {},
+                onCancelRequested = { backInvoked = true }
+            )
+        }
+
+        composeTestRule.onNodeWithTag(BookEditTags.NOT_FOUND).assertExists()
+        composeTestRule.onNodeWithText("This book could not be found.").assertExists()
+        composeTestRule.onNodeWithTag(BookEditTags.SAVE_BUTTON).assertDoesNotExist()
+        composeTestRule.onNodeWithTag(BookEditTags.NOT_FOUND_BACK_BUTTON).performClick()
+
+        assert(backInvoked) { "expected the back action to invoke onCancelRequested" }
+    }
 }

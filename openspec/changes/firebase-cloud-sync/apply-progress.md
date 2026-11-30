@@ -74,3 +74,17 @@ Reason: with UUID ids, `LIST_ITEM_PATTERN` `^book_list_item_(\d+)$` no longer ma
 | 1b.1.4 / 1b.2.4 | `e2e/src/pages/tags.test.ts` | Unit (`node --test`, Node 24.22.3) | 20/20 before edits | 2 of 20 failed: the string-id pattern and selector source cases | 20/20 after `tags.ts` (`[A-Za-z0-9_-]+`, `item`/`removeButton` take `string`) and `bookList.page.ts` (`itemIdByTitle` returns `string`) | UUID, `a_b-1` and numeric ids accepted; empty, space, dot, wrong prefix rejected; selector equals the pattern source without the capture group | None needed |
 
 Gates: `npm run test:unit` 20/20, `npm run typecheck` exit 0, `bash scripts/test-e2e-ci-config.sh` exit 0. The Appium run itself was not executed locally; the CI `e2e-tests` job is the confirmation.
+
+## Slice 1b (string ids in UI, navigation and e2e tags): 1b.1.1-1b.3.1 complete; 1b.3.2 (commits) left to the orchestrator
+Mode: Strict TDD. All changes uncommitted. 162 added / 2 deleted lines in 8 files (4 production, 4 test), no e2e or lint-baseline changes. Suite: 144 tests, 0 failures (136 before; 8 new).
+
+| Task | Test file | Safety net | RED | GREEN | TRIANGULATE |
+|------|-----------|------------|-----|-------|-------------|
+| 1b.1.1 / 1b.2.2 | `ui/edit/BookEditViewModelTest` | 136/136 | Real RED: compile failed, no `BookEditUiState.notFound` | `notFound` state set when the id is unknown; `onSaveRequested` returns early when `notFound` | unknown id, existing id (no NotFound), save on NotFound writes nothing, save keeps a UUID id |
+| 1b.1.2 / 1b.2.2 | `ui/edit/BookEditScreenTest` | same | Real RED: `NOT_FOUND`, `NOT_FOUND_BACK_BUTTON` tags and `notFound` unresolved | `NotFoundContent` (message + Back) replaces the form; strings hardcoded like the rest of the screens | form and Save absent; Back invokes `onCancelRequested` |
+| 1b.1.3 / 1b.2.3 | `ui/list/BookListViewModelTest`, `BookListScreenTest` | same | No RED possible: slice 1a already moved list code and tags to String; characterization tests pass against existing code | none needed | UUID and `a_b-1` ids produce item/remove tags; remove with a UUID requests delete with that id; VM delete passes the full UUID |
+| 1b.2.1 | (route) | n/a | Slice 1a already implemented the nullable `StringType` edit route and deleted `NO_BOOK_ID`; no new test added (nav glue, covered by the smoke test) | done in 1a | n/a |
+| 1b.3.1 | e2e `tags.test.ts` | 20/20 | n/a | n/a | UUID, hyphen and underscore ids already covered in slice 1a; no e2e files touched |
+
+Gates: `:app:testDebugUnitTest` 144/0, `spotlessCheck`, `:app:lintDebug`, detekt CLI (changed files) all exit 0; e2e `typecheck` exit 0. Appium suite not run locally.
+Design: D11 realized as `notFound: Boolean` on `BookEditUiState` (not a sealed type) to keep the existing data-class shape.

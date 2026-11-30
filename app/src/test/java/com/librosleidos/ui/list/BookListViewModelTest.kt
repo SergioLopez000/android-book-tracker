@@ -186,4 +186,21 @@ class BookListViewModelTest {
             assertEquals(setOf("Recent", "Last Month"), stateYear.books.map { it.title }.toSet())
         }
     }
+
+    @Test
+    fun `deleting a book passes its full string id to the repository`() = runTest {
+        val uuid = "3f2b8c1e-9a4d-4f6b-8e21-5c7d0a9b1234"
+        val repository = FakeBookRepository(seed = listOf(book(1, "Dune", 4.5f, 1).copy(id = uuid)))
+        val vm = viewModel(repository)
+
+        vm.uiState.test {
+            awaitItem()
+            vm.onDeleteRequested(uuid)
+            assertEquals(uuid, awaitItem().pendingDeleteId)
+            vm.onDeleteConfirmed()
+            awaitItem()
+            assertEquals(0, awaitItem().books.size)
+            assertEquals(uuid, repository.lastDeletedId)
+        }
+    }
 }

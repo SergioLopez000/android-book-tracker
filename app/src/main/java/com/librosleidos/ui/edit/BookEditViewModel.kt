@@ -64,7 +64,11 @@ class BookEditViewModel(
     init {
         if (bookId != null) {
             viewModelScope.launch {
-                val book = getBookById(bookId) ?: return@launch
+                val book = getBookById(bookId)
+                if (book == null) {
+                    _uiState.update { it.copy(notFound = true) }
+                    return@launch
+                }
                 _uiState.update {
                     it.copy(
                         id = book.id,
@@ -126,6 +130,7 @@ class BookEditViewModel(
 
     fun onSaveRequested() {
         val current = _uiState.value
+        if (current.notFound) return
         _uiState.update { it.copy(isSaving = true, fieldErrors = emptyMap()) }
         viewModelScope.launch {
             val outcome = saveBook(
