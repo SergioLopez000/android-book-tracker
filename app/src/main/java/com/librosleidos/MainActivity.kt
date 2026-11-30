@@ -20,7 +20,8 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.librosleidos.di.AppContainer
 import com.librosleidos.ui.auth.AuthGate
-import com.librosleidos.ui.auth.SignInScreen
+import com.librosleidos.ui.auth.PasswordResetRoute
+import com.librosleidos.ui.auth.SignInRoute
 import com.librosleidos.ui.e2eRoot
 import com.librosleidos.ui.edit.BookEditRoute
 import com.librosleidos.ui.edit.BookEditViewModel
@@ -55,7 +56,7 @@ class MainActivity : ComponentActivity() {
                     Surface(modifier = Modifier.padding(contentPadding)) {
                         AuthGate(
                             authState = appContainer.authGateway.authState,
-                            signedOut = { SignInScreen() },
+                            signedOut = { SignedOutNavHost(appContainer = appContainer) },
                             signedIn = { LibrosLeidosNavHost(appContainer = appContainer) }
                         )
                     }
@@ -68,6 +69,12 @@ class MainActivity : ComponentActivity() {
         (application as LibrosLeidosApp).activityHolder.release(this)
         super.onDestroy()
     }
+}
+
+// Route names of the signed-out graph (an object: top-level constants clash with detekt naming).
+private object SignedOutRoutes {
+    const val SIGN_IN = "sign_in"
+    const val PASSWORD_RESET = "password_reset"
 }
 
 private const val ROUTE_LIST = "list"
@@ -108,6 +115,27 @@ private fun LibrosLeidosNavHost(appContainer: AppContainer) {
                 viewModel = viewModel,
                 onSaveCompleted = { navController.popBackStack() },
                 onCancelRequested = { navController.popBackStack() }
+            )
+        }
+    }
+}
+
+@Composable
+private fun SignedOutNavHost(appContainer: AppContainer) {
+    val navController = rememberNavController()
+    NavHost(navController = navController, startDestination = SignedOutRoutes.SIGN_IN) {
+        composable(SignedOutRoutes.SIGN_IN) {
+            SignInRoute(
+                factory = appContainer.signInViewModelFactory(),
+                onForgotPasswordRequested = {
+                    navController.navigate(SignedOutRoutes.PASSWORD_RESET)
+                }
+            )
+        }
+        composable(SignedOutRoutes.PASSWORD_RESET) {
+            PasswordResetRoute(
+                factory = appContainer.passwordResetViewModelFactory(initialEmail = ""),
+                onBackRequested = { navController.popBackStack() }
             )
         }
     }
