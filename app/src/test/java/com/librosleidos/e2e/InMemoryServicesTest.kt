@@ -1,0 +1,97 @@
+package com.librosleidos.e2e
+
+import app.cash.turbine.test
+import com.librosleidos.domain.model.AuthState
+import com.librosleidos.domain.model.Book
+import com.librosleidos.domain.model.BookSort
+import com.librosleidos.domain.model.Rating
+import java.time.LocalDate
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Test
+
+/**
+ * The e2e in-memory wiring (spec e2e-testing: Test-Only In-Memory Wiring)
+ * works with no network and no Firebase: it signs in as a synthetic user and
+ * round-trips a book. The classes live in `app/src/e2e` and are compiled into
+ * the unit-test source set so the standard unit-test job covers them.
+ */
+class InMemoryServicesTest {
+
+    private fun book(id: String, title: String = "Dune") = Book(
+        id = id,
+        title = title,
+        author = "Frank Herbert",
+        coverUrl = null,
+        rating = Rating(4.5f),
+        review = "",
+        dateFinished = LocalDate.of(2026, 1, 15)
+    )
+
+    private suspend fun InMemoryBookRepository.allBooks() =
+        observeBooks(BookSort.DATE_FINISHED_DESC, 0f, null).first()
+
+    @Test
+    fun inMemoryAuth_startsSignedInAsTheTestUser() = runTest {
+        val auth = InMemoryAuthGateway()
+
+        assertEquals(AuthState.SignedIn(InMemoryAuthGateway.TEST_UID), auth.authState.first())
+    }
+
+    @Test
+    fun inMemoryAuth_signOutThenSignInAsSwitchesUsers() = runTest {
+        val auth = InMemoryAuthGateway()
+
+        auth.authState.test {
+            assertEquals(AuthState.SignedIn(InMemoryAuthGateway.TEST_UID), awaitItem())
+            auth.signOut()
+            assertEquals(AuthState.SignedOut, awaitItem())
+            auth.signInAs("other-user")
+            assertEquals(AuthState.SignedIn("other-user"), awaitItem())
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun inMemoryAuth_canStartSignedOut() = runTest {
+        val auth = InMemoryAuthGateway(initial = AuthState.SignedOut)
+
+        assertEquals(AuthState.SignedOut, auth.authState.first())
+    }
+
+    @Test
+    fun inMemoryRepository_roundTripsABookWithoutNetwork() = runTest {
+        val repository = InMemoryBookRepository()
+        val saved = book(id = "11111111-aaaa-bbbb-cccc-000000000001")
+
+        repository.save(saved)
+
+        assertEquals(saved, repository.findById(saved.id))
+        assertEquals(listOf(saved), repository.allBooks())
+    }
+
+    @Test
+    fun inMemoryRepository_deleteRemovesTheBookAndUnknownIdsAreNull() = runTest {
+        val repository = InMemoryBookRepository()
+        repository.save(book(id = "a"))
+        repository.save(book(id = "b", title = "Emma"))
+
+        repository.delete("a")
+
+        assertNull(repository.findById("a"))
+        assertEquals(listOf("b"), repository.allBooks().map { it.id })
+    }
+
+    @Test
+    fun inMemoryRepository_saveWithAnExistingIdReplacesTheBook() = runTest {
+        val repository = InMemoryBookRepository()
+        repository.save(book(id = "a", title = "Old"))
+
+        repository.save(book(id = "a", title = "New"))
+
+        assertEquals("New", repository.findById("a")?.title)
+        assertEquals(1, repository.allBooks().size)
+    }
+}

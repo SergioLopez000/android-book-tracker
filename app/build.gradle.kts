@@ -40,12 +40,22 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
         buildConfigField("String", "GOOGLE_BOOKS_API_KEY", "\"$googleBooksApiKey\"")
+
+        // The manifest names its Application through this placeholder so the
+        // e2e build type can swap in E2eApp (design D9).
+        manifestPlaceholders["appClass"] = ".LibrosLeidosApp"
     }
 
     buildTypes {
         release {
             isMinifyEnabled = false
         }
+    }
+
+    sourceSets {
+        // The unit tests compile the in-memory test wiring in src/e2e/java,
+        // so the standard `:app:testDebugUnitTest` run covers it.
+        getByName("test").kotlin.directories.add("src/e2e/java")
     }
 
     compileOptions {

@@ -19,6 +19,8 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.librosleidos.di.AppContainer
+import com.librosleidos.ui.auth.AuthGate
+import com.librosleidos.ui.auth.SignInScreen
 import com.librosleidos.ui.e2eRoot
 import com.librosleidos.ui.edit.BookEditRoute
 import com.librosleidos.ui.edit.BookEditViewModel
@@ -28,9 +30,10 @@ import com.librosleidos.ui.theme.RinconDeLecturaTheme
 
 /**
  * Task 7.2 (design: "Wiring & Integration"). Launcher activity — sets the
- * Compose theme, the app title (top bar), and hosts the two-destination
- * NavHost (list <-> add <-> edit) backed by the [AppContainer] instance
- * owned by [LibrosLeidosApp]. Pure wiring glue (route strings, ViewModel
+ * Compose theme, the app title (top bar), and hosts the NavHost
+ * (list <-> add <-> edit) backed by the [AppContainer] instance owned by
+ * [LibrosLeidosApp]. The NavHost is gated on the auth state: signed out
+ * shows only the sign-in destination (spec user-auth: Sign-In Required). Pure wiring glue (route strings, ViewModel
  * lookups, navigation callback forwarding) with no branching logic —
  * TDD-exempt scaffold, same rule as Phase 1; covered end to end by the
  * runtime-harness smoke test (task 7.3, [MainActivitySmokeTest]).
@@ -48,7 +51,11 @@ class MainActivity : ComponentActivity() {
                     topBar = { TopAppBar(title = { Text(stringResource(R.string.app_name)) }) }
                 ) { contentPadding ->
                     Surface(modifier = Modifier.padding(contentPadding)) {
-                        LibrosLeidosNavHost(appContainer = appContainer)
+                        AuthGate(
+                            authState = appContainer.authGateway.authState,
+                            signedOut = { SignInScreen() },
+                            signedIn = { LibrosLeidosNavHost(appContainer = appContainer) }
+                        )
                     }
                 }
             }
