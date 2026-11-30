@@ -1,6 +1,7 @@
 package com.librosleidos.e2e
 
 import app.cash.turbine.test
+import com.librosleidos.domain.model.AuthResult
 import com.librosleidos.domain.model.AuthState
 import com.librosleidos.domain.model.Book
 import com.librosleidos.domain.model.BookSort
@@ -37,6 +38,27 @@ class InMemoryServicesTest {
     fun inMemoryAuth_startsSignedInAsTheTestUser() = runTest {
         val auth = InMemoryAuthGateway()
 
+        assertEquals(AuthState.SignedIn(InMemoryAuthGateway.TEST_UID), auth.authState.first())
+    }
+
+    @Test
+    fun inMemoryAuth_emailFlowsSignInOfflineAsAUserDerivedFromTheEmail() = runTest {
+        val auth = InMemoryAuthGateway(initial = AuthState.SignedOut)
+
+        assertEquals(AuthResult.Success, auth.signInWithEmail("ana@example.com", "pw"))
+        assertEquals(AuthState.SignedIn("e2e-ana@example.com"), auth.authState.first())
+        auth.signOut()
+        assertEquals(AuthResult.Success, auth.register("bo@example.com", "pw"))
+        assertEquals(AuthState.SignedIn("e2e-bo@example.com"), auth.authState.first())
+    }
+
+    @Test
+    fun inMemoryAuth_googleSignsInAsTheTestUser_andResetKeepsTheStateUntouched() = runTest {
+        val auth = InMemoryAuthGateway(initial = AuthState.SignedOut)
+
+        assertEquals(AuthResult.Success, auth.sendPasswordReset("ana@example.com"))
+        assertEquals(AuthState.SignedOut, auth.authState.first())
+        assertEquals(AuthResult.Success, auth.signInWithGoogle())
         assertEquals(AuthState.SignedIn(InMemoryAuthGateway.TEST_UID), auth.authState.first())
     }
 

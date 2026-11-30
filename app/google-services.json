@@ -16,6 +16,12 @@
         {
           "current_key": "placeholder-not-a-real-api-key"
         }
+      ],
+      "oauth_client": [
+        {
+          "client_id": "000000000000-placeholder.apps.googleusercontent.com",
+          "client_type": 3
+        }
       ]
     }
   ],

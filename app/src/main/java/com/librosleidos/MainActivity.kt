@@ -43,7 +43,9 @@ class MainActivity : ComponentActivity() {
     @OptIn(ExperimentalMaterial3Api::class)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val appContainer = (application as LibrosLeidosApp).container
+        val app = application as LibrosLeidosApp
+        app.activityHolder.attach(this)
+        val appContainer = app.container
         setContent {
             RinconDeLecturaTheme {
                 Scaffold(
@@ -60,6 +62,11 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    override fun onDestroy() {
+        (application as LibrosLeidosApp).activityHolder.release(this)
+        super.onDestroy()
     }
 }
 
