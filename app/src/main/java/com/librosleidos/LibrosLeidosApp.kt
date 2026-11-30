@@ -1,8 +1,11 @@
 package com.librosleidos
 
 import android.app.Application
+import com.librosleidos.data.firebase.CredentialManagerGoogleProvider
 import com.librosleidos.data.firebase.FirebaseAuthGateway
 import com.librosleidos.data.firebase.FirebaseAuthRemote
+import com.librosleidos.data.firebase.GoogleCredentialSource
+import com.librosleidos.di.ActivityHolder
 import com.librosleidos.di.AppContainer
 import com.librosleidos.di.CloudServices
 
@@ -19,9 +22,20 @@ import com.librosleidos.di.CloudServices
  */
 open class LibrosLeidosApp : Application() {
 
+    /** The foreground activity, needed by the Google account chooser. */
+    val activityHolder = ActivityHolder()
+
     val container: AppContainer by lazy { AppContainer(this, cloudServices()) }
 
     /** The real Firebase-backed services; overridden by test applications. */
-    open fun cloudServices(): CloudServices =
-        CloudServices(auth = FirebaseAuthGateway(FirebaseAuthRemote()))
+    open fun cloudServices(): CloudServices {
+        val remote = FirebaseAuthRemote()
+        val googleProvider = CredentialManagerGoogleProvider(
+            serverClientId = getString(R.string.default_web_client_id),
+            activityContext = { activityHolder.current }
+        )
+        return CloudServices(
+            auth = FirebaseAuthGateway(remote, GoogleCredentialSource(googleProvider, remote))
+        )
+    }
 }
