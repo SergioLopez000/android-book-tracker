@@ -3,6 +3,7 @@ package com.librosleidos
 import com.librosleidos.di.CloudServices
 import com.librosleidos.e2e.InMemoryAuthGateway
 import com.librosleidos.e2e.InMemoryBookRepository
+import com.librosleidos.e2e.InMemoryLocalCache
 
 /**
  * Application of the `e2e` build type only (design D9), selected through
@@ -12,8 +13,12 @@ import com.librosleidos.e2e.InMemoryBookRepository
  */
 class E2eApp : LibrosLeidosApp() {
 
-    override fun cloudServices(): CloudServices = CloudServices(
-        auth = InMemoryAuthGateway(),
-        bookRepository = InMemoryBookRepository()
-    )
+    override fun cloudServices(): CloudServices {
+        val books = InMemoryBookRepository()
+        return CloudServices(
+            auth = InMemoryAuthGateway(),
+            bookRepository = books,
+            localCache = InMemoryLocalCache(books)
+        )
+    }
 }

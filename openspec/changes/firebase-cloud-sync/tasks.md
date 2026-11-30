@@ -236,8 +236,8 @@ Start: Room is the source of truth. End: Firestore is the source of truth throug
 - [x] 3b.1.1 RED: `test/data/firebase/BookMapperTest.kt`: domain to map DTO and back; null `coverUrl`; `updatedAt` handling; unknown extra fields ignored on read. Spec: CBS Per-User Book Storage; D1.
 - [x] 3b.1.2 RED: `test/data/firebase/FirestoreBookRepositoryTest.kt` with a fake `BooksRemote`: observe emits through `filterAndSort`; `save` and `delete` fire-and-forget (return before the fake completes the ack); a failure listener logs and does not throw; last-write-wins (later `updatedAt` replaces). Spec: CBS Offline Read and Non-Blocking Write, Last-Write-Wins, Client-Side Filter and Sort, Storage Behind a Port; D3, D4.
 - [x] 3b.1.3 RED: `test/data/firebase/UidScopedRepositoryTest.kt`: `authState.flatMapLatest` re-subscribes on sign-in as user A then user B (no data of A visible for B); signed-out emits an empty list. Spec: CBS Per-User Book Storage, Multi-Device Sync; D5.
-- [ ] 3b.1.4 RED: `test/domain/usecase/SignOutUseCaseTest.kt`: pending writes resolve within 3 s then `signOut()`, `terminate()`, `clearPersistence()` in that order; timeout returns `PendingWritesWouldBeLost`; confirm proceeds anyway; cancel keeps the session; clear failure surfaces. Spec: UA Sign-Out Clears Local Cache; D6.
-- [ ] 3b.1.5 RED: `test/ui/account/SignOutViewModelTest.kt` and a screen test for the warning dialog text. Spec: UA Sign-Out Clears Local Cache; P4.
+- [x] 3b.1.4 RED: `test/domain/usecase/SignOutUseCaseTest.kt`: pending writes resolve within 3 s then `signOut()`, `terminate()`, `clearPersistence()` in that order; timeout returns `PendingWritesWouldBeLost`; confirm proceeds anyway; cancel keeps the session; clear failure surfaces. Spec: UA Sign-Out Clears Local Cache; D6.
+- [x] 3b.1.5 RED: `test/ui/account/SignOutViewModelTest.kt` and a screen test for the warning dialog text. Spec: UA Sign-Out Clears Local Cache; P4.
 - [x] 3b.1.6 RED: `test/di/AppContainerTest.kt`: the default container wires the Firestore repository; the e2e services still wire the in-memory repository. Spec: CBS Storage Behind a Port; E2E Test-Only In-Memory Wiring; D9.
 
 ### 3b.2 GREEN
@@ -245,13 +245,13 @@ Start: Room is the source of truth. End: Firestore is the source of truth throug
 - [x] 3b.2.1 GREEN: `BooksRemote`, DTO, mapper, `FirestoreBookRepository` (one listener per collection; path `users/{uid}/books`; `set` and `delete` not awaited). Spec: CBS Per-User Book Storage, Non-Blocking Write; D1, D3, D4.
 - [x] 3b.2.2 GREEN: `FirestoreBooksRemote` (real SDK, persistence enabled, App Check providers: Play Integrity in release, debug provider in debug/e2e). Spec: CBS Offline Read; FSR App Check Enforcement; D15.
 - [x] 3b.2.3 GREEN: uid-scoped repository via `flatMapLatest`; `AppContainer` switches default services to cloud. Spec: CBS Per-User Book Storage; D5.
-- [ ] 3b.2.4 GREEN: `SignOutUseCase`, VM, warning dialog, sign-out action in the list screen. Spec: UA Sign-Out Clears Local Cache; D6.
+- [x] 3b.2.4 GREEN: `SignOutUseCase`, VM, warning dialog, sign-out action in the list screen. Spec: UA Sign-Out Clears Local Cache; D6.
 - [x] 3b.2.5 GREEN: Firestore adapter integration tests against the emulator (JVM, `FirestoreEmulatorIT`, run only in the emulator step): user A cannot read B's books through the adapter; offline write visible from cache. Gated behind a Gradle property so default `testDebugUnitTest` stays emulator-free. Spec: CBS Multi-Device Sync, Offline Read and Non-Blocking Write; FSR Personal Book Access.
 
 ### 3b.3 TRIANGULATE and commit
 
-- [ ] 3b.3.1 TRIANGULATE (part 1 cases done: rapid sign-in as A then B, user switch, offline write visible from cache; pending with part 2: rapid sign-in/out/in, switch with unsynced writes of the previous user, sign-out while offline, final gate run, **[USER]** check): rapid sign-in/out/in, a user switch with unsynced writes of the previous user, sign-out while offline. Run `./gradlew :app:testDebugUnitTest spotlessCheck detekt` and the e2e suite on `assembleE2e`. **[USER]** with the real `google-services.json` in `app/src/debug/`: verify two devices see the same books and offline read/write on a device (manual check for the success criteria). Spec: CBS Multi-Device Sync.
-- [ ] 3b.3.2 Commit (two units): `feat(data): store books in Firestore behind the BookRepository port`, `feat(auth): clear the local cache on sign-out with an unsynced-write warning`.
+- [ ] 3b.3.1 TRIANGULATE (all automated cases and the gate run done: rapid sign-in as A then B, user switch, offline write visible from cache, rapid sign-in/out/in, switch with unsynced writes of the previous user, sign-out while offline; only the **[USER]** two-device check is open): rapid sign-in/out/in, a user switch with unsynced writes of the previous user, sign-out while offline. Run `./gradlew :app:testDebugUnitTest spotlessCheck detekt` and the e2e suite on `assembleE2e`. **[USER]** with the real `google-services.json` in `app/src/debug/`: verify two devices see the same books and offline read/write on a device (manual check for the success criteria). Spec: CBS Multi-Device Sync.
+- [x] 3b.3.2 Commit (two units): `feat(data): store books in Firestore behind the BookRepository port`, `feat(auth): clear the local cache on sign-out with an unsynced-write warning`.
 
 ---
 

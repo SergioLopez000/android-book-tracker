@@ -116,4 +116,19 @@ class InMemoryServicesTest {
         assertEquals("New", repository.findById("a")?.title)
         assertEquals(1, repository.allBooks().size)
     }
+
+    @Test
+    fun inMemoryCache_signOutKeepsTheBooksUntilItIsClearedThenEmptiesThem() = runTest {
+        val repository = InMemoryBookRepository()
+        repository.save(book(id = "a"))
+        repository.save(book(id = "b", title = "Emma"))
+        val cache = InMemoryLocalCache(repository)
+
+        cache.awaitPendingWrites()
+        cache.terminate()
+        assertEquals(listOf("a", "b"), repository.allBooks().map { it.id }.sorted())
+        cache.clearPersistence()
+
+        assertEquals(emptyList<Book>(), repository.allBooks())
+    }
 }

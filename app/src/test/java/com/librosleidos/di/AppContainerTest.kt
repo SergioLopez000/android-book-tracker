@@ -6,6 +6,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.google.firebase.FirebaseApp
 import com.librosleidos.E2eApp
 import com.librosleidos.LibrosLeidosApp
+import com.librosleidos.data.firebase.FirestoreLocalCache
 import com.librosleidos.data.firebase.UidScopedBookRepository
 import com.librosleidos.e2e.InMemoryBookRepository
 import org.junit.Assert.assertTrue
@@ -38,6 +39,13 @@ class AppContainerTest {
         val container = AppContainer(context, app.cloudServices())
 
         assertTrue(container.bookRepository is UidScopedBookRepository)
+    }
+
+    @Test
+    fun `the default services clear the Firestore cache on sign-out`() {
+        val app = context as LibrosLeidosApp
+
+        assertTrue(app.cloudServices().localCache is FirestoreLocalCache)
     }
 
     @Test

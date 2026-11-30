@@ -33,4 +33,9 @@ class InMemoryBookRepository : BookRepository {
     override suspend fun delete(id: String) {
         books.value = books.value.filter { it.id != id }
     }
+
+    /** Forgets every book, as clearing the real cache does on sign-out. */
+    fun clear() {
+        books.value = emptyList()
+    }
 }

@@ -3,8 +3,6 @@ package com.librosleidos.data.firebase
 import android.util.Log
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
-import com.google.firebase.firestore.FirebaseFirestoreSettings
-import com.google.firebase.firestore.PersistentCacheSettings
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
@@ -16,10 +14,13 @@ import kotlinx.coroutines.flow.callbackFlow
  * by `FirestoreEmulatorIT` against the Firestore emulator. The SDK is touched
  * only on first use so building the app graph never opens the cache.
  */
-class FirestoreBooksRemote(firestore: () -> FirebaseFirestore = ::persistentFirestore) :
+class FirestoreBooksRemote(private val store: PersistentFirestore = PersistentFirestore()) :
     BooksRemote {
 
-    private val db by lazy(firestore)
+    constructor(firestore: () -> FirebaseFirestore) : this(PersistentFirestore(firestore))
+
+    // Looked up on every use: sign-out terminates the instance and the next sign-in needs a new one.
+    private val db get() = store.get()
 
     override fun observe(collection: String): Flow<List<RemoteBook>> = callbackFlow {
         val registration = db.collection(collection).addSnapshotListener { snapshot, error ->
@@ -51,11 +52,4 @@ class FirestoreBooksRemote(firestore: () -> FirebaseFirestore = ::persistentFire
     private companion object {
         const val TAG = "FirestoreBooksRemote"
     }
-}
-
-/** The shared instance with the persistent local cache enabled explicitly. */
-private fun persistentFirestore(): FirebaseFirestore = FirebaseFirestore.getInstance().apply {
-    firestoreSettings = FirebaseFirestoreSettings.Builder()
-        .setLocalCacheSettings(PersistentCacheSettings.newBuilder().build())
-        .build()
 }

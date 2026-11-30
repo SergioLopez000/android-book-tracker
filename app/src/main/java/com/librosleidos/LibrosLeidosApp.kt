@@ -7,7 +7,9 @@ import com.librosleidos.data.firebase.FirebaseAuthGateway
 import com.librosleidos.data.firebase.FirebaseAuthRemote
 import com.librosleidos.data.firebase.FirestoreBookRepository
 import com.librosleidos.data.firebase.FirestoreBooksRemote
+import com.librosleidos.data.firebase.FirestoreLocalCache
 import com.librosleidos.data.firebase.GoogleCredentialSource
+import com.librosleidos.data.firebase.PersistentFirestore
 import com.librosleidos.data.firebase.UidScopedBookRepository
 import com.librosleidos.data.firebase.appCheckProviderFactory
 import com.librosleidos.di.ActivityHolder
@@ -41,9 +43,11 @@ open class LibrosLeidosApp : Application() {
             activityContext = { activityHolder.current }
         )
         val auth = FirebaseAuthGateway(remote, GoogleCredentialSource(googleProvider, remote))
-        val booksRemote = FirestoreBooksRemote()
+        val firestore = PersistentFirestore()
+        val booksRemote = FirestoreBooksRemote(firestore)
         return CloudServices(
             auth = auth,
+            localCache = FirestoreLocalCache(firestore),
             bookRepository = UidScopedBookRepository(auth.authState) { uid ->
                 FirestoreBookRepository(booksRemote, "users/$uid/books")
             }
