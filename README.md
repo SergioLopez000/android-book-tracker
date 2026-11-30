@@ -108,14 +108,14 @@ Con el móvil conectado y la Depuración USB activa, ejecuta:
 ```
 
 ### 5. Pruebas end-to-end (Appium)
-La suite `e2e/` maneja el APK de depuración en un emulador con Appium 3.9.1 + WebdriverIO 10.2.0 mediante Page Objects. Los datos son sintéticos y no necesita red. Solo el APK de depuración expone los tags de prueba como `resource-id`.
+La suite `e2e/` maneja el APK del build type `e2e` en un emulador con Appium 3.9.1 + WebdriverIO 10.2.0 mediante Page Objects. Los datos son sintéticos y no necesita red: ese build sustituye la autenticación y el almacenamiento de libros por implementaciones en memoria y arranca con un usuario sintético ya autenticado. Solo los builds de depuración y `e2e` exponen los tags de prueba como `resource-id`.
 ```bash
 nvm install && nvm use          # lee .nvmrc (Node 24.22.3)
-./gradlew :app:assembleDebug
+./gradlew :app:assembleE2e
 cd e2e && npm ci
 npm run e2e                     # con un emulador o dispositivo conectado
 ```
-`E2E_APK_PATH=/ruta/app.apk npm run e2e` instala otro APK en lugar de `app/build/outputs/apk/debug/app-debug.apk`. Los resultados quedan en `e2e/allure-results` (JSON, con captura de pantalla solo en las pruebas fallidas). Más detalle en `e2e/README.md`.
+`E2E_APK_PATH=/ruta/app.apk npm run e2e` instala otro APK en lugar de `app/build/outputs/apk/e2e/app-e2e.apk`. Los resultados quedan en `e2e/allure-results` (JSON, con captura de pantalla solo en las pruebas fallidas). Más detalle en `e2e/README.md`.
 
 ---
 

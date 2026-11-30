@@ -50,11 +50,20 @@ android {
         release {
             isMinifyEnabled = false
         }
+        // Debug-like build for the Appium suite (design D9): same application
+        // id and signing, but E2eApp wires in-memory auth and books, so the
+        // suite runs offline and signed in. `assembleE2e` builds its APK.
+        create("e2e") {
+            initWith(getByName("debug"))
+            manifestPlaceholders["appClass"] = ".E2eApp"
+        }
     }
 
     sourceSets {
-        // The unit tests compile the in-memory test wiring in src/e2e/java,
-        // so the standard `:app:testDebugUnitTest` run covers it.
+        // e2e reuses the debug-only sources (the real `e2eRoot`)...
+        getByName("e2e").kotlin.directories.add("src/debug/java")
+        // ...and the unit tests compile the e2e wiring, so the standard
+        // `:app:testDebugUnitTest` run covers it without a separate task.
         getByName("test").kotlin.directories.add("src/e2e/java")
     }
 
