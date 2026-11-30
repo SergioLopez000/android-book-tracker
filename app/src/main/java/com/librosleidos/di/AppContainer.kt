@@ -62,7 +62,8 @@ class AppContainer(context: Context, cloudServices: CloudServices) {
         ).fallbackToDestructiveMigration(dropAllTables = true).build()
     }
 
-    private val bookRepository: BookRepository =
+    /** The book store: the cloud services' own, or Room when they bring none. */
+    val bookRepository: BookRepository =
         cloudServices.bookRepository ?: BookRepositoryImpl(database.bookDao())
 
     private val httpClient = HttpUrlConnectionClient()

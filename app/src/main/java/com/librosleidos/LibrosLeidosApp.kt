@@ -1,10 +1,15 @@
 package com.librosleidos
 
 import android.app.Application
+import com.google.firebase.appcheck.FirebaseAppCheck
 import com.librosleidos.data.firebase.CredentialManagerGoogleProvider
 import com.librosleidos.data.firebase.FirebaseAuthGateway
 import com.librosleidos.data.firebase.FirebaseAuthRemote
+import com.librosleidos.data.firebase.FirestoreBookRepository
+import com.librosleidos.data.firebase.FirestoreBooksRemote
 import com.librosleidos.data.firebase.GoogleCredentialSource
+import com.librosleidos.data.firebase.UidScopedBookRepository
+import com.librosleidos.data.firebase.appCheckProviderFactory
 import com.librosleidos.di.ActivityHolder
 import com.librosleidos.di.AppContainer
 import com.librosleidos.di.CloudServices
@@ -29,13 +34,19 @@ open class LibrosLeidosApp : Application() {
 
     /** The real Firebase-backed services; overridden by test applications. */
     open fun cloudServices(): CloudServices {
+        FirebaseAppCheck.getInstance().installAppCheckProviderFactory(appCheckProviderFactory())
         val remote = FirebaseAuthRemote()
         val googleProvider = CredentialManagerGoogleProvider(
             serverClientId = getString(R.string.default_web_client_id),
             activityContext = { activityHolder.current }
         )
+        val auth = FirebaseAuthGateway(remote, GoogleCredentialSource(googleProvider, remote))
+        val booksRemote = FirestoreBooksRemote()
         return CloudServices(
-            auth = FirebaseAuthGateway(remote, GoogleCredentialSource(googleProvider, remote))
+            auth = auth,
+            bookRepository = UidScopedBookRepository(auth.authState) { uid ->
+                FirestoreBookRepository(booksRemote, "users/$uid/books")
+            }
         )
     }
 }

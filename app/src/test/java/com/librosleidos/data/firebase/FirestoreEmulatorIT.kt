@@ -1,0 +1,196 @@
+package com.librosleidos.data.firebase
+
+import android.content.Context
+import android.os.Looper
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.google.firebase.FirebaseApp
+import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.FirebaseFirestoreSettings
+import com.google.firebase.firestore.MemoryCacheSettings
+import com.google.firebase.firestore.Source
+import com.librosleidos.domain.model.AuthState
+import com.librosleidos.domain.model.Book
+import com.librosleidos.domain.model.BookSort
+import com.librosleidos.domain.model.Rating
+import java.time.LocalDate
+import java.util.UUID
+import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.tasks.await
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+
+/**
+ * Integration tests of the Firestore adapter against the Firebase emulators
+ * (specs cloud-book-sync "Per-User Book Storage", "Multi-Device Sync", "Offline
+ * Read and Non-Blocking Write"; firestore-security-rules "Personal Book Access").
+ * The emulator loads `firebase/firestore.rules`, so a write the rules reject
+ * shows up as a missing document.
+ *
+ * Skipped unless both emulator hosts are set, which `firebase emulators:exec
+ * --only firestore,auth` does, so the default `:app:testDebugUnitTest` stays
+ * emulator-free. Run it with `scripts/run-firestore-adapter-it.sh`.
+ */
+@RunWith(AndroidJUnit4::class)
+@Config(sdk = [34])
+class FirestoreEmulatorIT {
+    private val firestoreHost: String? = System.getenv("FIRESTORE_EMULATOR_HOST")
+    private val authHost: String? = System.getenv("FIREBASE_AUTH_EMULATOR_HOST")
+
+    private lateinit var auth: FirebaseAuth
+    private lateinit var db: FirebaseFirestore
+    private val authState = MutableStateFlow<AuthState>(AuthState.SignedOut)
+    private val remote by lazy { FirestoreBooksRemote { db } }
+    private val repository by lazy {
+        UidScopedBookRepository(authState) { uid ->
+            FirestoreBookRepository(remote, "users/$uid/books")
+        }
+    }
+
+    @Before
+    fun connectToTheEmulators() {
+        assumeTrue(
+            "needs the Firestore and Auth emulators",
+            firestoreHost != null && authHost != null
+        )
+        val context: Context = ApplicationProvider.getApplicationContext()
+        val options = (FirebaseApp.initializeApp(context) ?: FirebaseApp.getInstance()).options
+        // A named app per test: settings and emulator hosts are fixed once an instance is used.
+        val app = FirebaseApp.initializeApp(context, options, UUID.randomUUID().toString())
+        auth =
+            FirebaseAuth.getInstance(app).apply {
+                useEmulator(authHost!!.substringBefore(":"), authHost.substringAfter(":").toInt())
+            }
+        db = FirebaseFirestore.getInstance(app).apply {
+            useEmulator(
+                firestoreHost!!.substringBefore(":"),
+                firestoreHost.substringAfter(":").toInt()
+            )
+            firestoreSettings = FirebaseFirestoreSettings.Builder()
+                .setLocalCacheSettings(MemoryCacheSettings.newBuilder().build())
+                .build()
+        }
+    }
+
+    /**
+     * The SDKs complete callbacks on the main looper, which Robolectric pauses, so
+     * the test thread drains it while the coroutine runs on another thread.
+     */
+    private fun <T> await(block: suspend () -> T): T {
+        val result = CoroutineScope(Dispatchers.Default).async { block() }
+        val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(TIMEOUT_SECONDS)
+        while (!result.isCompleted) {
+            check(System.nanoTime() < deadline) { "Timed out waiting for the emulator" }
+            shadowOf(Looper.getMainLooper()).idle()
+            Thread.sleep(POLL_MILLIS)
+        }
+        shadowOf(Looper.getMainLooper()).idle()
+        @Suppress("OPT_IN_USAGE")
+        return result.getCompleted()
+    }
+
+    private fun signUp(): String {
+        val user = await {
+            auth.createUserWithEmailAndPassword(
+                "${UUID.randomUUID()}@example.com",
+                "secret-123"
+            ).await()
+        }.user
+        authState.value = AuthState.SignedIn(user!!.uid)
+        return user.uid
+    }
+
+    private fun book(title: String) = Book(
+        id = UUID.randomUUID().toString(),
+        title = title,
+        author = "Author",
+        coverUrl = null,
+        rating = Rating(4.5f),
+        review = "Review",
+        dateFinished = LocalDate.of(2024, 3, 15)
+    )
+
+    private fun observed() = await {
+        repository.observeBooks(BookSort.DATE_FINISHED_DESC, 0.5f, null).first()
+    }
+
+    private fun existsOnServer(uid: String, id: String) =
+        await { db.document("users/$uid/books/$id").get(Source.SERVER).await() }
+
+    private fun flush() = await { db.waitForPendingWrites().await() }
+
+    @Test
+    fun aSavedBookIsAcceptedByTheRulesAndStoredWithAServerTimestamp() {
+        val uid = signUp()
+        val dune = book("Dune")
+
+        await { repository.save(dune) }
+        flush()
+
+        val stored = existsOnServer(uid, dune.id)
+        assertTrue("the rules rejected the write", stored.exists())
+        assertEquals("Dune", stored.getString("title"))
+        assertNotNull(stored.getTimestamp("updatedAt"))
+        assertEquals(listOf(dune), observed())
+    }
+
+    @Test
+    fun aUserNeverSeesAnotherUsersBooks() {
+        val uidA = signUp()
+        val ofA = book("Only A")
+        await { repository.save(ofA) }
+        flush()
+        assertTrue(existsOnServer(uidA, ofA.id).exists())
+
+        signUp()
+        assertEquals(emptyList<Book>(), observed())
+        val ofB = book("Only B")
+        await { repository.save(ofB) }
+        flush()
+        assertEquals(listOf(ofB), observed())
+
+        val readingAsOther = FirestoreBookRepository(remote, "users/$uidA/books")
+        val emissions =
+            await { readingAsOther.observeBooks(BookSort.DATE_FINISHED_DESC, 0.5f, null).toList() }
+        assertEquals(
+            "the rules must deny reading another user's collection",
+            emptyList<List<Book>>(),
+            emissions
+        )
+    }
+
+    @Test
+    fun anOfflineWriteIsVisibleFromTheCacheAndUploadedOnReconnect() {
+        val uid = signUp()
+        val emma = book("Emma")
+        await { db.disableNetwork().await() }
+
+        await { repository.save(emma) }
+
+        assertEquals(listOf(emma), observed())
+        await { db.enableNetwork().await() }
+        flush()
+        assertTrue(existsOnServer(uid, emma.id).exists())
+        assertFalse(observed().isEmpty())
+    }
+
+    private companion object {
+        const val TIMEOUT_SECONDS = 30L
+        const val POLL_MILLIS = 10L
+    }
+}
