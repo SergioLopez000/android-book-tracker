@@ -3,6 +3,7 @@ package com.librosleidos
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Scaffold
@@ -19,6 +20,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.librosleidos.di.AppContainer
+import com.librosleidos.ui.account.SignOutRoute
 import com.librosleidos.ui.auth.AuthGate
 import com.librosleidos.ui.auth.PasswordResetRoute
 import com.librosleidos.ui.auth.SignInRoute
@@ -92,11 +94,15 @@ private fun LibrosLeidosNavHost(appContainer: AppContainer) {
         composable(ROUTE_LIST) {
             val viewModel: BookListViewModel =
                 viewModel(factory = appContainer.bookListViewModelFactory())
-            BookListRoute(
-                viewModel = viewModel,
-                onAddRequested = { navController.navigate(editRoute(null)) },
-                onBookClicked = { id -> navController.navigate(editRoute(id)) }
-            )
+            Column {
+                SignOutRoute(factory = appContainer.signOutViewModelFactory())
+                BookListRoute(
+                    viewModel = viewModel,
+                    onAddRequested = { navController.navigate(editRoute(null)) },
+                    onBookClicked = { id -> navController.navigate(editRoute(id)) },
+                    modifier = Modifier.weight(1f)
+                )
+            }
         }
         composable(
             route = "$ROUTE_EDIT?$ARG_BOOK_ID={$ARG_BOOK_ID}",

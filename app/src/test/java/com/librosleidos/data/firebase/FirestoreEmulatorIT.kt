@@ -9,6 +9,7 @@ import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.FirebaseFirestoreSettings
 import com.google.firebase.firestore.MemoryCacheSettings
+import com.google.firebase.firestore.PersistentCacheSettings
 import com.google.firebase.firestore.Source
 import com.librosleidos.domain.model.AuthState
 import com.librosleidos.domain.model.Book
@@ -53,6 +54,7 @@ class FirestoreEmulatorIT {
     private val authHost: String? = System.getenv("FIREBASE_AUTH_EMULATOR_HOST")
 
     private lateinit var auth: FirebaseAuth
+    private lateinit var app: FirebaseApp
     private lateinit var db: FirebaseFirestore
     private val authState = MutableStateFlow<AuthState>(AuthState.SignedOut)
     private val remote by lazy { FirestoreBooksRemote { db } }
@@ -71,20 +73,28 @@ class FirestoreEmulatorIT {
         val context: Context = ApplicationProvider.getApplicationContext()
         val options = (FirebaseApp.initializeApp(context) ?: FirebaseApp.getInstance()).options
         // A named app per test: settings and emulator hosts are fixed once an instance is used.
-        val app = FirebaseApp.initializeApp(context, options, UUID.randomUUID().toString())
+        app = FirebaseApp.initializeApp(context, options, UUID.randomUUID().toString())
         auth =
             FirebaseAuth.getInstance(app).apply {
                 useEmulator(authHost!!.substringBefore(":"), authHost.substringAfter(":").toInt())
             }
-        db = FirebaseFirestore.getInstance(app).apply {
-            useEmulator(
-                firestoreHost!!.substringBefore(":"),
-                firestoreHost.substringAfter(":").toInt()
+        db = openFirestore(persistent = false)
+    }
+
+    private fun openFirestore(persistent: Boolean) = FirebaseFirestore.getInstance(app).apply {
+        useEmulator(
+            firestoreHost!!.substringBefore(":"),
+            firestoreHost.substringAfter(":").toInt()
+        )
+        firestoreSettings = FirebaseFirestoreSettings.Builder()
+            .setLocalCacheSettings(
+                if (persistent) {
+                    PersistentCacheSettings.newBuilder().build()
+                } else {
+                    MemoryCacheSettings.newBuilder().build()
+                }
             )
-            firestoreSettings = FirebaseFirestoreSettings.Builder()
-                .setLocalCacheSettings(MemoryCacheSettings.newBuilder().build())
-                .build()
-        }
+            .build()
     }
 
     /**
@@ -188,6 +198,33 @@ class FirestoreEmulatorIT {
         assertTrue(existsOnServer(uid, emma.id).exists())
         assertFalse(observed().isEmpty())
     }
+
+    @Test
+    fun signOutClearsTheLocalCacheSoTheNextUserCannotReadIt() {
+        db = openFirestore(persistent = true)
+        val uid = signUp()
+        val dune = book("Dune")
+        await { repository.save(dune) }
+        flush()
+        assertTrue("the book is cached", cachedBook(db, uid, dune.id))
+        val cache = FirestoreLocalCache(PersistentFirestore { db })
+
+        await {
+            cache.awaitPendingWrites()
+            cache.terminate()
+            cache.clearPersistence()
+        }
+
+        assertFalse(
+            "the cache was cleared",
+            cachedBook(openFirestore(persistent = true), uid, dune.id)
+        )
+    }
+
+    private fun cachedBook(firestore: FirebaseFirestore, uid: String, id: String): Boolean =
+        runCatching {
+            await { firestore.document("users/$uid/books/$id").get(Source.CACHE).await() }
+        }.getOrNull()?.exists() == true
 
     private companion object {
         const val TIMEOUT_SECONDS = 30L

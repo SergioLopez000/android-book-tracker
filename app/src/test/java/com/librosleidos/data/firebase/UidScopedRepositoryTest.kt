@@ -113,4 +113,38 @@ class UidScopedRepositoryTest {
             }.exceptionOrNull() is IllegalStateException
         )
     }
+
+    @Test
+    fun `rapid sign-in, sign-out and sign-in ends on the last user's books only`() = runTest {
+        saveAs("a", "a1")
+        saveAs("b", "b1")
+        auth.value = AuthState.SignedOut
+
+        repository.observeBooks(everything, 0.5f, null).test {
+            assertEquals(emptyList<Book>(), awaitItem())
+            auth.value = AuthState.SignedIn("a")
+            auth.value = AuthState.SignedOut
+            auth.value = AuthState.SignedIn("b")
+            assertEquals(listOf("b1"), expectMostRecentItem().map { it.id })
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `unsynced writes of the previous user stay in their collection after a user switch`() =
+        runTest {
+            saveAs("a", "a1")
+            assertEquals("a1 is still waiting for the server", 1, remote.pendingWrites)
+
+            saveAs("b", "b1")
+
+            repository.observeBooks(everything, 0.5f, null).test {
+                assertEquals(listOf("b1"), awaitItem().map { it.id })
+                auth.value = AuthState.SignedIn("a")
+                assertEquals(listOf("a1"), awaitItem().map { it.id })
+                cancelAndIgnoreRemainingEvents()
+            }
+            assertEquals(listOf("a1"), remote.idsIn("users/a/books"))
+            assertEquals(listOf("b1"), remote.idsIn("users/b/books"))
+        }
 }
