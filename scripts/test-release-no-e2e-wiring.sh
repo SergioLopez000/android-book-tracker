@@ -64,6 +64,21 @@ if [[ -z "$(hits_in "$e2e_classes")" ]]; then
   fail "positive control: the e2e classes do not contain the wiring"
 fi
 
+# --- App Check: only debug-like variants may carry the debug provider (spec FSR App Check Enforcement) ---
+appcheck_debug="DebugAppCheckProviderFactory"
+if grep -rlq "$appcheck_debug" "$kotlinc_out/release/compileReleaseKotlin/classes" 2>/dev/null; then
+  fail "release registers the App Check debug provider"
+fi
+for variant in debug e2e; do
+  title="$(tr '[:lower:]' '[:upper:]' <<<"${variant:0:1}")${variant:1}"
+  if ! grep -rlq "$appcheck_debug" "$kotlinc_out/$variant/compile${title}Kotlin/classes" 2>/dev/null; then
+    fail "positive control: $variant does not register the App Check debug provider"
+  fi
+done
+if ! grep -rlq "PlayIntegrityAppCheckProviderFactory" "$kotlinc_out/release/compileReleaseKotlin/classes" 2>/dev/null; then
+  fail "release does not register the Play Integrity App Check provider"
+fi
+
 # --- The release manifest declares the real application class ---
 if ! grep -q 'com.librosleidos.LibrosLeidosApp' "$manifests/release/processReleaseMainManifest/AndroidManifest.xml"; then
   fail "release manifest does not declare LibrosLeidosApp"

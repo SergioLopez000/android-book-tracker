@@ -7,6 +7,9 @@
     "firestore": {
       "host": "127.0.0.1"
     },
+    "auth": {
+      "host": "127.0.0.1"
+    },
     "ui": {
       "enabled": false
     }
