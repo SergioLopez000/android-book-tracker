@@ -132,22 +132,22 @@ Start: UI and nav still pass `Long`/`NO_BOOK_ID`. End: `edit?bookId={bookId}` nu
 
 ### 1b.1 RED
 
-- [ ] 1b.1.1 RED: `test/ui/edit/BookEditViewModelTest.kt`: null id = add mode; existing id loads the book; unknown id emits a `NotFound` state (no crash, no save); save preserves the id. Spec: BE Edit Existing Book; BL String Book Identifier; D11.
-- [ ] 1b.1.2 RED: `test/ui/edit/BookEditScreenTest.kt`: `NotFound` renders a message and a back action. Spec: BE Edit Existing Book; D11.
-- [ ] 1b.1.3 RED: `test/ui/list/{BookListViewModelTest,BookListScreenTest}.kt`: item tags are `book_list_item_<stringId>` and `remove` tags use string ids; delete passes the string id. Spec: BL Delete Book Entry; E2E Test Tag Naming.
+- [x] 1b.1.1 RED: `test/ui/edit/BookEditViewModelTest.kt`: null id = add mode; existing id loads the book; unknown id emits a `NotFound` state (no crash, no save); save preserves the id. Spec: BE Edit Existing Book; BL String Book Identifier; D11.
+- [x] 1b.1.2 RED: `test/ui/edit/BookEditScreenTest.kt`: `NotFound` renders a message and a back action. Spec: BE Edit Existing Book; D11.
+- [x] 1b.1.3 RED: `test/ui/list/{BookListViewModelTest,BookListScreenTest}.kt`: item tags are `book_list_item_<stringId>` and `remove` tags use string ids; delete passes the string id. Spec: BL Delete Book Entry; E2E Test Tag Naming.
 - [x] 1b.1.4 (pulled into slice 1a, #107) RED: e2e tag test (existing harness in `e2e/`): `LIST_ITEM_PATTERN` `^book_list_item_([A-Za-z0-9_-]+)$` fails on the current numeric pattern for a UUID id. Spec: E2E Test Tag Naming.
 
 ### 1b.2 GREEN
 
-- [ ] 1b.2.1 GREEN: `MainActivity.kt` route `edit?bookId={bookId}` with a nullable `StringType` argument; delete `NO_BOOK_ID`. Spec: BE Add Book Manually, Edit Existing Book; D11.
-- [ ] 1b.2.2 GREEN: `BookEditViewModel`, `BookEditUiState`, `BookEditScreen` (`NotFound` state with message and back). Spec: BE Edit Existing Book; D11.
-- [ ] 1b.2.3 GREEN: list ViewModel, screen, tags with string ids. Spec: BL Delete Book Entry; E2E Test Tag Naming.
+- [x] 1b.2.1 GREEN: `MainActivity.kt` route `edit?bookId={bookId}` with a nullable `StringType` argument; delete `NO_BOOK_ID`. Spec: BE Add Book Manually, Edit Existing Book; D11.
+- [x] 1b.2.2 GREEN: `BookEditViewModel`, `BookEditUiState`, `BookEditScreen` (`NotFound` state with message and back). Spec: BE Edit Existing Book; D11.
+- [x] 1b.2.3 GREEN: list ViewModel, screen, tags with string ids. Spec: BL Delete Book Entry; E2E Test Tag Naming.
 - [x] 1b.2.4 (pulled into slice 1a, #107) GREEN: `e2e/src/pages/tags.ts`: `LIST_ITEM_PATTERN`, `LIST_ITEM_SELECTOR_REGEX`, `item(id: string)`, `removeButton(id: string)`. Run the e2e unit/lint checks and `bash scripts/test-e2e-ci-config.sh`. Spec: E2E Test Tag Naming, Happy-Path Flow.
 
 ### 1b.3 TRIANGULATE and commit
 
-- [ ] 1b.3.1 TRIANGULATE: UUID id and an id containing a hyphen or an underscore in the tag regex; `./gradlew :app:testDebugUnitTest`; e2e tests on the existing debug build still pass (offline, string ids).
-- [ ] 1b.3.2 Commit: `refactor(ui): navigate and tag books by string id` and `test(e2e): accept string ids in page-object tags`.
+- [x] 1b.3.1 TRIANGULATE: UUID id and an id containing a hyphen or an underscore in the tag regex; `./gradlew :app:testDebugUnitTest`; e2e tests on the existing debug build still pass (offline, string ids).
+- [x] 1b.3.2 Commit: `refactor(ui): navigate and tag books by string id` and `test(e2e): accept string ids in page-object tags`.
 
 ---
 
