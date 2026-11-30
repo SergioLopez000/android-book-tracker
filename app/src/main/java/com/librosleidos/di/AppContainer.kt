@@ -19,6 +19,8 @@ import com.librosleidos.domain.usecase.GetBookByIdUseCase
 import com.librosleidos.domain.usecase.GetBooksUseCase
 import com.librosleidos.domain.usecase.SaveBookUseCase
 import com.librosleidos.domain.usecase.SearchBookMetadataUseCase
+import com.librosleidos.ui.auth.PasswordResetViewModel
+import com.librosleidos.ui.auth.SignInViewModel
 import com.librosleidos.ui.edit.BookEditViewModel
 import com.librosleidos.ui.list.BookListViewModel
 
@@ -79,6 +81,13 @@ class AppContainer(context: Context, cloudServices: CloudServices) {
     private val saveBookUseCase = SaveBookUseCase(bookRepository)
     private val deleteBookUseCase = DeleteBookUseCase(bookRepository)
     private val searchBookMetadataUseCase = SearchBookMetadataUseCase(metadataSource)
+
+    fun signInViewModelFactory(): ViewModelProvider.Factory = viewModelFactory {
+        SignInViewModel(authGateway)
+    }
+
+    fun passwordResetViewModelFactory(initialEmail: String): ViewModelProvider.Factory =
+        viewModelFactory { PasswordResetViewModel(authGateway, initialEmail) }
 
     fun bookListViewModelFactory(): ViewModelProvider.Factory = viewModelFactory {
         BookListViewModel(getBooksUseCase, deleteBookUseCase)

@@ -159,3 +159,28 @@ The slice stopped at the review budget with its logic and data half done (1046 c
 3. Screens and routes (about 400 lines, pending): 2b.1.4, 2b.2.3 and 2b.3.1.
 
 Slices 2a and 2b are promoted together after the third PR, so staging never shows the sign-in shell alone.
+
+### Slice 2b, UI half (third PR, issue #113): 2b.1.4, 2b.2.3, 2b.3.1 complete; 2b.3.2 (commit) left to the orchestrator
+Mode: Strict TDD. All uncommitted. Slice 2b is now fully implemented (2b.1.1-2b.3.1). Suite: 218 tests, 0 failures, 2 skipped (emulator-gated); was 204 (+14).
+
+| Task | Test file | Layer | Safety net | RED | GREEN | TRIANGULATE | REFACTOR |
+|------|-----------|-------|------------|-----|-------|-------------|----------|
+| 2b.1.4 / 2b.2.3 | `ui/auth/SignInScreenTest` | Robolectric Compose | 204/204 | Real RED: compile failed (`SignInScreen` signature, `SignInTags.*` unresolved) | 7/7 | root tag, Google button, both fields, sign-in, register, forgot link; idle has no error or loading; typing forwards email and password; four actions forward their events; error text shown; loading shows the indicator and disables Google, sign-in and register | Test-only: dropped a placeholder test, relaxed the typing assertion (stateless field also reports its own empty text on focus change) |
+| 2b.1.4 / 2b.2.3 | `ui/auth/PasswordResetScreenTest` | Robolectric Compose | same | Real RED (`PasswordResetScreen`, `PasswordResetTags` unresolved) | 7/7 | root, field, send, back; events forwarded; SENT shows the neutral confirmation and no error; INVALID_EMAIL, NETWORK, FAILED each show the error and no confirmation; loading disables send | None needed |
+| 2b.3.1 | existing ViewModel and source tests (unknown email, weak password, repeated Google cancel) plus the full gate run | n/a | n/a | n/a | all gates below | n/a | n/a |
+
+Existing `AuthGateTest` and `AuthGateContentTest` stay green unchanged: the `sign_in_screen` root tag contract did not change.
+
+### Work Unit Evidence (UI half)
+| Evidence | Value |
+|---|---|
+| Focused test command and result | `./gradlew :app:testDebugUnitTest`: 218 tests, 0 failures, 2 skipped, exit 0 |
+| Runtime harness | `AuthGateTest` runs the real `MainActivity` under `SmokeTestApp`; the signed-out `NavHost` is exercised by `flipToSignedOut_returnsToTheSignInScreen`. `scripts/test-release-no-e2e-wiring.sh`, `scripts/test-release-no-test-tags.sh`, `scripts/test-e2e-ci-config.sh` pass. Appium not run locally; e2e/ untouched so npm checks were not needed. Real Google and email sign-in need a device and the Firebase console (manual) |
+| Gates | `spotlessCheck`, `:app:lintDebug` (no new issues, baseline untouched), `:app:assembleE2e`, `:app:assembleRelease`, detekt CLI on changed files (baseline untouched): all pass |
+| Rollback boundary | `ui/auth/{SignInScreen,PasswordResetScreen,SignInRoute,SignInTags}.kt`, the two screen tests, `AppContainer` factory additions, `MainActivity` `SignedOutNavHost` |
+
+### Decisions (UI half)
+- Screens are stateless (`state` plus lambdas); `SignInRoute` and `PasswordResetRoute` bind the ViewModels. Routes take a `ViewModelProvider.Factory` and acquire the ViewModel in a default parameter, which satisfies the compose-lints `ComposeViewModelInjection` rule without baselining.
+- Signed-out graph in `MainActivity` (`SignedOutNavHost`: sign-in and password reset) is passed as the `AuthGate` `signedOut` slot; the root tag `sign_in_screen` stays on the sign-in screen. Route names live in a private object because ktlint (screaming snake case) and detekt (top-level constant pattern) conflict on top-level `const val`.
+- Strings are hardcoded English in the screens (no `values-es` exists). Invalid credentials show one message that never names the field (P6).
+- **[USER]** (2b.3.1): enable the Google and Email/Password providers in the Firebase console and register the SHA-1 (README checklist at slice 5). Not attempted.

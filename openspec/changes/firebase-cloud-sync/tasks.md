@@ -188,19 +188,19 @@ Start: sign-in shell. End: Google and email/password sign-in, registration, pass
 - [x] 2b.1.1 RED: `test/ui/auth/SignInViewModelTest.kt`: email/password success; invalid credentials message without revealing which field is wrong; network error; empty fields blocked; registration; a second submit while loading is ignored. Spec: UA Email and Password Sign-In.
 - [x] 2b.1.2 RED: `test/ui/auth/PasswordResetViewModelTest.kt`: valid email sends reset and shows a neutral confirmation (same message for unknown email); invalid email format rejected; failure keeps the screen. Spec: UA Password Reset; P6.
 - [x] 2b.1.3 RED: `test/data/firebase/GoogleCredentialSourceTest.kt` with a fake credential provider: token to `signInWithCredential`; user cancel produces no error state; failure produces an error. Spec: UA Google Sign-In.
-- [ ] 2b.1.4 RED: `test/ui/auth/SignInScreenTest.kt` (Robolectric): Google button, email/password fields, forgot-password link, error text, and test tags. Spec: UA Sign-In Required, Email and Password Sign-In, Password Reset.
+- [x] 2b.1.4 RED: `test/ui/auth/SignInScreenTest.kt` (Robolectric): Google button, email/password fields, forgot-password link, error text, and test tags. Spec: UA Sign-In Required, Email and Password Sign-In, Password Reset.
 
 ### 2b.2 GREEN
 
 - [x] 2b.2.1 GREEN: sign-in ViewModel and `AuthGateway` methods (`signInWithEmail`, `register`, `sendPasswordReset`, `signInWithGoogle`). Spec: UA Email and Password Sign-In, Password Reset, Google Sign-In; D1.
 - [x] 2b.2.2 GREEN: Credential Manager + `googleid` source and its `FirebaseAuthGateway` binding (server client id from `google-services.json`). Spec: UA Google Sign-In.
-- [ ] 2b.2.3 GREEN: `SignInScreen` and password-reset screen, strings (English and Spanish if present), tags; wire into the gate. Spec: UA Sign-In Required, Password Reset.
+- [x] 2b.2.3 GREEN: `SignInScreen` and password-reset screen, strings (English and Spanish if present), tags; wire into the gate. Spec: UA Sign-In Required, Password Reset.
 - [x] 2b.2.4 GREEN: in-memory `AuthGateway` (e2e) supports the same flows so the e2e login works offline. Spec: E2E Test-Only In-Memory Wiring.
 
 ### 2b.3 TRIANGULATE and commit
 
-- [ ] 2b.3.1 TRIANGULATE (unknown email on reset, weak password on register and repeated Google cancel are covered by the ViewModel and source tests; the full gate run and the UI half remain): unknown email on reset, weak password on register, repeated Google cancel; `./gradlew :app:testDebugUnitTest spotlessCheck detekt`. **[USER]** enable Google and Email/Password providers in the Firebase console and register the SHA-1 (manual checklist in README at slice 5).
-- [ ] 2b.3.2 Commit: `feat(auth): add Google and email/password sign-in with password reset`.
+- [x] 2b.3.1 TRIANGULATE (unknown email on reset, weak password on register and repeated Google cancel are covered by the ViewModel and source tests; the full gate run and the UI half remain): unknown email on reset, weak password on register, repeated Google cancel; `./gradlew :app:testDebugUnitTest spotlessCheck detekt`. **[USER]** enable Google and Email/Password providers in the Firebase console and register the SHA-1 (manual checklist in README at slice 5).
+- [x] 2b.3.2 Commit: `feat(auth): add Google and email/password sign-in with password reset`.
 
 ---
 

@@ -29,3 +29,6 @@ ui-debug.log
 # Real Firebase configuration (the committed app/google-services.json is an inert placeholder)
 app/src/debug/google-services.json
 app/src/release/google-services.json
+
+# Local gentle-ai SDD instance ids (per checkout, never shared)
+.gentle-ai-instance
