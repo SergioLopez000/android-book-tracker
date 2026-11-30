@@ -120,3 +120,42 @@ Mode: Strict TDD. All changes uncommitted. Review size: 830 added + 34 deleted =
 - `processE2eGoogleServices` works with the root placeholder `app/google-services.json` unchanged (the e2e build uses the same applicationId); no variant file was needed.
 - Outside the listed files: `README.md` section 5 (Spanish, e2e APK), `openspec/config.yaml` (verify rule for the new script, openspec-only), new `scripts/test-release-no-e2e-wiring.sh` wired into the `e2e-tests` job, `E2eRootDebugTest` now uses `SmokeTestApp`.
 - `firebase-appcheck-debug` stays `debugImplementation`; the `e2e` variant needs its own entry when App Check wiring lands (3b).
+
+## Slice 2b (sign-in UI and password reset): PARTIAL, first half (logic and data) done; STOPPED at the review budget
+Mode: Strict TDD. All changes uncommitted. Done: 2b.1.1, 2b.1.2, 2b.1.3, 2b.2.1, 2b.2.2, 2b.2.4. NOT done: 2b.1.4 (SignInScreen test), 2b.2.3 (screens, strings, tags, gate wiring), 2b.3.1 (final gate run; the **[USER]** Firebase console step is left for the human), 2b.3.2 (commit, orchestrator). Reason: this half alone is 1011 added + 35 deleted = 1046 changed lines (620 tests), over the 800 budget before the UI half (about 400 more lines). Not compressed to fit. Suite: 204 tests, 0 failures, 2 skipped (was 165; 39 new).
+
+### TDD Cycle Evidence
+| Task | Test file | Layer | Safety net | RED | GREEN | TRIANGULATE | REFACTOR |
+|------|-----------|-------|------------|-----|-------|-------------|----------|
+| 2b.1.1 / 2b.2.1 | `ui/auth/SignInViewModelTest` (+ `FakeAuthGateway`) | Unit (JVM, fake gateway) | 165/165 | Real RED: compile failed (`AuthResult`, `AuthFailure`, `SignInError`, `SignInViewModel` unresolved) | 16/16 | success; wrong password and unknown email give one INVALID_CREDENTIALS; network; unknown; empty email and empty password; malformed email; edit clears error; second submit (sign-in, register, Google) ignored while loading; register success, weak password, email in use, malformed email; Google success, repeated cancel, failure | None needed |
+| 2b.1.2 / 2b.2.1 | `ui/auth/PasswordResetViewModelTest` | Unit | same | Real RED (same compile failure) | 8/8 | prefill; valid sends and SENT; unknown email gives the same SENT; malformed and empty rejected without a call; network keeps screen; unknown failure; edit clears status; second request while loading ignored | None needed |
+| 2b.1.3 / 2b.2.2 | `data/firebase/GoogleCredentialSourceTest` (+ `FakeGoogleProvider`, `FakeAuthRemote`) | Unit (fake credential provider) | `FirebaseAuthGatewayTest` 6/6 | Real RED (compile) | 5/5 | two tokens; Firebase failure passed through; cancel gives Cancelled and no Firebase call; repeated cancel x3; provider failure gives Failure(Unknown) | None needed |
+| 2b.2.1 | `data/firebase/FirebaseAuthGatewayTest` (+2), `FirebaseAuthErrorMappingTest` (6, Robolectric: SDK exceptions call `TextUtils`) | Unit | 6/6 | Real RED (compile) | 8/8 and 6/6 | delegation of sign-in, register, reset, Google; six SDK error classes (weak password checked before invalid credentials) | None needed |
+| 2b.2.4 | `e2e/InMemoryServicesTest` (+2) | Unit | 6/6 | Real RED (compile) | 8/8 | email sign-in and register derive the uid from the email; reset leaves the state; Google signs in as the test user | None needed |
+
+### Work Unit Evidence
+| Evidence | Value |
+|---|---|
+| Focused test command and result | `./gradlew :app:testDebugUnitTest`: 204 tests, 0 failures, 2 skipped (emulator-gated), exit 0 |
+| Runtime harness | `bash scripts/test-release-no-e2e-wiring.sh` and `scripts/test-release-no-test-tags.sh` pass (release, debug, e2e builds). Real Credential Manager and Firebase Auth are untested SDK glue; they need a device and the Firebase console providers (manual, slice 5 README checklist). Appium not run locally |
+| Gates | `spotlessCheck`, `:app:lintDebug` (no new issues; baseline untouched), `:app:assembleE2e`, `:app:assembleRelease`, detekt CLI on changed files, `bash scripts/test-e2e-ci-config.sh`, `gitleaks dir app/google-services.json` (no leaks): all pass. e2e/ untouched, so `npm` checks were not needed |
+| Rollback boundary | `domain/model/AuthResult.kt`, `AuthGateway` additions, `data/firebase/*` auth files, `di/ActivityHolder.kt`, `LibrosLeidosApp`/`MainActivity` activity registration, `ui/auth/{SignIn,PasswordReset}ViewModel`, `SignInUiState`, `EmailFormat`, the in-memory gateway and their tests |
+
+### Decisions and deviations
+- Design choice: no use-case classes; ViewModels call `AuthGateway` directly (allowed by tasks.md). `AuthResult` = Success | Cancelled | Failure(AuthFailure); `AuthRemote` returns it (SDK errors mapped inside `FirebaseAuthRemote` by the tested `toAuthFailure`).
+- Google flow: `GoogleCredentialProvider` (fun interface, Credential Manager seam) + `GoogleCredentialSource(provider, remote)` owned by `FirebaseAuthGateway`; `CredentialManagerGoogleProvider` is untested glue. It needs the foreground Activity, so `ActivityHolder` (weak ref, set in `MainActivity.onCreate`, released in `onDestroy`) lives on `LibrosLeidosApp`.
+- Placeholder `app/google-services.json` gained an inert `oauth_client` of type 3 (`000000000000-placeholder.apps.googleusercontent.com`) so the plugin generates `default_web_client_id`; no secrets, gitleaks clean. The real file from the Firebase console replaces it.
+- P6: unknown email on reset (`UserNotFound`) gives the same SENT confirmation as a known one; sign-in maps `UserNotFound` and `InvalidCredentials` to one message.
+- Strings: the app has no `values-es` and hardcodes UI strings in screens; the UI half will follow that.
+- In-memory auth still starts signed in (e2e happy path unchanged, no e2e/ or tag changes); it now also supports the sign-in flows for the UI half.
+- Lint required an explicit `NoCredentialException` handler (added; no baseline change).
+
+### Slice 2b delivery split
+
+The slice stopped at the review budget with its logic and data half done (1046 changed lines). The maintainer split slice 2b into three PRs, each under the 800-line budget:
+
+1. Data layer and in-memory auth (about 537 lines): `AuthResult`, the new `AuthGateway` methods, `data/firebase/*`, `CredentialManagerGoogleProvider`, `ActivityHolder`, the placeholder web OAuth client and their tests. Alone: 180 unit tests, 0 failures; `assembleE2e` and `assembleRelease` pass.
+2. View models (about 509 lines): `SignInViewModel`, `PasswordResetViewModel`, `SignInUiState`, `EmailFormat` and their tests.
+3. Screens and routes (about 400 lines, pending): 2b.1.4, 2b.2.3 and 2b.3.1.
+
+Slices 2a and 2b are promoted together after the third PR, so staging never shows the sign-in shell alone.
