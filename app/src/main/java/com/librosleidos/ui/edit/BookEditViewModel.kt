@@ -52,7 +52,7 @@ class BookEditViewModel(
     private val saveBook: SaveBookUseCase,
     private val searchMetadata: SearchBookMetadataUseCase,
     private val getBookById: GetBookByIdUseCase,
-    bookId: Long? = null
+    bookId: String? = null
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(BookEditUiState(id = bookId))

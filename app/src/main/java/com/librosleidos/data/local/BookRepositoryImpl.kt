@@ -2,14 +2,15 @@ package com.librosleidos.data.local
 
 import com.librosleidos.domain.model.Book
 import com.librosleidos.domain.model.BookSort
+import com.librosleidos.domain.model.filterAndSort
 import com.librosleidos.domain.port.BookRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
 /**
  * [BookRepository] adapter backed by Room (design: Interfaces / Contracts).
- * Delegates sort selection to one of [BookDao]'s two explicit queries
- * (design D6) instead of building SQL dynamically.
+ * Reads every row and delegates filtering and the deterministic sort to the
+ * pure `filterAndSort` (design D3).
  */
 class BookRepositoryImpl(private val dao: BookDao) : BookRepository {
 
@@ -17,28 +18,13 @@ class BookRepositoryImpl(private val dao: BookDao) : BookRepository {
         sort: BookSort,
         minRating: Float,
         fromEpochDay: Long?
-    ): Flow<List<Book>> {
-        val entities = when (sort) {
-            BookSort.DATE_FINISHED_DESC -> dao.observeByDateDesc(minRating, fromEpochDay)
-            BookSort.RATING_DESC -> dao.observeByRatingDesc(minRating, fromEpochDay)
-        }
-        return entities.map { list -> list.map { it.toDomain() } }
+    ): Flow<List<Book>> = dao.observeAll().map { entities ->
+        filterAndSort(entities.map { it.toDomain() }, sort, minRating, fromEpochDay)
     }
 
-    override suspend fun findById(id: Long): Book? = dao.findById(id)?.toDomain()
+    override suspend fun findById(id: String): Book? = dao.findById(id)?.toDomain()
 
-    override suspend fun save(book: Book): Long {
-        val generatedId = dao.upsert(book.toEntity())
-        // Room's single-entity @Upsert returns the new row id on insert, or
-        // -1 when the operation resolved to an update (no new id assigned).
-        return if (generatedId != -1L) {
-            generatedId
-        } else {
-            requireNotNull(book.id) {
-                "Upsert reported an update (-1) but the book had no existing id"
-            }
-        }
-    }
+    override suspend fun save(book: Book) = dao.upsert(book.toEntity())
 
-    override suspend fun delete(id: Long) = dao.deleteById(id)
+    override suspend fun delete(id: String) = dao.deleteById(id)
 }

@@ -14,7 +14,7 @@ import org.junit.Test
 class DeleteBookUseCaseTest {
 
     private val existingBook = Book(
-        id = 1L,
+        id = "book-1",
         title = "Dune",
         author = "Frank Herbert",
         coverUrl = null,
@@ -27,15 +27,15 @@ class DeleteBookUseCaseTest {
 
     @Test
     fun `removes the book from the repository`() = runTest {
-        useCase(1L)
+        useCase("book-1")
 
-        assertNull(repository.findById(1L))
+        assertNull(repository.findById("book-1"))
     }
 
     @Test
     fun `delegates the id to the repository`() = runTest {
-        useCase(1L)
+        useCase("book-1")
 
-        assertEquals(1L, repository.lastDeletedId)
+        assertEquals("book-1", repository.lastDeletedId)
     }
 }

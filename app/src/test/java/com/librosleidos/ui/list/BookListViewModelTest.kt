@@ -28,8 +28,8 @@ class BookListViewModelTest {
     @get:Rule
     val mainDispatcherRule = MainDispatcherRule()
 
-    private fun book(id: Long, title: String, rating: Float, daysAgo: Long) = Book(
-        id = id,
+    private fun book(id: Int, title: String, rating: Float, daysAgo: Long) = Book(
+        id = id.toString(),
         title = title,
         author = "Author $id",
         coverUrl = null,
@@ -108,9 +108,9 @@ class BookListViewModelTest {
 
         vm.uiState.test {
             awaitItem()
-            vm.onDeleteRequested(1L)
+            vm.onDeleteRequested("1")
             val state = awaitItem()
-            assertEquals(1L, state.pendingDeleteId)
+            assertEquals("1", state.pendingDeleteId)
             assertNull(repository.lastDeletedId)
             assertEquals(1, state.books.size)
         }
@@ -123,7 +123,7 @@ class BookListViewModelTest {
 
         vm.uiState.test {
             awaitItem()
-            vm.onDeleteRequested(1L)
+            vm.onDeleteRequested("1")
             awaitItem()
             vm.onDeleteConfirmed()
             // pendingDeleteId clears synchronously; the repository update
@@ -131,7 +131,7 @@ class BookListViewModelTest {
             awaitItem()
             val state = awaitItem()
             assertNull(state.pendingDeleteId)
-            assertEquals(1L, repository.lastDeletedId)
+            assertEquals("1", repository.lastDeletedId)
             assertEquals(0, state.books.size)
         }
     }
@@ -143,7 +143,7 @@ class BookListViewModelTest {
 
         vm.uiState.test {
             awaitItem()
-            vm.onDeleteRequested(1L)
+            vm.onDeleteRequested("1")
             awaitItem()
             vm.onDeleteCancelled()
             val state = awaitItem()

@@ -4,11 +4,13 @@ import androidx.room.Database
 import androidx.room.RoomDatabase
 
 /**
- * Room database for the app (design: Migration / Rollout — schema v1,
- * exported via KSP `room.schemaLocation` to `app/schemas/` so future
- * migrations stay diffable; no `fallbackToDestructiveMigration`).
+ * Room database for the app (design: Migration / Rollout). Schema v2 moves
+ * the primary key from an auto-generated Long to a client-generated String.
+ * No data is migrated (no users, data loss accepted): the database is built
+ * with `fallbackToDestructiveMigration` in `AppContainer`. Room is removed
+ * entirely in a later slice.
  */
-@Database(entities = [BookEntity::class], version = 1, exportSchema = true)
+@Database(entities = [BookEntity::class], version = 2, exportSchema = true)
 abstract class BooksDatabase : RoomDatabase() {
     abstract fun bookDao(): BookDao
 }

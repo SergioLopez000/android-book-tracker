@@ -43,12 +43,12 @@ fun BookListScreen(
     state: BookListUiState,
     onSortSelected: (BookSort) -> Unit,
     onMinRatingSelected: (Float) -> Unit,
-    onDeleteRequested: (Long) -> Unit,
+    onDeleteRequested: (String) -> Unit,
     onDeleteConfirmed: () -> Unit,
     onDeleteCancelled: () -> Unit,
     onDateRangeSelected: (DateRangeFilter) -> Unit = {},
     onAddRequested: () -> Unit = {},
-    onBookClicked: (Long) -> Unit = {},
+    onBookClicked: (String) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     Column(modifier = modifier.fillMaxSize()) {
@@ -97,7 +97,7 @@ fun BookListScreen(
                 else -> LazyColumn(
                     modifier = Modifier.fillMaxSize().testTag(BookListTags.LIST)
                 ) {
-                    items(items = state.books, key = { it.id ?: 0L }) { book ->
+                    items(items = state.books, key = { it.id }) { book ->
                         BookListItem(
                             book = book,
                             onRemoveRequested = onDeleteRequested,
@@ -141,14 +141,14 @@ fun BookListScreen(
 @Composable
 private fun BookListItem(
     book: Book,
-    onRemoveRequested: (Long) -> Unit,
-    onClicked: (Long) -> Unit = {}
+    onRemoveRequested: (String) -> Unit,
+    onClicked: (String) -> Unit = {}
 ) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .then(book.id?.let { Modifier.testTag(BookListTags.item(it)) } ?: Modifier)
-            .clickable(enabled = book.id != null) { book.id?.let(onClicked) }
+            .testTag(BookListTags.item(book.id))
+            .clickable { onClicked(book.id) }
             .padding(16.dp)
     ) {
         BookCoverImage(
@@ -164,8 +164,8 @@ private fun BookListItem(
             Text(text = book.review)
         }
         TextButton(
-            onClick = { book.id?.let(onRemoveRequested) },
-            modifier = book.id?.let { Modifier.testTag(BookListTags.removeButton(it)) } ?: Modifier
+            onClick = { onRemoveRequested(book.id) },
+            modifier = Modifier.testTag(BookListTags.removeButton(book.id))
         ) { Text("Remove") }
     }
 }

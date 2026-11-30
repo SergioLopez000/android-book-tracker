@@ -17,7 +17,7 @@ class BookMapperTest {
     @Test
     fun `maps a domain Book to a BookEntity`() {
         val book = Book(
-            id = 7L,
+            id = "book-7",
             title = "Dune",
             author = "Frank Herbert",
             coverUrl = "https://example.com/dune.jpg",
@@ -28,7 +28,7 @@ class BookMapperTest {
 
         val entity = book.toEntity()
 
-        assertEquals(7L, entity.id)
+        assertEquals("book-7", entity.id)
         assertEquals("Dune", entity.title)
         assertEquals("Frank Herbert", entity.author)
         assertEquals("https://example.com/dune.jpg", entity.coverUrl)
@@ -38,26 +38,9 @@ class BookMapperTest {
     }
 
     @Test
-    fun `maps an unsaved Book (null id) to entity id zero`() {
-        val book = Book(
-            id = null,
-            title = "New",
-            author = "Someone",
-            coverUrl = null,
-            rating = Rating(1.0f),
-            review = "",
-            dateFinished = LocalDate.of(2024, 1, 1)
-        )
-
-        val entity = book.toEntity()
-
-        assertEquals(0L, entity.id)
-    }
-
-    @Test
     fun `maps a BookEntity back to a domain Book, round-tripping the date`() {
         val entity = BookEntity(
-            id = 3,
+            id = "book-3",
             title = "1984",
             author = "George Orwell",
             coverUrl = null,
@@ -68,7 +51,7 @@ class BookMapperTest {
 
         val book = entity.toDomain()
 
-        assertEquals(3L, book.id)
+        assertEquals("book-3", book.id)
         assertEquals("1984", book.title)
         assertEquals("George Orwell", book.author)
         assertNull(book.coverUrl)
@@ -80,7 +63,7 @@ class BookMapperTest {
     @Test
     fun `round-trips a Book through entity and back unchanged`() {
         val original = Book(
-            id = 42L,
+            id = "42",
             title = "Foundation",
             author = "Isaac Asimov",
             coverUrl = null,
@@ -92,5 +75,23 @@ class BookMapperTest {
         val roundTripped = original.toEntity().toDomain()
 
         assertEquals(original, roundTripped)
+    }
+
+    @Test
+    fun `round-trips a UUID id containing hyphens and underscores`() {
+        val original = Book(
+            id = "7f3c-example_uuid-0001",
+            title = "Hyperion",
+            author = "Dan Simmons",
+            coverUrl = null,
+            rating = Rating(4.0f),
+            review = "",
+            dateFinished = LocalDate.of(2021, 2, 3)
+        )
+
+        val entity = original.toEntity()
+
+        assertEquals("7f3c-example_uuid-0001", entity.id)
+        assertEquals(original, entity.toDomain())
     }
 }

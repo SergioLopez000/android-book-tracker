@@ -11,7 +11,7 @@ import androidx.room.PrimaryKey
  */
 @Entity(tableName = "books", indices = [Index("dateFinishedEpochDay")])
 data class BookEntity(
-    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    @PrimaryKey val id: String,
     val title: String,
     val author: String,
     val coverUrl: String?,

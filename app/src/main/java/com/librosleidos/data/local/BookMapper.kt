@@ -10,7 +10,7 @@ import java.time.LocalDate
  * `LocalDate.ofEpochDay()` — minSdk 26 needs no Room `TypeConverter`.
  */
 fun Book.toEntity(): BookEntity = BookEntity(
-    id = id ?: 0,
+    id = id,
     title = title,
     author = author,
     coverUrl = coverUrl,

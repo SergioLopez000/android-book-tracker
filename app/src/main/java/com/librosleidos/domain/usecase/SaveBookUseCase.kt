@@ -4,6 +4,7 @@ import com.librosleidos.domain.model.Book
 import com.librosleidos.domain.model.Rating
 import com.librosleidos.domain.port.BookRepository
 import java.time.LocalDate
+import java.util.UUID
 
 /**
  * Validates and persists a new or edited book (design: SaveBookUseCase).
@@ -15,8 +16,15 @@ import java.time.LocalDate
  * is a [Rating] — a type that cannot represent an invalid value — so this
  * use case is the one place that turns a raw, possibly-invalid `Float?`
  * rating into either a persisted [Book] or a [SaveBookRejection].
+ *
+ * A new book gets its id from [newId] (design D2: a UUID string generated on
+ * the client, valid offline, injectable for deterministic tests); an edit
+ * keeps the id it came with.
  */
-class SaveBookUseCase(private val repository: BookRepository) {
+class SaveBookUseCase(
+    private val repository: BookRepository,
+    private val newId: () -> String = { UUID.randomUUID().toString() }
+) {
 
     suspend operator fun invoke(request: SaveBookRequest): SaveBookOutcome {
         if (request.title.isBlank()) {
@@ -34,7 +42,7 @@ class SaveBookUseCase(private val repository: BookRepository) {
         }
 
         val book = Book(
-            id = request.id,
+            id = request.id ?: newId(),
             title = request.title,
             author = request.author,
             coverUrl = request.coverUrl,
@@ -42,7 +50,8 @@ class SaveBookUseCase(private val repository: BookRepository) {
             review = request.review,
             dateFinished = request.dateFinished
         )
-        return SaveBookOutcome.Saved(repository.save(book))
+        repository.save(book)
+        return SaveBookOutcome.Saved(book.id)
     }
 }
 
@@ -52,7 +61,7 @@ class SaveBookUseCase(private val repository: BookRepository) {
  * (spec: "Require Rating on Save").
  */
 data class SaveBookRequest(
-    val id: Long? = null,
+    val id: String? = null,
     val title: String,
     val author: String,
     val coverUrl: String? = null,
@@ -62,7 +71,7 @@ data class SaveBookRequest(
 )
 
 sealed interface SaveBookOutcome {
-    data class Saved(val id: Long) : SaveBookOutcome
+    data class Saved(val id: String) : SaveBookOutcome
     data class Rejected(val reason: SaveBookRejection) : SaveBookOutcome
 }
 
