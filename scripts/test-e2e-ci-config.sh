@@ -46,11 +46,14 @@ step_body() {
   '
 }
 
-# Prints one Dependabot update entry selected by its package-ecosystem.
+# Prints one Dependabot update entry selected by its package-ecosystem and directory.
 update_entry() {
-  awk -v eco="$2" '
-    /^  - package-ecosystem:/ { in_entry = ($3 == eco) }
-    in_entry { print }
+  awk -v eco="$2" -v dir="$3" '
+    function flush() { if (eco_ok && dir_ok) printf "%s", entry; entry = ""; eco_ok = 0; dir_ok = 0 }
+    /^  - package-ecosystem:/ { flush(); eco_ok = ($3 == eco) }
+    /^    directory:/ { dir_ok = ($2 == dir) }
+    { entry = entry $0 "\n" }
+    END { flush() }
   ' "$1"
 }
 
@@ -103,9 +106,10 @@ check "Detect accepts *-result.json" has "$detect" 'allure-results/*-result.json
 check "Detect summary says no test results" has "$detect" 'no test results'
 
 # --- Dependabot npm /e2e ---
-npm_entry="$(update_entry "$dependabot" npm)"
+npm_entry="$(update_entry "$dependabot" npm /e2e)"
 check "dependabot npm entry exists" test -n "$npm_entry"
 check "dependabot npm directory /e2e" has_re "$npm_entry" '^    directory: /e2e$'
+check_not "dependabot npm /e2e entry is separate from the /firebase entry" has "$npm_entry" 'directory: /firebase'
 check "dependabot npm weekly" has_re "$npm_entry" '^      interval: weekly$'
 check "dependabot npm targets dev" has_re "$npm_entry" '^    target-branch: dev$'
 check "dependabot npm prefix build" has_re "$npm_entry" '^      prefix: build$'

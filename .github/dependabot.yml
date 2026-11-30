@@ -49,6 +49,20 @@ updates:
         patterns: ["appium", "appium-*"]
       typescript:
         patterns: ["typescript", "@types/*"]
+  # The Firebase rules tests and emulator tooling pin exact versions, bumped weekly in one group.
+  - package-ecosystem: npm
+    directory: /firebase
+    target-branch: dev
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: build
+      include: scope
+    groups:
+      firebase:
+        patterns: ["firebase", "firebase-tools", "@firebase/*"]
   - package-ecosystem: github-actions
     directory: /
     target-branch: dev

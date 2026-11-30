@@ -210,20 +210,20 @@ Start: no rules. End: `firebase/firestore.rules` (users + default deny + `validB
 
 ### 3a.1 RED
 
-- [ ] 3a.1.1 RED: `firebase/tests/users.test.js` (using `@firebase/rules-unit-testing`, project `demo-libros`): unauthenticated read/write denied; user A cannot read/write user B's books; owner create/read/update/delete allowed with a valid book. Run `npm test` under `firebase emulators:exec`: fails (no rules). Spec: FSR Default Deny and Authentication, Personal Book Access; D15 note.
-- [ ] 3a.1.2 RED: `firebase/tests/validation.test.js`: title/author 301 chars rejected, 300 accepted; review 5001 rejected; coverUrl > 2048 rejected, `null` accepted; rating 0.7 and 5.5 rejected, 0.5 and 5 accepted; non-int epoch day rejected; extra field rejected; `updatedAt` != `request.time` rejected. Spec: FSR Data Validation and Size Limits.
-- [ ] 3a.1.3 RED: `rules-tests` CI check: add a failing-check assertion script (extend `scripts/test-e2e-ci-config.sh` or a new `scripts/test-rules-ci-config.sh` with fixtures) asserting `ci.yml` has a `rules-tests` job, `ci-gate.needs` includes it, permissions `contents: read` only, no `secrets.*`. Fails now. Spec: CI Rules Tests Job (Runs on every trigger, Read-only and secret-free, Weakened rule blocks the gate), Single Required Check (ci-gate).
+- [x] 3a.1.1 RED: `firebase/tests/users.test.js` (using `@firebase/rules-unit-testing`, project `demo-libros`): unauthenticated read/write denied; user A cannot read/write user B's books; owner create/read/update/delete allowed with a valid book. Run `npm test` under `firebase emulators:exec`: fails (no rules). Spec: FSR Default Deny and Authentication, Personal Book Access; D15 note.
+- [x] 3a.1.2 RED: `firebase/tests/validation.test.js`: title/author 301 chars rejected, 300 accepted; review 5001 rejected; coverUrl > 2048 rejected, `null` accepted; rating 0.7 and 5.5 rejected, 0.5 and 5 accepted; non-int epoch day rejected; extra field rejected; `updatedAt` != `request.time` rejected. Spec: FSR Data Validation and Size Limits.
+- [x] 3a.1.3 RED: `rules-tests` CI check: add a failing-check assertion script (extend `scripts/test-e2e-ci-config.sh` or a new `scripts/test-rules-ci-config.sh` with fixtures) asserting `ci.yml` has a `rules-tests` job, `ci-gate.needs` includes it, permissions `contents: read` only, no `secrets.*`. Fails now. Spec: CI Rules Tests Job (Runs on every trigger, Read-only and secret-free, Weakened rule blocks the gate), Single Required Check (ci-gate).
 
 ### 3a.2 GREEN
 
-- [ ] 3a.2.1 GREEN: `firebase.json`, `firebase/firestore.rules` (`rules_version = '2'`, default deny, `users/{uid}/**` owner-only, `validBook()`), `firestore.indexes.json` (empty plus the collection-group override reserved for 4a), `firebase/package.json` (pinned `firebase-tools` and `@firebase/rules-unit-testing`). Spec: FSR Default Deny and Authentication, Personal Book Access, Data Validation and Size Limits.
-- [ ] 3a.2.2 GREEN: `ci.yml` job `rules-tests` (Node + JDK, pinned `firebase-tools`, `firebase emulators:exec --only firestore --project demo-libros "npm test"`), `permissions: contents: read`, no path filter, no secrets; add to `ci-gate.needs`; update `report` only if needed. Spec: CI Rules Tests Job; FSR Emulator Rules Tests.
-- [ ] 3a.2.3 GREEN: tests 3a.1.1 to 3a.1.3 pass; `actionlint` exits 0; `bash scripts/test-e2e-ci-config.sh` still passes (update its expectation through a RED case first if the `ci-gate` needs list is asserted). Spec: CI Single Required Check (ci-gate), Out of Scope Boundaries.
+- [x] 3a.2.1 GREEN: `firebase.json`, `firebase/firestore.rules` (`rules_version = '2'`, default deny, `users/{uid}/**` owner-only, `validBook()`), `firestore.indexes.json` (empty plus the collection-group override reserved for 4a), `firebase/package.json` (pinned `firebase-tools` and `@firebase/rules-unit-testing`). Spec: FSR Default Deny and Authentication, Personal Book Access, Data Validation and Size Limits.
+- [x] 3a.2.2 GREEN: `ci.yml` job `rules-tests` (Node + JDK, pinned `firebase-tools`, `firebase emulators:exec --only firestore --project demo-libros "npm test"`), `permissions: contents: read`, no path filter, no secrets; add to `ci-gate.needs`; update `report` only if needed. Spec: CI Rules Tests Job; FSR Emulator Rules Tests.
+- [x] 3a.2.3 GREEN: tests 3a.1.1 to 3a.1.3 pass; `actionlint` exits 0; `bash scripts/test-e2e-ci-config.sh` still passes (update its expectation through a RED case first if the `ci-gate` needs list is asserted). Spec: CI Single Required Check (ci-gate), Out of Scope Boundaries.
 
 ### 3a.3 TRIANGULATE and commit
 
-- [ ] 3a.3.1 TRIANGULATE: mutate a rule (open `users/{uid}` to any signed-in user), run `npm test`: it fails; revert. This is the "weakened rule blocks the gate" scenario. Spec: CI Rules Tests Job (Weakened rule blocks the gate).
-- [ ] 3a.3.2 Commit: `feat(rules): add Firestore users rules and the rules-tests job` and `ci: gate ci-gate on rules-tests`.
+- [x] 3a.3.1 TRIANGULATE: mutate a rule (open `users/{uid}` to any signed-in user), run `npm test`: it fails; revert. This is the "weakened rule blocks the gate" scenario. Spec: CI Rules Tests Job (Weakened rule blocks the gate).
+- [x] 3a.3.2 Commit: `feat(rules): add Firestore users rules and the rules-tests job` and `ci: gate ci-gate on rules-tests`.
 
 ---
 

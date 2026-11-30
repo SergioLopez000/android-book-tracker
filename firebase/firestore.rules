@@ -1,0 +1,45 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(uid) {
+      return signedIn() && request.auth.uid == uid;
+    }
+
+    // A personal book: exactly the declared fields, with the size and type limits of the
+    // cloud-book-sync contract. updatedAt must be the server time of the write.
+    function validBook() {
+      let data = request.resource.data;
+      return data.keys().hasOnly([
+          'title', 'author', 'coverUrl', 'rating', 'review', 'dateFinishedEpochDay', 'updatedAt'
+        ])
+        && data.keys().hasAll([
+          'title', 'author', 'coverUrl', 'rating', 'review', 'dateFinishedEpochDay', 'updatedAt'
+        ])
+        && data.title is string && data.title.size() <= 300
+        && data.author is string && data.author.size() <= 300
+        && data.review is string && data.review.size() <= 5000
+        && (data.coverUrl == null || (data.coverUrl is string && data.coverUrl.size() <= 2048))
+        && (data.rating is int || data.rating is float)
+        && data.rating >= 0.5 && data.rating <= 5
+        && data.rating * 2 == int(data.rating * 2)
+        && data.dateFinishedEpochDay is int
+        && data.updatedAt == request.time;
+    }
+
+    match /users/{uid}/books/{bookId} {
+      allow read, delete: if isOwner(uid);
+      allow create, update: if isOwner(uid) && validBook();
+    }
+
+    // Everything else is denied, including any other path under users/{uid}.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
