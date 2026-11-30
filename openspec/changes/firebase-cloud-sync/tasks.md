@@ -157,25 +157,25 @@ Start: no auth. End: the NavHost is gated by `authState`; a sign-in screen shell
 
 ### 2a.1 RED
 
-- [ ] 2a.1.1 RED: `test/data/firebase/FirebaseAuthGatewayTest.kt` with a fake `AuthRemote`: `authState` emits `SignedOut` then `SignedIn(uid)`, replays the current state to a new collector, reacts to sign-out. Spec: UA Observable Auth State, Session Persistence; D1, D5.
-- [ ] 2a.1.2 RED: `test/ui/auth/AuthGateTest.kt` (Robolectric, `@Config(application = SmokeTestApp::class)`): signed-out shows the sign-in screen and not the book list; signed-in shows the list; auth flip signed-in to signed-out returns to sign-in. Spec: UA Sign-In Required; D9.
-- [ ] 2a.1.3 RED: update `MainActivitySmokeTest.kt` to run under `SmokeTestApp` with a fake auth state. Spec: E2E Isolation and Offline Execution; D9.
-- [ ] 2a.1.4 RED: `test/e2e/InMemoryServicesTest.kt` (or under `app/src/test`): the in-memory auth signs in with a test user and the in-memory repository round-trips a book without network. Spec: E2E Test-Only In-Memory Wiring.
-- [ ] 2a.1.5 RED: build check script/step: `./gradlew :app:assembleE2e` fails (no build type); and the release variant contains no `E2eApp` class (assert via `./gradlew :app:assembleRelease` plus a grep of the merged manifest). Spec: E2E Test-Only In-Memory Wiring (no test code in release); D9.
+- [x] 2a.1.1 RED: `test/data/firebase/FirebaseAuthGatewayTest.kt` with a fake `AuthRemote`: `authState` emits `SignedOut` then `SignedIn(uid)`, replays the current state to a new collector, reacts to sign-out. Spec: UA Observable Auth State, Session Persistence; D1, D5.
+- [x] 2a.1.2 RED: `test/ui/auth/AuthGateTest.kt` (Robolectric, `@Config(application = SmokeTestApp::class)`): signed-out shows the sign-in screen and not the book list; signed-in shows the list; auth flip signed-in to signed-out returns to sign-in. Spec: UA Sign-In Required; D9.
+- [x] 2a.1.3 RED: update `MainActivitySmokeTest.kt` to run under `SmokeTestApp` with a fake auth state. Spec: E2E Isolation and Offline Execution; D9.
+- [x] 2a.1.4 RED: `test/e2e/InMemoryServicesTest.kt` (or under `app/src/test`): the in-memory auth signs in with a test user and the in-memory repository round-trips a book without network. Spec: E2E Test-Only In-Memory Wiring.
+- [x] 2a.1.5 RED: build check script/step: `./gradlew :app:assembleE2e` fails (no build type); and the release variant contains no `E2eApp` class (assert via `./gradlew :app:assembleRelease` plus a grep of the merged manifest). Spec: E2E Test-Only In-Memory Wiring (no test code in release); D9.
 
 ### 2a.2 GREEN
 
-- [ ] 2a.2.1 GREEN: `domain/port/AuthGateway.kt` (`authState: Flow<AuthState>`, sign-in/out contracts) and `FirebaseAuthGateway` over `AuthRemote` (`callbackFlow`). Spec: UA Observable Auth State; D1.
-- [ ] 2a.2.2 GREEN: `LibrosLeidosApp` `open fun cloudServices()`, `AppContainer` consuming it; manifest `android:name="${appClass}"` with `manifestPlaceholders`. Spec: E2E Test-Only In-Memory Wiring; D9.
-- [ ] 2a.2.3 GREEN: `e2e` build type (`initWith(debug)`, task `assembleE2e`), `app/src/e2e/**` `E2eApp` with in-memory `AuthGateway` and `BookRepository`; `SmokeTestApp` under `app/src/test`. Spec: E2E Test-Only In-Memory Wiring, Isolation and Offline Execution; D9.
-- [ ] 2a.2.4 GREEN: `MainActivity` gates the NavHost on `authState` (signed-out routes to a sign-in destination shell). Spec: UA Sign-In Required.
-- [ ] 2a.2.5 GREEN: `ci.yml` `e2e-tests` builds `assembleE2e`; update the e2e app config to the `e2e` variant output; run `bash scripts/test-e2e-ci-config.sh` and `actionlint`. Spec: CI E2E Test Job; E2E Isolation and Offline Execution, Happy-Path Flow.
+- [x] 2a.2.1 GREEN: `domain/port/AuthGateway.kt` (`authState: Flow<AuthState>`, sign-in/out contracts) and `FirebaseAuthGateway` over `AuthRemote` (`callbackFlow`). Spec: UA Observable Auth State; D1.
+- [x] 2a.2.2 GREEN: `LibrosLeidosApp` `open fun cloudServices()`, `AppContainer` consuming it; manifest `android:name="${appClass}"` with `manifestPlaceholders`. Spec: E2E Test-Only In-Memory Wiring; D9.
+- [x] 2a.2.3 GREEN: `e2e` build type (`initWith(debug)`, task `assembleE2e`), `app/src/e2e/**` `E2eApp` with in-memory `AuthGateway` and `BookRepository`; `SmokeTestApp` under `app/src/test`. Spec: E2E Test-Only In-Memory Wiring, Isolation and Offline Execution; D9.
+- [x] 2a.2.4 GREEN: `MainActivity` gates the NavHost on `authState` (signed-out routes to a sign-in destination shell). Spec: UA Sign-In Required.
+- [x] 2a.2.5 GREEN: `ci.yml` `e2e-tests` builds `assembleE2e`; update the e2e app config to the `e2e` variant output; run `bash scripts/test-e2e-ci-config.sh` and `actionlint`. Spec: CI E2E Test Job; E2E Isolation and Offline Execution, Happy-Path Flow.
 
 ### 2a.3 TRIANGULATE and commit
 
-- [ ] 2a.3.1 TRIANGULATE: auth state during cold start (initial emission), user switch without app restart; the e2e happy path passes signed in through the in-memory auth on `assembleE2e`. Spec: E2E Happy-Path Flow.
-- [ ] 2a.3.2 REFACTOR and verify: `./gradlew spotlessCheck detekt :app:testDebugUnitTest`, `actionlint`.
-- [ ] 2a.3.3 Commit (two units): `feat(auth): add AuthGateway and gate navigation on auth state`, `build(e2e): add the e2e build type with in-memory services`.
+- [x] 2a.3.1 TRIANGULATE: auth state during cold start (initial emission), user switch without app restart; the e2e happy path passes signed in through the in-memory auth on `assembleE2e`. Spec: E2E Happy-Path Flow.
+- [x] 2a.3.2 REFACTOR and verify: `./gradlew spotlessCheck detekt :app:testDebugUnitTest`, `actionlint`.
+- [x] 2a.3.3 Commit (two units): `feat(auth): add AuthGateway and gate navigation on auth state`, `build(e2e): add the e2e build type with in-memory services`.
 
 ---
 

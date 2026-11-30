@@ -88,3 +88,35 @@ Mode: Strict TDD. All changes uncommitted. 162 added / 2 deleted lines in 8 file
 
 Gates: `:app:testDebugUnitTest` 144/0, `spotlessCheck`, `:app:lintDebug`, detekt CLI (changed files) all exit 0; e2e `typecheck` exit 0. Appium suite not run locally.
 Design: D11 realized as `notFound: Boolean` on `BookEditUiState` (not a sealed type) to keep the existing data-class shape.
+
+## Slice 2a (AuthGateway, auth gate, `e2e` build type): 2a.1.1-2a.3.2 complete; 2a.3.3 (commits) left to the orchestrator
+Mode: Strict TDD. All changes uncommitted. Review size: 830 added + 34 deleted = 864 changed lines across 32 files (excluding openspec; no generated files), over the 800 budget; about 426 of the added lines are tests and 79 are the new proof script plus CI/script edits. Not compressed to fit (see risks). Suite: 165 tests, 0 failures, 2 skipped (emulator-gated), up from 144 (21 new).
+
+### TDD Cycle Evidence
+| Task | Test file | Layer | Safety net | RED | GREEN | TRIANGULATE | REFACTOR |
+|------|-----------|-------|------------|-----|-------|-------------|----------|
+| 2a.1.1 / 2a.2.1 | `test/data/firebase/FirebaseAuthGatewayTest` | Unit (fake `AuthRemote`, Turbine) | 144/144 baseline | Real RED: compile failed, unresolved `AuthState`, `AuthRemote`, `FirebaseAuthGateway` | 6/6 | SignedOut then SignedIn; replay to a new collector; sign-out; user switch; consecutive duplicates dropped (mutation check: removing `distinctUntilChanged` fails that test); listener unregistered on cancel | None needed |
+| 2a.1.2 / 2a.2.4 | `test/ui/auth/AuthGateTest` (activity under `SmokeTestApp`), `AuthGateContentTest` (composable) | Robolectric | same | Real RED: unresolved `SmokeTestApp`, `AuthGate`, `SignInTags` | 3 + 5 pass | signed-in shows list not sign-in; flip to signed-out; sign in again; cold start signed-out; no emission shows neither; user switch a to b; signed-in then signed-out | None needed |
+| 2a.1.3 | `test/MainActivitySmokeTest` (+ `E2eRootDebugTest` first class) | Robolectric | same | Real RED: unresolved `SmokeTestApp` | pass under `SmokeTestApp` (real Room, fake auth) | n/a | None needed |
+| 2a.1.4 / 2a.2.3 | `test/e2e/InMemoryServicesTest`, `E2eAppSmokeTest` | Unit + Robolectric | same | Real RED: unresolved `InMemoryAuthGateway`, `InMemoryBookRepository` | 6 + 1 pass | default signed-in as `e2e-test-user`; sign-out then `signInAs`; starts signed out; book round trip; delete and unknown id null; save with same id replaces; real `E2eApp` shows the empty library and no sign-in | None needed |
+| 2a.1.5 / 2a.2.2 / 2a.2.3 | `scripts/test-release-no-e2e-wiring.sh` | Build proof | n/a | `./gradlew :app:assembleE2e` failed (task not found) and the new script failed on the missing e2e tasks | script passes: no `E2eApp`/`InMemory*` in main, debug, release sources, classes or merged manifests; e2e manifest and classes are the positive control; release manifest declares `LibrosLeidosApp` | n/a | None |
+| 2a.2.5 | `e2e/src/support/config.test.ts`, `scripts/test-e2e-ci-config.sh` | Unit + static | 20/20 e2e unit | Real RED: 1 of 20 failed (APK path), 2 ci-config checks failed (`assembleE2e`, no `assembleDebug`) | 20/20, ci-config exit 0, `actionlint` exit 0 | n/a | n/a |
+| 2a.3.1 | (included above) | | | | | cold-start (no-emission) and user switch covered; the Appium happy path cannot run locally (no device), CI `e2e-tests` on `assembleE2e` is the confirmation | |
+| 2a.3.2 | n/a | Gates | n/a | n/a | n/a | n/a | `spotlessApply` applied once (import order, one wrapped line) |
+
+### Work Unit Evidence
+| Evidence | Value |
+|---|---|
+| Focused test command and result | `./gradlew :app:testDebugUnitTest`: 165 tests, 0 failures, 2 skipped (emulator-gated spike), exit 0 |
+| Runtime harness | Robolectric launches `MainActivity` under `SmokeTestApp` and the real `E2eApp`; `bash scripts/test-release-no-e2e-wiring.sh` builds release, debug and e2e and inspects classes and merged manifests. Appium suite not run locally (no device); CI `e2e-tests` is the confirmation |
+| Gates | `:app:assembleE2e`, `:app:assembleRelease`, `spotlessCheck`, `:app:lintDebug` (no new issues, baseline untouched), detekt CLI on changed files, `actionlint`, `shellcheck scripts/*.sh`, `bash scripts/test-e2e-ci-config.sh`, `bash scripts/test-secrets-contract.sh`, e2e `npm run test:unit` 20/20 and `npm run typecheck` (Node 24.22.3): all exit 0 |
+| Rollback boundary | Unit 1: auth domain/data/di/ui, manifest placeholder, in-memory classes and their tests. Unit 2: `e2e` build type, `E2eApp`, CI, e2e config/README, proof script |
+
+### Decisions and deviations
+- `CloudServices(auth, bookRepository: BookRepository? = null)` is what `cloudServices()` returns. `null` means the container builds the Room repository (books stay in Room until 3b/3c); the Room database is now `by lazy`, so the in-memory wiring never opens Room.
+- `AuthGateway` has `authState` and `suspend signOut()` only; sign-in contracts come in 2b. `AuthRemote` exposes `addAuthStateListener(listener): AutoCloseable` and `signOut()`; `FirebaseAuthRemote` is untested SDK glue.
+- Sign-in shell is `SignInScreen` with tag `sign_in_screen`; `AuthGate` shows nothing until the first auth emission and keys the signed-in content by uid.
+- In-memory classes live in `app/src/e2e/java`. The `e2e` source set also compiles `src/debug/java` (real `e2eRoot`), and the unit-test source set compiles `src/e2e/java` (both via `kotlin.directories`) so `:app:testDebugUnitTest` covers the wiring; they never enter debug or release APKs (verified by the proof script).
+- `processE2eGoogleServices` works with the root placeholder `app/google-services.json` unchanged (the e2e build uses the same applicationId); no variant file was needed.
+- Outside the listed files: `README.md` section 5 (Spanish, e2e APK), `openspec/config.yaml` (verify rule for the new script, openspec-only), new `scripts/test-release-no-e2e-wiring.sh` wired into the `e2e-tests` job, `E2eRootDebugTest` now uses `SmokeTestApp`.
+- `firebase-appcheck-debug` stays `debugImplementation`; the `e2e` variant needs its own entry when App Check wiring lands (3b).
