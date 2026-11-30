@@ -10,6 +10,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.librosleidos.MainActivity
+import com.librosleidos.SmokeTestApp
 import com.librosleidos.domain.model.Book
 import com.librosleidos.domain.model.Rating
 import com.librosleidos.ui.list.BookListScreen
@@ -31,7 +32,7 @@ private val exposesTagsAsResourceId = SemanticsMatcher("testTagsAsResourceId == 
  * the delete dialog is a separate window and carries its own.
  */
 @RunWith(AndroidJUnit4::class)
-@Config(sdk = [34])
+@Config(sdk = [34], application = SmokeTestApp::class)
 class E2eRootDebugTest {
 
     @get:Rule

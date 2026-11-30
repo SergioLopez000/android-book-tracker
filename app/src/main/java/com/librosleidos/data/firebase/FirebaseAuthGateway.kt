@@ -1,0 +1,21 @@
+package com.librosleidos.data.firebase
+
+import com.librosleidos.domain.model.AuthState
+import com.librosleidos.domain.port.AuthGateway
+import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+
+/** [AuthGateway] over an [AuthRemote] (design D1): the listener becomes a cold [Flow]. */
+class FirebaseAuthGateway(private val remote: AuthRemote) : AuthGateway {
+
+    override val authState: Flow<AuthState> = callbackFlow {
+        val registration = remote.addAuthStateListener { uid ->
+            trySend(if (uid == null) AuthState.SignedOut else AuthState.SignedIn(uid))
+        }
+        awaitClose { registration.close() }
+    }.distinctUntilChanged()
+
+    override suspend fun signOut() = remote.signOut()
+}

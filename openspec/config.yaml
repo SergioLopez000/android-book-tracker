@@ -46,6 +46,7 @@ rules:
     - Run bash scripts/test-token-expiry-notify.sh (local-only, never in CI); it drives scripts/token-expiry-notify.sh and scripts/token-expiry-read.sh with a fake gh and curl on PATH (issue open/edit without duplicates, never close or comment, hostile values, empty-token skip) used by .github/workflows/token-expiry.yml.
     - Run detekt (quality.static_analysis.command); it must report no new issues beyond config/detekt/baseline.xml.
     - Run bash scripts/test-release-no-test-tags.sh; it proves the release build carries no TestTagsAsResourceId (source and bytecode, with a debug positive control) and runs :app:testReleaseUnitTest for E2eRootReleaseTest.
+    - Run bash scripts/test-release-no-e2e-wiring.sh; it proves the release and debug builds carry no E2eApp or in-memory wiring (sources, bytecode and merged manifest, with an e2e positive control).
     - Run bash scripts/test-e2e-ci-config.sh; it statically checks the non-gating e2e-tests job, the report wiring and the npm Dependabot entry.
     - Run the shell harnesses: bash scripts/test-resolve-issue-number.sh and bash scripts/test-board-sync.sh (with the existing scripts/test-*.sh).
   archive:

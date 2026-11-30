@@ -22,6 +22,10 @@ import org.robolectric.annotation.Config
  * message on a fresh, unseeded database (task 7.3: "app launches to list
  * screen, empty-state shown on fresh DB").
  *
+ * The app class is [SmokeTestApp] (design D9): auth is a fake in-memory
+ * gateway that starts signed in, so the gate lets the list screen through
+ * without Firebase; the book store is still the real Room database.
+ *
  * [androidx.compose.ui.test.junit4.createAndroidComposeRule] launches
  * [MainActivity] via a real Robolectric activity lifecycle (same harness
  * proven since Task 0's spike). [waitUntil] gives the Room query's
@@ -30,7 +34,7 @@ import org.robolectric.annotation.Config
  * arbitrary background threads.
  */
 @RunWith(AndroidJUnit4::class)
-@Config(sdk = [34])
+@Config(sdk = [34], application = SmokeTestApp::class)
 class MainActivitySmokeTest {
 
     @get:Rule

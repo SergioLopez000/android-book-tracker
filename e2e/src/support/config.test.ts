@@ -3,12 +3,12 @@ import { isAbsolute, join } from "node:path";
 import { test } from "node:test";
 import { APP_ID, DEFAULT_APK_PATH, resolveApkPath } from "./config.ts";
 
-test("resolveApkPath falls back to the debug APK in the repository", () => {
+test("resolveApkPath falls back to the e2e APK in the repository", () => {
   const apk = resolveApkPath({});
   assert.ok(isAbsolute(apk), `${apk} is not absolute`);
   assert.ok(
-    apk.endsWith(join("app", "build", "outputs", "apk", "debug", "app-debug.apk")),
-    `${apk} is not the default debug APK`,
+    apk.endsWith(join("app", "build", "outputs", "apk", "e2e", "app-e2e.apk")),
+    `${apk} is not the default e2e APK`,
   );
   assert.equal(apk, DEFAULT_APK_PATH);
 });
