@@ -1,17 +1,17 @@
 {
   "formatVersion": 1,
   "database": {
-    "version": 1,
-    "identityHash": "39c920cfe2635d5df138f7d8d1e88ed8",
+    "version": 2,
+    "identityHash": "a2efe1237cb4264af8c5c85f3b9924fc",
     "entities": [
       {
         "tableName": "books",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `title` TEXT NOT NULL, `author` TEXT NOT NULL, `coverUrl` TEXT, `rating` REAL NOT NULL, `review` TEXT NOT NULL, `dateFinishedEpochDay` INTEGER NOT NULL)",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `title` TEXT NOT NULL, `author` TEXT NOT NULL, `coverUrl` TEXT, `rating` REAL NOT NULL, `review` TEXT NOT NULL, `dateFinishedEpochDay` INTEGER NOT NULL, PRIMARY KEY(`id`))",
         "fields": [
           {
             "fieldPath": "id",
             "columnName": "id",
-            "affinity": "INTEGER",
+            "affinity": "TEXT",
             "notNull": true
           },
           {
@@ -51,7 +51,7 @@
           }
         ],
         "primaryKey": {
-          "autoGenerate": true,
+          "autoGenerate": false,
           "columnNames": [
             "id"
           ]
@@ -71,7 +71,7 @@
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '39c920cfe2635d5df138f7d8d1e88ed8')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'a2efe1237cb4264af8c5c85f3b9924fc')"
     ]
   }
 }

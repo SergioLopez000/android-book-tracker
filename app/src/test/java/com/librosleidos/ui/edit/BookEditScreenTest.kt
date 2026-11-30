@@ -84,7 +84,7 @@ class BookEditScreenTest {
         composeTestRule.setContent {
             BookEditScreen(
                 state = noOpState.copy(
-                    id = 7L,
+                    id = "7",
                     title = "Neuromancer",
                     author = "William Gibson",
                     review = "Classic cyberpunk."

@@ -27,7 +27,7 @@ class BookListScreenTest {
     val composeTestRule = createComposeRule()
 
     private val dune = Book(
-        id = 1L,
+        id = "1",
         title = "Dune",
         author = "Frank Herbert",
         coverUrl = null,
@@ -78,7 +78,7 @@ class BookListScreenTest {
                     books = listOf(dune),
                     isLoading = false,
                     isEmpty = false,
-                    pendingDeleteId = 1L
+                    pendingDeleteId = "1"
                 ),
                 onSortSelected = {},
                 onMinRatingSelected = {},
@@ -100,7 +100,7 @@ class BookListScreenTest {
                     books = listOf(dune),
                     isLoading = false,
                     isEmpty = false,
-                    pendingDeleteId = 1L
+                    pendingDeleteId = "1"
                 ),
                 onSortSelected = {},
                 onMinRatingSelected = {},
@@ -124,7 +124,7 @@ class BookListScreenTest {
                     books = listOf(dune),
                     isLoading = false,
                     isEmpty = false,
-                    pendingDeleteId = 1L
+                    pendingDeleteId = "1"
                 ),
                 onSortSelected = {},
                 onMinRatingSelected = {},
@@ -161,7 +161,7 @@ class BookListScreenTest {
 
     @Test
     fun clickingBookRow_invokesOnBookClickedWithId() {
-        var clickedId: Long? = null
+        var clickedId: String? = null
         composeTestRule.setContent {
             BookListScreen(
                 state = BookListUiState(books = listOf(dune), isLoading = false, isEmpty = false),
@@ -176,7 +176,7 @@ class BookListScreenTest {
 
         composeTestRule.onNodeWithText("Dune").performClick()
 
-        assert(clickedId == 1L) { "expected onBookClicked to be invoked with id 1" }
+        assert(clickedId == "1") { "expected onBookClicked to be invoked with id 1" }
     }
 
     @Test
@@ -209,7 +209,7 @@ class BookListScreenTest {
         }
     }
 
-    private val emma = dune.copy(id = 2L, title = "Emma", author = "Jane Austen")
+    private val emma = dune.copy(id = "2", title = "Emma", author = "Jane Austen")
 
     private fun setList(state: BookListUiState) {
         composeTestRule.setContent {
@@ -271,7 +271,7 @@ class BookListScreenTest {
                 books = listOf(dune),
                 isLoading = false,
                 isEmpty = false,
-                pendingDeleteId = 1L
+                pendingDeleteId = "1"
             )
         )
 
@@ -289,8 +289,8 @@ class BookListScreenTest {
 
     @Test
     fun tagBuilders_produceExpectedNames() {
-        assert(BookListTags.item(7L) == "book_list_item_7")
-        assert(BookListTags.removeButton(7L) == "book_list_remove_button_7")
+        assert(BookListTags.item("7") == "book_list_item_7")
+        assert(BookListTags.removeButton("7") == "book_list_remove_button_7")
         assert(BookListTags.filter(DateRangeFilter.LAST_YEAR) == "book_list_filter_last_year")
     }
 }

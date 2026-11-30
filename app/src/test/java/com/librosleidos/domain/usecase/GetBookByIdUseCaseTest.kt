@@ -14,7 +14,7 @@ import org.junit.Test
 class GetBookByIdUseCaseTest {
 
     private val existingBook = Book(
-        id = 1L,
+        id = "book-1",
         title = "Dune",
         author = "Frank Herbert",
         coverUrl = null,
@@ -27,14 +27,14 @@ class GetBookByIdUseCaseTest {
 
     @Test
     fun `returns the book when found`() = runTest {
-        val result = useCase(1L)
+        val result = useCase("book-1")
 
         assertEquals(existingBook, result)
     }
 
     @Test
     fun `returns null when the book does not exist`() = runTest {
-        val result = useCase(999L)
+        val result = useCase("missing")
 
         assertNull(result)
     }

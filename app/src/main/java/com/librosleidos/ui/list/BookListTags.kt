@@ -19,7 +19,7 @@ object BookListTags {
 
     fun filter(filter: DateRangeFilter): String = "book_list_filter_${filter.name.lowercase()}"
 
-    fun item(id: Long): String = "book_list_item_$id"
+    fun item(id: String): String = "book_list_item_$id"
 
-    fun removeButton(id: Long): String = "book_list_remove_button_$id"
+    fun removeButton(id: String): String = "book_list_remove_button_$id"
 }

@@ -9,11 +9,11 @@ export function ratingTagSuffix(value: number): string {
   return value.toFixed(1).replace(".", "_");
 }
 
-/** Matches a list item tag and captures its numeric id. */
-export const LIST_ITEM_PATTERN = /^book_list_item_(\d+)$/;
+/** Matches a list item tag and captures its string id (letters, digits, `-` and `_`, as in a UUID or a Firestore id). */
+export const LIST_ITEM_PATTERN = /^book_list_item_([A-Za-z0-9_-]+)$/;
 
 /** The same pattern as a UiAutomator `resourceIdMatches` argument (UiSelector takes the regex source as is: one backslash). */
-export const LIST_ITEM_SELECTOR_REGEX = String.raw`^book_list_item_\d+$`;
+export const LIST_ITEM_SELECTOR_REGEX = String.raw`^book_list_item_[A-Za-z0-9_-]+$`;
 
 export const bookListTags = {
   addButton: "book_list_add_button",
@@ -23,8 +23,8 @@ export const bookListTags = {
   deleteDialog: "book_list_delete_dialog",
   deleteConfirmButton: "book_list_delete_confirm_button",
   deleteCancelButton: "book_list_delete_cancel_button",
-  item: (id: number): string => `book_list_item_${id}`,
-  removeButton: (id: number): string => `book_list_remove_button_${id}`,
+  item: (id: string): string => `book_list_item_${id}`,
+  removeButton: (id: string): string => `book_list_remove_button_${id}`,
 } as const;
 
 export const bookEditTags = {

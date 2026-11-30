@@ -46,7 +46,7 @@ class BookListViewModel(
             dateRange = DateRangeFilter.ALL_TIME
         )
     )
-    private val pendingDeleteId = MutableStateFlow<Long?>(null)
+    private val pendingDeleteId = MutableStateFlow<String?>(null)
 
     val uiState: StateFlow<BookListUiState> = query
         .flatMapLatest { current ->
@@ -80,7 +80,7 @@ class BookListViewModel(
         query.value = query.value.copy(dateRange = dateRange)
     }
 
-    fun onDeleteRequested(id: Long) {
+    fun onDeleteRequested(id: String) {
         pendingDeleteId.value = id
     }
 

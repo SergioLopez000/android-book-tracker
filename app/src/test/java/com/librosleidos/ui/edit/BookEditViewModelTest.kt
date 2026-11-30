@@ -41,7 +41,7 @@ class BookEditViewModelTest {
     private val duneMetadata = BookMetadata(title = "Dune", author = "Frank Herbert", coverUrl = "https://covers/dune.jpg")
 
     private val existingBook = Book(
-        id = 7L,
+        id = "7",
         title = "Neuromancer",
         author = "William Gibson",
         coverUrl = null,
@@ -53,7 +53,7 @@ class BookEditViewModelTest {
     private fun viewModel(
         repository: FakeBookRepository = FakeBookRepository(),
         metadataSource: BookMetadataSource = FakeBookMetadataSource(),
-        bookId: Long? = null
+        bookId: String? = null
     ) = BookEditViewModel(
         saveBook = SaveBookUseCase(repository),
         searchMetadata = SearchBookMetadataUseCase(metadataSource),
@@ -76,14 +76,14 @@ class BookEditViewModelTest {
     @Test
     fun `constructing with an existing book id prefills fields from GetBookByIdUseCase`() = runTest {
         val repository = FakeBookRepository(seed = listOf(existingBook))
-        val vm = viewModel(repository = repository, bookId = 7L)
+        val vm = viewModel(repository = repository, bookId = "7")
 
         vm.uiState.test {
             // `UnconfinedTestDispatcher` runs the init block's load eagerly,
             // synchronously, before this collector attaches — so the first
             // (and only relevant) item already carries the loaded book.
             val loaded = awaitItem()
-            assertEquals(7L, loaded.id)
+            assertEquals("7", loaded.id)
             assertEquals("Neuromancer", loaded.title)
             assertEquals("William Gibson", loaded.author)
             assertEquals(4.0f, loaded.rating)

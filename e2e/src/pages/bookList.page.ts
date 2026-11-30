@@ -39,17 +39,17 @@ class BookListPage extends BasePage {
     );
   }
 
-  /** Id of the book shown with `title`: the numeric suffix of its `book_list_item_<id>` resource id. */
-  async itemIdByTitle(title: string): Promise<number> {
+  /** Id of the book shown with `title`: the string suffix of its `book_list_item_<id>` resource id. */
+  async itemIdByTitle(title: string): Promise<string> {
     await this.waitForVisible(this.itemTitle(title), ITEM_TIMEOUT_MS);
     for (const item of await this.byTagPattern(LIST_ITEM_SELECTOR_REGEX)) {
       const hasTitle = await item.$(`android=new UiSelector().text("${quote(title)}")`).isExisting();
       if (hasTitle) {
         const match = LIST_ITEM_PATTERN.exec((await item.getAttribute("resource-id")) ?? "");
-        if (match?.[1] !== undefined) return Number(match[1]);
+        if (match?.[1] !== undefined) return match[1];
       }
     }
-    throw new Error(`No list item with a numeric id shows the title "${title}"`);
+    throw new Error(`No list item with an id shows the title "${title}"`);
   }
 
   async tapAdd(): Promise<void> {

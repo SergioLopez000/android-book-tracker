@@ -14,17 +14,10 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 /**
- * Task 3.2 (design D6): [BookDao]'s two explicit sort queries apply the
- * `minRating` filter and ordering; `upsert`/`deleteById` mutate persisted
- * rows. Spec: "Sort Book List", "Filter by Minimum Rating", "Delete Book
- * Entry". Uses a real in-memory Room database under Robolectric (design:
- * Testing Strategy).
- *
- * Task 4.4 (design D8): both queries also apply a nullable-bind
- * `fromEpochDay` lower bound — `(:fromEpochDay IS NULL OR
- * dateFinishedEpochDay >= :fromEpochDay)` — AND-combined with `minRating`.
- * Spec: "Filter by Date Range", "Combine Date-Range and Minimum-Rating
- * Filters".
+ * [BookDao] stores rows keyed by a client-generated String id (Room v2).
+ * Sorting and filtering moved to the pure `filterAndSort` (design D3), so
+ * the DAO only reads everything, finds by id, upserts and deletes. Uses a
+ * real in-memory Room database under Robolectric (design: Testing Strategy).
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
@@ -48,164 +41,60 @@ class BookDaoTest {
     }
 
     @Test
-    fun `observeByDateDesc orders books by date finished descending`() = runTest {
-        dao.upsert(bookEntity(id = 1, title = "Older", rating = 3.0f, dateFinishedEpochDay = 100))
-        dao.upsert(bookEntity(id = 2, title = "Newer", rating = 3.0f, dateFinishedEpochDay = 200))
+    fun `observeAll emits every stored book`() = runTest {
+        dao.upsert(bookEntity(id = "a", title = "First"))
+        dao.upsert(bookEntity(id = "b", title = "Second"))
 
-        val result = dao.observeByDateDesc(minRating = 0f, fromEpochDay = null).first()
+        val result = dao.observeAll().first()
 
-        assertEquals(listOf("Newer", "Older"), result.map { it.title })
+        assertEquals(setOf("First", "Second"), result.map { it.title }.toSet())
+        assertEquals(2, result.size)
     }
 
     @Test
-    fun `observeByRatingDesc orders books by rating descending`() = runTest {
-        dao.upsert(bookEntity(id = 1, title = "Low", rating = 2.0f, dateFinishedEpochDay = 100))
-        dao.upsert(bookEntity(id = 2, title = "High", rating = 4.5f, dateFinishedEpochDay = 100))
+    fun `upsert with an existing id replaces the row instead of adding one`() = runTest {
+        dao.upsert(bookEntity(id = "a", title = "Original"))
+        dao.upsert(bookEntity(id = "a", title = "Updated"))
 
-        val result = dao.observeByRatingDesc(minRating = 0f, fromEpochDay = null).first()
+        val result = dao.observeAll().first()
 
-        assertEquals(listOf("High", "Low"), result.map { it.title })
+        assertEquals(listOf("Updated"), result.map { it.title })
     }
 
     @Test
-    fun `observeByDateDesc filters out books below minRating`() = runTest {
-        dao.upsert(bookEntity(id = 1, title = "Below", rating = 2.0f, dateFinishedEpochDay = 100))
-        dao.upsert(bookEntity(id = 2, title = "AtMinimum", rating = 3.5f, dateFinishedEpochDay = 200))
+    fun `upsert stores a string id and findById returns it`() = runTest {
+        dao.upsert(bookEntity(id = "7f3c-uuid_01", title = "Fresh"))
 
-        val result = dao.observeByDateDesc(minRating = 3.5f, fromEpochDay = null).first()
-
-        assertEquals(listOf("AtMinimum"), result.map { it.title })
-    }
-
-    @Test
-    fun `observeByRatingDesc filters out books below minRating`() = runTest {
-        dao.upsert(bookEntity(id = 1, title = "Below", rating = 2.0f, dateFinishedEpochDay = 100))
-        dao.upsert(bookEntity(id = 2, title = "AtMinimum", rating = 3.5f, dateFinishedEpochDay = 100))
-
-        val result = dao.observeByRatingDesc(minRating = 3.5f, fromEpochDay = null).first()
-
-        assertEquals(listOf("AtMinimum"), result.map { it.title })
-    }
-
-    @Test
-    fun `observeByDateDesc with a near bound keeps only the most recent books`() = runTest {
-        dao.upsert(bookEntity(id = 1, title = "VeryOld", rating = 2.0f, dateFinishedEpochDay = 10))
-        dao.upsert(bookEntity(id = 2, title = "MediumOld", rating = 3.0f, dateFinishedEpochDay = 60))
-        dao.upsert(bookEntity(id = 3, title = "Recent", rating = 4.0f, dateFinishedEpochDay = 300))
-        dao.upsert(bookEntity(id = 4, title = "VeryRecent", rating = 5.0f, dateFinishedEpochDay = 400))
-
-        val result = dao.observeByDateDesc(minRating = 0f, fromEpochDay = 300).first()
-
-        assertEquals(listOf("VeryRecent", "Recent"), result.map { it.title })
-    }
-
-    @Test
-    fun `observeByDateDesc with a wide bound keeps books from that point on`() = runTest {
-        dao.upsert(bookEntity(id = 1, title = "VeryOld", rating = 2.0f, dateFinishedEpochDay = 10))
-        dao.upsert(bookEntity(id = 2, title = "MediumOld", rating = 3.0f, dateFinishedEpochDay = 60))
-        dao.upsert(bookEntity(id = 3, title = "Recent", rating = 4.0f, dateFinishedEpochDay = 300))
-        dao.upsert(bookEntity(id = 4, title = "VeryRecent", rating = 5.0f, dateFinishedEpochDay = 400))
-
-        val result = dao.observeByDateDesc(minRating = 0f, fromEpochDay = 60).first()
-
-        assertEquals(listOf("VeryRecent", "Recent", "MediumOld"), result.map { it.title })
-    }
-
-    @Test
-    fun `observeByDateDesc with fromEpochDay null returns every book regardless of date`() = runTest {
-        dao.upsert(bookEntity(id = 1, title = "VeryOld", rating = 2.0f, dateFinishedEpochDay = 10))
-        dao.upsert(bookEntity(id = 2, title = "MediumOld", rating = 3.0f, dateFinishedEpochDay = 60))
-        dao.upsert(bookEntity(id = 3, title = "Recent", rating = 4.0f, dateFinishedEpochDay = 300))
-        dao.upsert(bookEntity(id = 4, title = "VeryRecent", rating = 5.0f, dateFinishedEpochDay = 400))
-
-        val result = dao.observeByDateDesc(minRating = 0f, fromEpochDay = null).first()
-
-        assertEquals(
-            listOf("VeryRecent", "Recent", "MediumOld", "VeryOld"),
-            result.map { it.title }
-        )
-    }
-
-    @Test
-    fun `observeByRatingDesc with a near bound keeps only the most recent books`() = runTest {
-        dao.upsert(bookEntity(id = 1, title = "VeryOld", rating = 2.0f, dateFinishedEpochDay = 10))
-        dao.upsert(bookEntity(id = 2, title = "MediumOld", rating = 3.0f, dateFinishedEpochDay = 60))
-        dao.upsert(bookEntity(id = 3, title = "Recent", rating = 4.0f, dateFinishedEpochDay = 300))
-        dao.upsert(bookEntity(id = 4, title = "VeryRecent", rating = 5.0f, dateFinishedEpochDay = 400))
-
-        val result = dao.observeByRatingDesc(minRating = 0f, fromEpochDay = 300).first()
-
-        assertEquals(listOf("VeryRecent", "Recent"), result.map { it.title })
-    }
-
-    @Test
-    fun `observeByRatingDesc with a wide bound keeps books from that point on`() = runTest {
-        dao.upsert(bookEntity(id = 1, title = "VeryOld", rating = 2.0f, dateFinishedEpochDay = 10))
-        dao.upsert(bookEntity(id = 2, title = "MediumOld", rating = 3.0f, dateFinishedEpochDay = 60))
-        dao.upsert(bookEntity(id = 3, title = "Recent", rating = 4.0f, dateFinishedEpochDay = 300))
-        dao.upsert(bookEntity(id = 4, title = "VeryRecent", rating = 5.0f, dateFinishedEpochDay = 400))
-
-        val result = dao.observeByRatingDesc(minRating = 0f, fromEpochDay = 60).first()
-
-        assertEquals(listOf("VeryRecent", "Recent", "MediumOld"), result.map { it.title })
-    }
-
-    @Test
-    fun `observeByRatingDesc with fromEpochDay null returns every book regardless of date`() = runTest {
-        dao.upsert(bookEntity(id = 1, title = "VeryOld", rating = 2.0f, dateFinishedEpochDay = 10))
-        dao.upsert(bookEntity(id = 2, title = "MediumOld", rating = 3.0f, dateFinishedEpochDay = 60))
-        dao.upsert(bookEntity(id = 3, title = "Recent", rating = 4.0f, dateFinishedEpochDay = 300))
-        dao.upsert(bookEntity(id = 4, title = "VeryRecent", rating = 5.0f, dateFinishedEpochDay = 400))
-
-        val result = dao.observeByRatingDesc(minRating = 0f, fromEpochDay = null).first()
-
-        assertEquals(
-            listOf("VeryRecent", "Recent", "MediumOld", "VeryOld"),
-            result.map { it.title }
-        )
-    }
-
-    @Test
-    fun `date-range bound and minRating both apply together (AND)`() = runTest {
-        dao.upsert(bookEntity(id = 1, title = "OldHighRated", rating = 5.0f, dateFinishedEpochDay = 10))
-        dao.upsert(bookEntity(id = 2, title = "RecentLowRated", rating = 2.0f, dateFinishedEpochDay = 300))
-        dao.upsert(bookEntity(id = 3, title = "RecentHighRated", rating = 4.5f, dateFinishedEpochDay = 400))
-
-        val result = dao.observeByDateDesc(minRating = 3.5f, fromEpochDay = 60).first()
-
-        assertEquals(listOf("RecentHighRated"), result.map { it.title })
-    }
-
-    @Test
-    fun `upsert inserts a new book and findById returns it`() = runTest {
-        val id = dao.upsert(bookEntity(id = 0, title = "Fresh", rating = 5.0f, dateFinishedEpochDay = 1))
-
-        val found = dao.findById(id)
+        val found = dao.findById("7f3c-uuid_01")
 
         assertEquals("Fresh", found?.title)
     }
 
     @Test
-    fun `deleteById removes the book`() = runTest {
-        val id = dao.upsert(bookEntity(id = 0, title = "ToDelete", rating = 1.0f, dateFinishedEpochDay = 1))
+    fun `findById returns null for an unknown id`() = runTest {
+        dao.upsert(bookEntity(id = "a", title = "Present"))
 
-        dao.deleteById(id)
-
-        assertNull(dao.findById(id))
+        assertNull(dao.findById("missing"))
     }
 
-    private fun bookEntity(
-        id: Long,
-        title: String,
-        rating: Float,
-        dateFinishedEpochDay: Long
-    ) = BookEntity(
+    @Test
+    fun `deleteById removes only the matching book`() = runTest {
+        dao.upsert(bookEntity(id = "keep", title = "Keep"))
+        dao.upsert(bookEntity(id = "drop", title = "Drop"))
+
+        dao.deleteById("drop")
+
+        assertNull(dao.findById("drop"))
+        assertEquals("Keep", dao.findById("keep")?.title)
+    }
+
+    private fun bookEntity(id: String, title: String) = BookEntity(
         id = id,
         title = title,
         author = "Author",
         coverUrl = null,
-        rating = rating,
+        rating = 3.0f,
         review = "",
-        dateFinishedEpochDay = dateFinishedEpochDay
+        dateFinishedEpochDay = 100
     )
 }

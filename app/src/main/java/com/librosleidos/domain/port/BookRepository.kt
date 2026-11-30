@@ -5,15 +5,17 @@ import com.librosleidos.domain.model.BookSort
 import kotlinx.coroutines.flow.Flow
 
 /**
- * Persistence port for [Book]s (design: Interfaces / Contracts). Implemented
- * by `data/local/BookRepositoryImpl` in Phase 3 against Room.
+ * Persistence port for [Book]s (design: Interfaces / Contracts). Books are
+ * identified by client-generated String ids, so [save] returns nothing: the
+ * caller already knows the id, and a write must not wait on any store.
+ * Implemented by `data/local/BookRepositoryImpl` against Room.
  *
  * Task 4.3 (design D8): `fromEpochDay` is a nullable lower bound over
  * `dateFinished` — `null` means no date-range constraint ("histórico").
  */
 interface BookRepository {
     fun observeBooks(sort: BookSort, minRating: Float, fromEpochDay: Long?): Flow<List<Book>>
-    suspend fun findById(id: Long): Book?
-    suspend fun save(book: Book): Long
-    suspend fun delete(id: Long)
+    suspend fun findById(id: String): Book?
+    suspend fun save(book: Book)
+    suspend fun delete(id: String)
 }

@@ -20,7 +20,7 @@ import androidx.compose.ui.Modifier
 fun BookListRoute(
     viewModel: BookListViewModel,
     onAddRequested: () -> Unit = {},
-    onBookClicked: (Long) -> Unit = {},
+    onBookClicked: (String) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val state by viewModel.uiState.collectAsState()

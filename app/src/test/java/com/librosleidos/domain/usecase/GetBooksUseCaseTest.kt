@@ -1,7 +1,9 @@
 package com.librosleidos.domain.usecase
 
+import com.librosleidos.domain.model.Book
 import com.librosleidos.domain.model.BookSort
 import com.librosleidos.domain.model.DateRangeFilter
+import com.librosleidos.domain.model.Rating
 import java.time.Clock
 import java.time.LocalDate
 import java.time.ZoneOffset
@@ -72,5 +74,26 @@ class GetBooksUseCaseTest {
         ).first()
 
         assertEquals(LocalDate.of(2025, 3, 31).toEpochDay(), repository.lastRequestedFromEpochDay)
+    }
+
+    @Test
+    fun `emits books ordered with the string id tie-break`() = runTest {
+        val sameDay = LocalDate.of(2026, 1, 10)
+        fun book(id: String, title: String) = Book(
+            id = id,
+            title = title,
+            author = "Author",
+            coverUrl = null,
+            rating = Rating(4.0f),
+            review = "",
+            dateFinished = sameDay
+        )
+        val seeded = FakeBookRepository(
+            seed = listOf(book("b", "Dune"), book("a", "Dune"), book("c", "Alpha"))
+        )
+
+        val result = GetBooksUseCase(seeded)(BookSort.DATE_FINISHED_DESC, minRating = 0f).first()
+
+        assertEquals(listOf("c", "a", "b"), result.map { it.id })
     }
 }

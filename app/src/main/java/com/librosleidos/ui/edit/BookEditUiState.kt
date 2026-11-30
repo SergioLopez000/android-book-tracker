@@ -14,7 +14,7 @@ import java.time.LocalDate
  * while still editing a different one.
  */
 data class BookEditUiState(
-    val id: Long? = null,
+    val id: String? = null,
     val title: String = "",
     val author: String = "",
     val coverUrl: String? = null,

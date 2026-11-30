@@ -48,7 +48,7 @@ class AppContainer(context: Context) {
         context.applicationContext,
         BooksDatabase::class.java,
         "books.db"
-    ).build()
+    ).fallbackToDestructiveMigration(dropAllTables = true).build()
 
     private val bookRepository = BookRepositoryImpl(database.bookDao())
 
@@ -73,7 +73,7 @@ class AppContainer(context: Context) {
         BookListViewModel(getBooksUseCase, deleteBookUseCase)
     }
 
-    fun bookEditViewModelFactory(bookId: Long?): ViewModelProvider.Factory = viewModelFactory {
+    fun bookEditViewModelFactory(bookId: String?): ViewModelProvider.Factory = viewModelFactory {
         BookEditViewModel(saveBookUseCase, searchBookMetadataUseCase, getBookByIdUseCase, bookId)
     }
 }

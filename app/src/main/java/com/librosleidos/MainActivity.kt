@@ -60,12 +60,9 @@ private const val ROUTE_LIST = "list"
 private const val ROUTE_EDIT = "edit"
 private const val ARG_BOOK_ID = "bookId"
 
-// Sentinel for "no book id" (add mode) — NavType.LongType has no nullable
-// variant, so the optional edit argument (design: "edit takes an optional
-// bookId arg for edit-vs-add mode") is modeled as this out-of-range default.
-private const val NO_BOOK_ID = -1L
-
-private fun editRoute(bookId: Long?): String = "$ROUTE_EDIT?$ARG_BOOK_ID=${bookId ?: NO_BOOK_ID}"
+// A null bookId means add mode (design D11: nullable StringType argument).
+private fun editRoute(bookId: String?): String =
+    if (bookId == null) ROUTE_EDIT else "$ROUTE_EDIT?$ARG_BOOK_ID=$bookId"
 
 @Composable
 private fun LibrosLeidosNavHost(appContainer: AppContainer) {
@@ -84,13 +81,12 @@ private fun LibrosLeidosNavHost(appContainer: AppContainer) {
             route = "$ROUTE_EDIT?$ARG_BOOK_ID={$ARG_BOOK_ID}",
             arguments = listOf(
                 navArgument(ARG_BOOK_ID) {
-                    type = NavType.LongType
-                    defaultValue = NO_BOOK_ID
+                    type = NavType.StringType
+                    nullable = true
                 }
             )
         ) { backStackEntry ->
-            val rawId = backStackEntry.arguments?.getLong(ARG_BOOK_ID) ?: NO_BOOK_ID
-            val bookId = rawId.takeIf { it != NO_BOOK_ID }
+            val bookId = backStackEntry.arguments?.getString(ARG_BOOK_ID)
             val viewModel: BookEditViewModel = viewModel(
                 factory = appContainer.bookEditViewModelFactory(bookId)
             )

@@ -84,7 +84,7 @@ class E2eRootDebugDialogTest {
     val composeTestRule = createComposeRule()
 
     private val dune = Book(
-        id = 1L,
+        id = "1",
         title = "Dune",
         author = "Frank Herbert",
         coverUrl = null,
@@ -101,7 +101,7 @@ class E2eRootDebugDialogTest {
                     books = listOf(dune),
                     isLoading = false,
                     isEmpty = false,
-                    pendingDeleteId = 1L
+                    pendingDeleteId = "1"
                 ),
                 onSortSelected = {},
                 onMinRatingSelected = {},

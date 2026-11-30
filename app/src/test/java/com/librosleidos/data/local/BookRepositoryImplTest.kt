@@ -46,45 +46,58 @@ class BookRepositoryImplTest {
     }
 
     @Test
-    fun `save persists a new book and assigns an id`() = runTest {
-        val id = repository.save(book(id = null, title = "Dune"))
+    fun `save persists a book under its client-generated id`() = runTest {
+        repository.save(book(id = "dune-1", title = "Dune"))
 
-        val found = repository.findById(id)
+        val found = repository.findById("dune-1")
 
         assertEquals("Dune", found?.title)
+        assertEquals("dune-1", found?.id)
     }
 
     @Test
-    fun `save updates an existing book and keeps its id`() = runTest {
-        val id = repository.save(book(id = null, title = "Original"))
+    fun `save updates an existing book and keeps a single row`() = runTest {
+        repository.save(book(id = "x", title = "Original"))
 
-        val updatedId = repository.save(book(id = id, title = "Updated"))
+        repository.save(book(id = "x", title = "Updated"))
 
-        assertEquals(id, updatedId)
-        assertEquals("Updated", repository.findById(id)?.title)
+        assertEquals("Updated", repository.findById("x")?.title)
+        val all = repository.observeBooks(BookSort.DATE_FINISHED_DESC, 0f, null).first()
+        assertEquals(1, all.size)
     }
 
     @Test
     fun `findById returns null for a book that does not exist`() = runTest {
-        val found = repository.findById(999L)
+        val found = repository.findById("missing")
 
         assertNull(found)
     }
 
     @Test
     fun `delete removes the book from persistence`() = runTest {
-        val id = repository.save(book(id = null, title = "ToDelete"))
+        repository.save(book(id = "gone", title = "ToDelete"))
 
-        repository.delete(id)
+        repository.delete("gone")
 
-        assertNull(repository.findById(id))
+        assertNull(repository.findById("gone"))
+    }
+
+    @Test
+    fun `observeBooks breaks ties by title then id`() = runTest {
+        repository.save(book(id = "b", title = "Same"))
+        repository.save(book(id = "a", title = "Same"))
+        repository.save(book(id = "c", title = "Alpha"))
+
+        val result = repository.observeBooks(BookSort.DATE_FINISHED_DESC, 0f, null).first()
+
+        assertEquals(listOf("c", "a", "b"), result.map { it.id })
     }
 
     @Test
     fun `observeBooks reflects a sort change from date to rating`() = runTest {
         repository.save(
             book(
-                id = null,
+                id = "low",
                 title = "LowRatingRecent",
                 rating = 2.0f,
                 date = LocalDate.of(2024, 1, 1)
@@ -92,7 +105,7 @@ class BookRepositoryImplTest {
         )
         repository.save(
             book(
-                id = null,
+                id = "high",
                 title = "HighRatingOld",
                 rating = 4.5f,
                 date = LocalDate.of(2020, 1, 1)
@@ -116,8 +129,8 @@ class BookRepositoryImplTest {
 
     @Test
     fun `observeBooks reflects a minRating filter change`() = runTest {
-        repository.save(book(id = null, title = "Below", rating = 2.0f))
-        repository.save(book(id = null, title = "AtMinimum", rating = 3.5f))
+        repository.save(book(id = "below", title = "Below", rating = 2.0f))
+        repository.save(book(id = "edge", title = "AtMinimum", rating = 3.5f))
 
         val unfiltered = repository.observeBooks(
             BookSort.RATING_DESC,
@@ -135,7 +148,7 @@ class BookRepositoryImplTest {
     }
 
     private fun book(
-        id: Long?,
+        id: String,
         title: String,
         rating: Float = 4.0f,
         date: LocalDate = LocalDate.of(2023, 5, 1)

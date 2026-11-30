@@ -8,15 +8,17 @@ import {
   ratingTagSuffix,
 } from "./tags.ts";
 
-test("per-item list tags embed the numeric id", () => {
-  assert.equal(bookListTags.item(7), "book_list_item_7");
-  assert.equal(bookListTags.removeButton(7), "book_list_remove_button_7");
+const UUID = "3f2b8c1e-9a4d-4e6f-b1c2-0d9e8f7a6b5c";
+
+test("per-item list tags embed the string id", () => {
+  assert.equal(bookListTags.item(UUID), `book_list_item_${UUID}`);
+  assert.equal(bookListTags.removeButton(UUID), `book_list_remove_button_${UUID}`);
 });
 
-test("ids 0 and 12345 build distinct tags", () => {
-  assert.equal(bookListTags.item(0), "book_list_item_0");
-  assert.equal(bookListTags.item(12345), "book_list_item_12345");
-  assert.equal(bookListTags.removeButton(12345), "book_list_remove_button_12345");
+test("distinct ids build distinct tags", () => {
+  assert.equal(bookListTags.item("a_b-1"), "book_list_item_a_b-1");
+  assert.equal(bookListTags.item("7"), "book_list_item_7");
+  assert.equal(bookListTags.removeButton("a_b-1"), "book_list_remove_button_a_b-1");
 });
 
 test("rating tags use the locale-free suffix", () => {
@@ -36,15 +38,18 @@ test("static tags mirror the Kotlin constants", () => {
   assert.equal(bookEditTags.saveButton, "book_edit_save_button");
 });
 
-test("the list item pattern captures numeric ids only", () => {
+test("the list item pattern captures string ids", () => {
+  assert.equal(LIST_ITEM_PATTERN.exec(`book_list_item_${UUID}`)?.[1], UUID);
+  assert.equal(LIST_ITEM_PATTERN.exec("book_list_item_a_b-1")?.[1], "a_b-1");
   assert.equal(LIST_ITEM_PATTERN.exec("book_list_item_42")?.[1], "42");
-  assert.equal(LIST_ITEM_PATTERN.exec("book_list_item_0")?.[1], "0");
-  assert.equal(LIST_ITEM_PATTERN.test("book_list_item_abc"), false);
   assert.equal(LIST_ITEM_PATTERN.test("book_list_item_"), false);
+  assert.equal(LIST_ITEM_PATTERN.test("book_list_item_a b"), false);
+  assert.equal(LIST_ITEM_PATTERN.test("book_list_item_a.b"), false);
   assert.equal(LIST_ITEM_PATTERN.test("book_list_remove_button_7"), false);
   assert.equal(LIST_ITEM_PATTERN.test("xbook_list_item_7"), false);
 });
 
 test("the selector regex source is the pattern source with a single backslash", () => {
-  assert.equal(LIST_ITEM_SELECTOR_REGEX, "^book_list_item_\\d+$");
+  assert.equal(LIST_ITEM_SELECTOR_REGEX, "^book_list_item_[A-Za-z0-9_-]+$");
+  assert.equal(LIST_ITEM_SELECTOR_REGEX, LIST_ITEM_PATTERN.source.replace("(", "").replace(")", ""));
 });
