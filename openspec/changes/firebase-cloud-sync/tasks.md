@@ -107,22 +107,22 @@ Start: `Book.id: Long`, Room v1. End: `Book.id: String`, `BookRepository` on Str
 
 ### 1a.1 RED
 
-- [ ] 1a.1.1 RED: `test/domain/model/BookQueryTest.kt`: `filterAndSort` by DATE desc then title asc then id asc; RATING desc then title asc then id asc; ties fully ordered; date-range and rating filters. Fails: `BookQuery.kt` missing. Spec: CBS Client-Side Filter and Sort; BL List Read Books; D3.
-- [ ] 1a.1.2 RED: `test/domain/usecase/SaveBookUseCaseTest.kt`: new book gets `newId()`; edit keeps the id; injected `newId` makes ids deterministic; two saves with the same title produce two ids. Update `FakeBookRepository.kt` to String ids. Spec: CBS Client-Generated String Identifiers; BE Add Book Manually, Allow Duplicate Titles; D2.
-- [ ] 1a.1.3 RED: update `GetBookByIdUseCaseTest.kt`, `DeleteBookUseCaseTest.kt`, `GetBooksUseCaseTest.kt` to String ids and the null/absent result for an unknown id. Spec: BL String Book Identifier, Delete Book Entry; BE Edit Existing Book.
-- [ ] 1a.1.4 RED: update `test/data/local/{BookDaoTest,BookMapperTest,BookRepositoryImplTest}.kt` to String ids (Room v2); add a mapper case for an id with `-` and `_`. Spec: BL String Book Identifier; CBS Storage Behind a Port.
+- [x] 1a.1.1 RED: `test/domain/model/BookQueryTest.kt`: `filterAndSort` by DATE desc then title asc then id asc; RATING desc then title asc then id asc; ties fully ordered; date-range and rating filters. Fails: `BookQuery.kt` missing. Spec: CBS Client-Side Filter and Sort; BL List Read Books; D3.
+- [x] 1a.1.2 RED: `test/domain/usecase/SaveBookUseCaseTest.kt`: new book gets `newId()`; edit keeps the id; injected `newId` makes ids deterministic; two saves with the same title produce two ids. Update `FakeBookRepository.kt` to String ids. Spec: CBS Client-Generated String Identifiers; BE Add Book Manually, Allow Duplicate Titles; D2.
+- [x] 1a.1.3 RED: update `GetBookByIdUseCaseTest.kt`, `DeleteBookUseCaseTest.kt`, `GetBooksUseCaseTest.kt` to String ids and the null/absent result for an unknown id. Spec: BL String Book Identifier, Delete Book Entry; BE Edit Existing Book.
+- [x] 1a.1.4 RED: update `test/data/local/{BookDaoTest,BookMapperTest,BookRepositoryImplTest}.kt` to String ids (Room v2); add a mapper case for an id with `-` and `_`. Spec: BL String Book Identifier; CBS Storage Behind a Port.
 
 ### 1a.2 GREEN
 
-- [ ] 1a.2.1 GREEN: `domain/model/Book.kt` and `BookRepository.kt` use `String` ids; create `domain/model/BookQuery.kt` with the pure `filterAndSort` (D3); make 1a.1.1 pass. Spec: BL String Book Identifier; CBS Client-Side Filter and Sort, Storage Behind a Port; D1, D3.
-- [ ] 1a.2.2 GREEN: `SaveBookUseCase(repo, newId = { UUID.randomUUID().toString() })`, `GetBookByIdUseCase`, `DeleteBookUseCase`, `GetBooksUseCase` (delegating sort/filter to `filterAndSort`). Spec: CBS Client-Generated String Identifiers; BL List Read Books; D2.
-- [ ] 1a.2.3 GREEN: Room entity, DAO, mapper, `BookRepositoryImpl` and `BooksDatabase` (version 2, `fallbackToDestructiveMigration`, remove committed v1 schema export if present). Spec: BL String Book Identifier; design Migration.
+- [x] 1a.2.1 GREEN: `domain/model/Book.kt` and `BookRepository.kt` use `String` ids; create `domain/model/BookQuery.kt` with the pure `filterAndSort` (D3); make 1a.1.1 pass. Spec: BL String Book Identifier; CBS Client-Side Filter and Sort, Storage Behind a Port; D1, D3.
+- [x] 1a.2.2 GREEN: `SaveBookUseCase(repo, newId = { UUID.randomUUID().toString() })`, `GetBookByIdUseCase`, `DeleteBookUseCase`, `GetBooksUseCase` (delegating sort/filter to `filterAndSort`). Spec: CBS Client-Generated String Identifiers; BL List Read Books; D2.
+- [x] 1a.2.3 GREEN: Room entity, DAO, mapper, `BookRepositoryImpl` and `BooksDatabase` (version 2, `fallbackToDestructiveMigration`, remove committed v1 schema export if present). Spec: BL String Book Identifier; design Migration.
 
 ### 1a.3 TRIANGULATE and commit
 
-- [ ] 1a.3.1 TRIANGULATE: add a `BookQueryTest` case with identical date and title (id tie-break) and an empty list; run `./gradlew :app:testDebugUnitTest`.
-- [ ] 1a.3.2 REFACTOR: `./gradlew spotlessCheck detekt`; remove dead `Long` helpers.
-- [ ] 1a.3.3 Commit (two work units): `refactor(domain): use string book ids and a pure filterAndSort` and `refactor(data): move Room to string primary keys`.
+- [x] 1a.3.1 TRIANGULATE: add a `BookQueryTest` case with identical date and title (id tie-break) and an empty list; run `./gradlew :app:testDebugUnitTest`.
+- [x] 1a.3.2 REFACTOR: `./gradlew spotlessCheck detekt`; remove dead `Long` helpers.
+- [x] 1a.3.3 Commit (two work units): `refactor(domain): use string book ids and a pure filterAndSort` and `refactor(data): move Room to string primary keys`.
 
 ---
 
@@ -135,14 +135,14 @@ Start: UI and nav still pass `Long`/`NO_BOOK_ID`. End: `edit?bookId={bookId}` nu
 - [ ] 1b.1.1 RED: `test/ui/edit/BookEditViewModelTest.kt`: null id = add mode; existing id loads the book; unknown id emits a `NotFound` state (no crash, no save); save preserves the id. Spec: BE Edit Existing Book; BL String Book Identifier; D11.
 - [ ] 1b.1.2 RED: `test/ui/edit/BookEditScreenTest.kt`: `NotFound` renders a message and a back action. Spec: BE Edit Existing Book; D11.
 - [ ] 1b.1.3 RED: `test/ui/list/{BookListViewModelTest,BookListScreenTest}.kt`: item tags are `book_list_item_<stringId>` and `remove` tags use string ids; delete passes the string id. Spec: BL Delete Book Entry; E2E Test Tag Naming.
-- [ ] 1b.1.4 RED: e2e tag test (existing harness in `e2e/`): `LIST_ITEM_PATTERN` `^book_list_item_([A-Za-z0-9_-]+)$` fails on the current numeric pattern for a UUID id. Spec: E2E Test Tag Naming.
+- [x] 1b.1.4 (pulled into slice 1a, #107) RED: e2e tag test (existing harness in `e2e/`): `LIST_ITEM_PATTERN` `^book_list_item_([A-Za-z0-9_-]+)$` fails on the current numeric pattern for a UUID id. Spec: E2E Test Tag Naming.
 
 ### 1b.2 GREEN
 
 - [ ] 1b.2.1 GREEN: `MainActivity.kt` route `edit?bookId={bookId}` with a nullable `StringType` argument; delete `NO_BOOK_ID`. Spec: BE Add Book Manually, Edit Existing Book; D11.
 - [ ] 1b.2.2 GREEN: `BookEditViewModel`, `BookEditUiState`, `BookEditScreen` (`NotFound` state with message and back). Spec: BE Edit Existing Book; D11.
 - [ ] 1b.2.3 GREEN: list ViewModel, screen, tags with string ids. Spec: BL Delete Book Entry; E2E Test Tag Naming.
-- [ ] 1b.2.4 GREEN: `e2e/src/pages/tags.ts`: `LIST_ITEM_PATTERN`, `LIST_ITEM_SELECTOR_REGEX`, `item(id: string)`, `removeButton(id: string)`. Run the e2e unit/lint checks and `bash scripts/test-e2e-ci-config.sh`. Spec: E2E Test Tag Naming, Happy-Path Flow.
+- [x] 1b.2.4 (pulled into slice 1a, #107) GREEN: `e2e/src/pages/tags.ts`: `LIST_ITEM_PATTERN`, `LIST_ITEM_SELECTOR_REGEX`, `item(id: string)`, `removeButton(id: string)`. Run the e2e unit/lint checks and `bash scripts/test-e2e-ci-config.sh`. Spec: E2E Test Tag Naming, Happy-Path Flow.
 
 ### 1b.3 TRIANGULATE and commit
 
