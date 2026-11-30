@@ -41,6 +41,10 @@ fun BookEditScreen(
     onCancelRequested: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    if (state.notFound) {
+        NotFoundContent(onBackRequested = onCancelRequested, modifier = modifier)
+        return
+    }
     Column(
         modifier = modifier
             .fillMaxSize()
@@ -110,6 +114,20 @@ fun BookEditScreen(
                 modifier = Modifier.testTag(BookEditTags.SAVE_BUTTON)
             ) { Text("Save") }
         }
+    }
+}
+
+@Composable
+private fun NotFoundContent(onBackRequested: () -> Unit, modifier: Modifier = Modifier) {
+    Column(modifier = modifier.fillMaxSize().padding(16.dp)) {
+        Text(
+            "This book could not be found.",
+            modifier = Modifier.testTag(BookEditTags.NOT_FOUND)
+        )
+        TextButton(
+            onClick = onBackRequested,
+            modifier = Modifier.testTag(BookEditTags.NOT_FOUND_BACK_BUTTON)
+        ) { Text("Back") }
     }
 }
 

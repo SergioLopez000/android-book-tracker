@@ -175,4 +175,52 @@ class BookEditViewModelTest {
             assertTrue(state.fieldErrors.containsKey(BookEditField.RATING))
         }
     }
+
+    @Test
+    fun `unknown book id emits NotFound without crashing`() = runTest {
+        val vm = viewModel(repository = FakeBookRepository(seed = listOf(existingBook)), bookId = "missing")
+
+        vm.uiState.test {
+            val state = awaitItem()
+            assertTrue(state.notFound)
+            assertEquals("", state.title)
+        }
+    }
+
+    @Test
+    fun `existing book id does not report NotFound`() = runTest {
+        val vm = viewModel(repository = FakeBookRepository(seed = listOf(existingBook)), bookId = "7")
+
+        vm.uiState.test { assertEquals(false, awaitItem().notFound) }
+    }
+
+    @Test
+    fun `save on a NotFound screen does not write anything`() = runTest {
+        val repository = FakeBookRepository(seed = listOf(existingBook))
+        val vm = viewModel(repository = repository, bookId = "missing")
+
+        vm.onTitleChanged("Ghost")
+        vm.onRatingChanged(4.0f)
+        vm.onSaveRequested()
+
+        assertNull(repository.findById("missing"))
+        assertEquals("Neuromancer", repository.findById("7")?.title)
+        vm.uiState.test { assertEquals(false, awaitItem().isSaving) }
+    }
+
+    @Test
+    fun `saving an edited book preserves its string id`() = runTest {
+        val uuid = "3f2b8c1e-9a4d-4f6b-8e21-5c7d0a9b1234"
+        val repository = FakeBookRepository(seed = listOf(existingBook.copy(id = uuid)))
+        val vm = viewModel(repository = repository, bookId = uuid)
+
+        vm.effects.test {
+            vm.onTitleChanged("Neuromancer (2nd ed.)")
+            vm.onSaveRequested()
+            assertEquals(BookEditEffect.SaveCompleted, awaitItem())
+        }
+
+        assertEquals("Neuromancer (2nd ed.)", repository.findById(uuid)?.title)
+        vm.uiState.test { assertEquals(uuid, awaitItem().id) }
+    }
 }

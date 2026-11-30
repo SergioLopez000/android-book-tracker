@@ -15,6 +15,8 @@ object BookEditTags {
     const val RATING_PREFIX = "book_edit_rating"
     const val CANCEL_BUTTON = "book_edit_cancel_button"
     const val SAVE_BUTTON = "book_edit_save_button"
+    const val NOT_FOUND = "book_edit_not_found"
+    const val NOT_FOUND_BACK_BUTTON = "book_edit_not_found_back_button"
 
     fun searchResult(index: Int): String = "book_edit_search_result_$index"
 

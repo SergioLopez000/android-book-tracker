@@ -24,7 +24,9 @@ data class BookEditUiState(
     val searchQuery: String = "",
     val search: SearchState = SearchState.Idle,
     val fieldErrors: Map<BookEditField, String> = emptyMap(),
-    val isSaving: Boolean = false
+    val isSaving: Boolean = false,
+    /** True when the requested book id does not exist (design D11): no form, no save. */
+    val notFound: Boolean = false
 )
 
 /**
