@@ -1,13 +1,9 @@
 package com.librosleidos.di
 
-import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewmodel.CreationExtras
-import androidx.room.Room
 import com.librosleidos.BuildConfig
-import com.librosleidos.data.local.BookRepositoryImpl
-import com.librosleidos.data.local.BooksDatabase
 import com.librosleidos.data.remote.ChainedMetadataSource
 import com.librosleidos.data.remote.GoogleBooksMetadataSource
 import com.librosleidos.data.remote.HttpUrlConnectionClient
@@ -31,9 +27,8 @@ import com.librosleidos.ui.list.BookListViewModel
  * `viewModelFactory`; design D2/D3: `ChainedMetadataSource(OpenLibrary,
  * GoogleBooks)` gated by `BuildConfig.GOOGLE_BOOKS_API_KEY`).
  *
- * Assembles the full dependency graph — [CloudServices] (auth, plus an
- * optional book repository) and, when none is given, [BooksDatabase] (real
- * Room, app context) -> `BookDao` -> [BookRepositoryImpl]; [HttpUrlConnectionClient]
+ * Assembles the full dependency graph — [CloudServices] (auth, book
+ * repository and local cache); [HttpUrlConnectionClient]
  * -> [OpenLibraryMetadataSource] + [GoogleBooksMetadataSource] ->
  * [ChainedMetadataSource]; all 5 use cases — and exposes two
  * `ViewModelProvider.Factory` instances that `MainActivity`'s NavHost uses
@@ -49,24 +44,13 @@ import com.librosleidos.ui.list.BookListViewModel
  * runtime-harness smoke test (task 7.3) proves the whole graph assembles
  * without crashing.
  */
-class AppContainer(context: Context, cloudServices: CloudServices) {
+class AppContainer(cloudServices: CloudServices) {
 
     /** Observable auth state that gates the navigation (design D5, D9). */
     val authGateway: AuthGateway = cloudServices.auth
 
-    // Built only when the cloud services bring no repository of their own, so
-    // an in-memory test wiring never opens Room.
-    private val database: BooksDatabase by lazy {
-        Room.databaseBuilder(
-            context.applicationContext,
-            BooksDatabase::class.java,
-            "books.db"
-        ).fallbackToDestructiveMigration(dropAllTables = true).build()
-    }
-
-    /** The book store: the cloud services' own, or Room when they bring none. */
-    val bookRepository: BookRepository =
-        cloudServices.bookRepository ?: BookRepositoryImpl(database.bookDao())
+    /** The book store of the cloud services (Firestore, or in memory for tests). */
+    val bookRepository: BookRepository = cloudServices.bookRepository
 
     private val httpClient = HttpUrlConnectionClient()
     private val openLibrarySource = OpenLibraryMetadataSource(httpClient)

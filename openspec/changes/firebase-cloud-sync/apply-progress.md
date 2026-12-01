@@ -295,3 +295,27 @@ Mode: Strict TDD. All uncommitted. Suite: 268 tests, 0 failures, 6 skipped (2 sl
 - Possible e2e impact: the list screen gained a "Sign out" button (tags in `SignOutTags`, not yet mirrored in `e2e/src/pages/tags.ts`); no e2e change was made.
 - Deviations from design: none.
 - Planned commit (second unit of 3b.3.2): `feat(auth): clear the local cache on sign-out with an unsynced-write warning`, covering everything in this part.
+
+---
+
+## Slice 3c: Remove Room, KSP and Room tests (tasks 3c.1.1 to 3c.3.1 done; 3c.3.2 commits pending, orchestrator)
+
+### TDD Cycle Evidence
+| Task | Test file | Layer | Safety net | RED | GREEN | TRIANGULATE | REFACTOR |
+|------|-----------|-------|------------|-----|-------|-------------|----------|
+| 3c.1.1 / 3c.2.3 | `scripts/test-no-room.sh` | Source guard (verify-only, not in lefthook) | N/A (new) | Real RED, exit 1, 5 failures: Room/KSP in code (AppContainer, data/local, both build files), libs.versions.toml, 2 data/local dirs, app/schemas | `no-room checks passed`, exit 0 | scans `*.kt`, `*.kts` under `app/src` and the Gradle scripts, the catalog, and the three directories; shellcheck clean | None needed |
+| 3c.1.2 / 3c.2.2 | Kover report (report-only, `koverVerifyDebug` has no rule) | Coverage | line 87.4, branch 58.0 with exclusions | `*_Impl` exclusions removed first: 86.9 / 58.0, 11 `_Impl` mentions in the report (Room code counted) | after deleting Room: 87.0 / 57.8, 0 `_Impl` mentions | n/a | n/a |
+| 3c.2.1 | `AppContainerTest`, `MainActivitySmokeTest` | Robolectric | 3 + 1 | Compile-level: `CloudServices` made non-null | green | e2e and default container tests unchanged in meaning | `AppContainer(context, ...)` lost its unused `context` |
+
+### Work Unit Evidence
+| Evidence | Value |
+|---|---|
+| Focused test command and result | `./gradlew :app:testDebugUnitTest`: 253 tests, 6 skipped, 0 failures (268 before; the BookDao, BookMapper and BookRepositoryImpl Room tests were deleted) |
+| Runtime harness | `scripts/test-no-room.sh`, `test-release-no-e2e-wiring.sh`, `test-release-no-test-tags.sh`: pass. `:app:assembleDebug :app:assembleRelease :app:assembleE2e spotlessCheck :app:koverVerifyDebug :app:lintDebug`: pass. detekt CLI over `app/src` with the baseline: pass (no baseline entry referenced the removed files, baseline untouched). Appium e2e not run locally (CI) |
+| Rollback boundary | unit 1: `scripts/test-no-room.sh`; unit 2: the deletions, build files, catalog, `AppContainer`, `CloudServices`, `LibrosLeidosApp`, `SmokeTestApp`, smoke/container tests, doc comments, README |
+
+### Decisions and notes
+- `CloudServices.bookRepository` and `localCache` are now required (`NoLocalCache` removed); `AppContainer(cloudServices)` dropped its unused `context`; `SmokeTestApp` uses `InMemoryBookRepository` + `InMemoryLocalCache`.
+- The guard is verify-only; `.github/dependabot.yml` still has a `kotlin-ksp` group (outside the guard scope, left alone).
+- Gate runs needed the real `app/src/debug/google-services.json` moved aside temporarily (`FirebaseSpikeTest` expects the placeholder); it was restored byte for byte.
+- Diff: 40 insertions, 647 deletions tracked, plus the 39-line untracked guard script.

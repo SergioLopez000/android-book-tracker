@@ -9,23 +9,11 @@ import com.librosleidos.domain.port.LocalCache
  * class builds them through `LibrosLeidosApp.cloudServices()`, which the `e2e`
  * build type and the Robolectric smoke app override with in-memory versions.
  *
- * [bookRepository] is `null` while books still live in the on-device Room
- * database (until the Firestore adapter lands in slice 3b): the container then
- * builds its own Room repository.
- *
- * [localCache] is what sign-out clears (design D6); it defaults to a no-op for
- * the Room-backed wiring, which has no cloud cache to clear.
+ * [bookRepository] is the book store (Firestore, or in memory for tests) and
+ * [localCache] is what sign-out clears (design D6).
  */
 class CloudServices(
     val auth: AuthGateway,
-    val bookRepository: BookRepository? = null,
-    val localCache: LocalCache = NoLocalCache
+    val bookRepository: BookRepository,
+    val localCache: LocalCache
 )
-
-private object NoLocalCache : LocalCache {
-    override suspend fun awaitPendingWrites() = Unit
-
-    override suspend fun terminate() = Unit
-
-    override suspend fun clearPersistence() = Unit
-}

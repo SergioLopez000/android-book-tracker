@@ -6,7 +6,6 @@ plugins {
     // (see design R1 spike notes for the discovery).
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
-    alias(libs.plugins.ksp)
     alias(libs.plugins.kover)
     alias(libs.plugins.google.services)
 }
@@ -96,12 +95,6 @@ android {
     }
 }
 
-// Export Room's schema history so future migrations stay diffable
-// (design: Migration / Rollout — no fallbackToDestructiveMigration).
-ksp {
-    arg("room.schemaLocation", "$projectDir/schemas")
-}
-
 // Report-only coverage (no koverVerify threshold). Generated classes are
 // excluded so the report reflects hand-written code.
 kover {
@@ -109,8 +102,6 @@ kover {
         filters {
             excludes {
                 classes(
-                    "*_Impl",
-                    "*_Impl\$*",
                     "*ComposableSingletons*",
                     "*.BuildConfig",
                     "*.R",
@@ -137,10 +128,6 @@ dependencies {
     implementation(libs.androidx.compose.ui.tooling.preview)
     implementation(libs.androidx.compose.material3)
     debugImplementation(libs.androidx.compose.ui.tooling)
-
-    implementation(libs.androidx.room.runtime)
-    implementation(libs.androidx.room.ktx)
-    ksp(libs.androidx.room.compiler)
 
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.kotlinx.coroutines.play.services)
@@ -170,7 +157,6 @@ dependencies {
     testImplementation(libs.androidx.test.ext.junit)
     testImplementation(libs.androidx.test.runner)
     testImplementation(libs.kotlinx.coroutines.test)
-    testImplementation(libs.androidx.room.testing)
     // Real org.json implementation for plain-JVM unit tests: the Android
     // SDK stub jar throws at runtime outside Robolectric (Phase 4 adapters
     // are pure-JVM tests, see data/remote runtime harness).

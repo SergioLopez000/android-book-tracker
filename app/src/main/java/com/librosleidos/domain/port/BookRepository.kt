@@ -8,7 +8,7 @@ import kotlinx.coroutines.flow.Flow
  * Persistence port for [Book]s (design: Interfaces / Contracts). Books are
  * identified by client-generated String ids, so [save] returns nothing: the
  * caller already knows the id, and a write must not wait on any store.
- * Implemented by `data/local/BookRepositoryImpl` against Room.
+ * Implemented by `data/firebase/FirestoreBookRepository` against Firestore.
  *
  * Task 4.3 (design D8): `fromEpochDay` is a nullable lower bound over
  * `dateFinished` — `null` means no date-range constraint ("histórico").
