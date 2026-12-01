@@ -291,18 +291,18 @@ Start: users rules only. End: rules for `lists`, `members`, `books`, `invites`, 
 
 ### 4a.2 RED: domain tests
 
-- [ ] 4a.2.1 RED: `test/domain/usecase/CreateListUseCaseTest.kt`: trims and validates name 1-100; blank rejected; the creator becomes a member. Spec: SBL Create List.
-- [ ] 4a.2.2 RED: `test/domain/usecase/InviteCodeTest.kt` (or `InviteCodeGeneratorTest`): 12 characters, Crockford base32 alphabet only, uses an injected random source; defaults 7 days and 10 uses; maximums 7 days and 50 uses clamp. Spec: SBL Invite Codes; P1; D14.
-- [ ] 4a.2.3 RED: `test/domain/usecase/LeaveOrRemoveMemberUseCaseTest.kt`: leaving with other members left removes only the own member doc; leaving as the last member routes to the list cascade (D8); removing another member allowed; removing self as the last member cascades. Spec: SBL Remove Member, Delete List; D8.
+- [x] 4a.2.1 RED: `test/domain/usecase/CreateListUseCaseTest.kt`: trims and validates name 1-100; blank rejected; the creator becomes a member. Spec: SBL Create List.
+- [x] 4a.2.2 RED: `test/domain/usecase/InviteCodeTest.kt` (or `InviteCodeGeneratorTest`): 12 characters, Crockford base32 alphabet only, uses an injected random source; defaults 7 days and 10 uses; maximums 7 days and 50 uses clamp. Spec: SBL Invite Codes; P1; D14.
+- [x] 4a.2.3 RED: `test/domain/usecase/LeaveOrRemoveMemberUseCaseTest.kt`: leaving with other members left removes only the own member doc; leaving as the last member routes to the list cascade (D8); removing another member allowed; removing self as the last member cascades. Spec: SBL Remove Member, Delete List; D8.
 
 ### 4a.3 GREEN
 
 - [x] 4a.3.1 GREEN: `firestore.rules` lists, members (including `match /{path=**}/members/{m}`), list books, invites, helpers `signedIn`, `isMember`, `validBook`; `firestore.indexes.json` collection-group override on `members.uid`. Make 4a.1.* pass. Spec: FSR List Access by Membership, List Creation Rules, Member Entry Validation, Invite Code Enforcement, Invite Field Validation, Data Validation and Size Limits; D7, D13, D14.
-- [ ] 4a.3.2 GREEN: domain models, `SharedListRepository` port, invite code generator (`SecureRandom` behind an interface), use cases (create, leave, remove member). Make 4a.2.* pass. Spec: SBL Create List, Equal Members, Invite Codes, Remove Member; D1, D8.
+- [x] 4a.3.2 GREEN: domain models, `SharedListRepository` port, invite code generator (`SecureRandom` behind an interface), use cases (create, leave, remove member). Make 4a.2.* pass. Spec: SBL Create List, Equal Members, Invite Codes, Remove Member; D1, D8.
 
 ### 4a.4 TRIANGULATE and commit
 
-- [~] 4a.4.1 (rules part done; domain mutations n/a) TRIANGULATE: mutate each of: the `existsAfter` clause, the `uses + 1` check, the collection-group read rule, the member `uid == m` check; each makes at least one rules test fail; revert. Spec: FSR Emulator Rules Tests.
+- [x] 4a.4.1 TRIANGULATE: mutate each of: the `existsAfter` clause, the `uses + 1` check, the collection-group read rule, the member `uid == m` check; each makes at least one rules test fail; revert. Spec: FSR Emulator Rules Tests.
 - [ ] 4a.4.2 Commit (two units): `feat(rules): add list, member and invite rules with emulator tests`, `feat(domain): add shared-list models, ports and use cases`. If the diff is over 800 lines, split into two PRs along these units.
 
 ---

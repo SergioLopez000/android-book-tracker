@@ -337,3 +337,12 @@ Mode: Strict TDD. Uncommitted. Stopped at the rules unit as instructed because t
 - `firestore.indexes.json`: collection-group override on `members.uid`. Helpers added to `helpers.js` (`validList`, `validMember`, `validInvite`, `seed`, `seedList`, `joinBatch`, `inDays`).
 - Not covered here: `users/{uid}/invites/{code}` rules (D14, belongs to 4c/5.1.4).
 - Gates: rules tests via `emulators:exec`; Gradle/spotless/detekt not run (no Kotlin touched).
+
+## Slice 4a-ii (shared-list domain; issue #129): 4a.2.1-4a.2.3, 4a.3.2 and the domain part of 4a.4.1 done; 4a.4.2 (commit) left to the orchestrator
+Mode: Strict TDD. Uncommitted, branch `feat/129-shared-list-domain` from dev 86582c6d (4a-i merged as PR #130).
+- RED: the three new test files (`CreateListUseCaseTest`, `InviteCodeTest` in `domain/model`, `LeaveOrRemoveMemberUseCaseTest`, plus `FakeSharedListRepository`) failed to compile (`Unresolved reference 'CrockfordInviteCodeGenerator'` and the missing models, ports and use cases). GREEN: 16 new tests pass (4 + 7 + 5).
+- Added: `domain/model/{SharedList,Invite}.kt` (`SharedList`, `Member`, `Invite.issue` with 7 d / 10 uses defaults and 7 d / 1..50 clamps), `domain/port/{SharedListRepository,InviteCodeGenerator}.kt` (`CrockfordInviteCodeGenerator(random = SecureRandom())`, 12 chars), `domain/usecase/{CreateListUseCase,LeaveOrRemoveMemberUseCase}.kt`. No Firebase imports.
+- Mutations (each reverted): no `trim()` -> 3 failures; remaining members ignoring the uid -> 2; no clamp of `maxUses` -> 2; alphabet's last symbol unreachable -> 1.
+- Decision: `SharedListRepository` has `observeLists`, `createList(list, creator)`, `members`, `removeMember`, `deleteList` (the D8 cascade). `LeaveOrRemoveMemberUseCase` runs `deleteList` when no member other than the removed uid would remain. An invite use case is slice 4c.
+- Rules cleanup: removed the unused `listId` parameter of `validMember` in `firestore.rules`; rules suite 115/115 on the emulator.
+- Gates: `:app:testDebugUnitTest` 269 tests, 0 failures (253 + 16); `spotlessCheck`; detekt CLI with baseline (a `ReturnCount` finding in `CreateListUseCase` was fixed with a `when`); rules tests. The real `google-services.json` was moved aside and restored byte-identical (`cmp`).
