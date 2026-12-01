@@ -51,7 +51,7 @@ service cloud.firestore {
     }
 
     // A member entry written by the requester: exactly the declared fields, joinedAt is server time.
-    function validMember(listId, m) {
+    function validMember(m) {
       let data = request.resource.data;
       return m == request.auth.uid
         && data.keys().hasOnly(['uid', 'displayName', 'joinedAt', 'inviteCode'])
@@ -90,7 +90,7 @@ service cloud.firestore {
         && validListName();
 
       match /members/{m} {
-        allow create: if validMember(listId, m)
+        allow create: if validMember(m)
           && ((!exists(listPath(listId)) && existsAfter(listPath(listId))
                 && request.resource.data.inviteCode == null)
               || (request.resource.data.inviteCode is string
