@@ -261,18 +261,18 @@ Start: Room and KSP remain beside the Firestore repository. End: no Room, KSP, `
 
 ### 3c.1 RED
 
-- [ ] 3c.1.1 RED: add a guard test `scripts/test-no-room.sh` (checker plus harness style) or a Gradle verification asserting there is no `androidx.room` or `ksp` reference in `*.kt`, `*.kts`, `libs.versions.toml`, and no `data/local` directory; fails now. Spec: CBS Room Removed Without Import.
-- [ ] 3c.1.2 RED: run `./gradlew :app:koverVerify` (or the project's coverage verify) with the `*_Impl` exclusions removed from config first; observe it still passes or record the figure, to prove the exclusion is no longer needed. Spec: CQG Coverage Report.
+- [x] 3c.1.1 RED: add a guard test `scripts/test-no-room.sh` (checker plus harness style) or a Gradle verification asserting there is no `androidx.room` or `ksp` reference in `*.kt`, `*.kts`, `libs.versions.toml`, and no `data/local` directory; fails now. Spec: CBS Room Removed Without Import.
+- [x] 3c.1.2 RED: run `./gradlew :app:koverVerify` (or the project's coverage verify) with the `*_Impl` exclusions removed from config first; observe it still passes or record the figure, to prove the exclusion is no longer needed. Spec: CQG Coverage Report.
 
 ### 3c.2 GREEN
 
-- [ ] 3c.2.1 GREEN (deletion unit): delete `main/data/local/**`, `test/data/local/**`, `app/schemas/`; remove Room and KSP from `libs.versions.toml`, `build.gradle.kts`, `app/build.gradle.kts`. Report as pure deletions. Spec: CBS Room Removed Without Import (no import path).
-- [ ] 3c.2.2 GREEN: Kover config drops `*_Impl` exclusions; any detekt baseline entries for removed files are pruned. Spec: CQG Coverage Report, Detekt Gate With Baseline.
-- [ ] 3c.2.3 GREEN: make 3c.1.1 pass; add `scripts/test-no-room.sh` to lefthook only if it follows the existing pattern; otherwise keep it as a verify-only check.
+- [x] 3c.2.1 GREEN (deletion unit): delete `main/data/local/**`, `test/data/local/**`, `app/schemas/`; remove Room and KSP from `libs.versions.toml`, `build.gradle.kts`, `app/build.gradle.kts`. Report as pure deletions. Spec: CBS Room Removed Without Import (no import path).
+- [x] 3c.2.2 GREEN: Kover config drops `*_Impl` exclusions; any detekt baseline entries for removed files are pruned. Spec: CQG Coverage Report, Detekt Gate With Baseline.
+- [x] 3c.2.3 GREEN: make 3c.1.1 pass; add `scripts/test-no-room.sh` to lefthook only if it follows the existing pattern; otherwise keep it as a verify-only check.
 
 ### 3c.3 TRIANGULATE and commit
 
-- [ ] 3c.3.1 TRIANGULATE: `./gradlew :app:assembleDebug :app:assembleRelease :app:assembleE2e :app:testDebugUnitTest spotlessCheck detekt` and coverage task; e2e suite green. Spec: CQG Coverage Report, Pre-commit Hook.
+- [x] 3c.3.1 TRIANGULATE: `./gradlew :app:assembleDebug :app:assembleRelease :app:assembleE2e :app:testDebugUnitTest spotlessCheck detekt` and coverage task; e2e suite green. Spec: CQG Coverage Report, Pre-commit Hook.
 - [ ] 3c.3.2 Commit (two units): `test: assert Room is gone` and `refactor(data): remove Room and KSP`.
 
 ---

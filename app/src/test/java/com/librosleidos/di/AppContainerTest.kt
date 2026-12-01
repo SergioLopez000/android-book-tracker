@@ -36,7 +36,7 @@ class AppContainerTest {
     fun `the default container stores books in Firestore, scoped to the signed in user`() {
         val app = context as LibrosLeidosApp
 
-        val container = AppContainer(context, app.cloudServices())
+        val container = AppContainer(app.cloudServices())
 
         assertTrue(container.bookRepository is UidScopedBookRepository)
     }
@@ -50,7 +50,7 @@ class AppContainerTest {
 
     @Test
     fun `the e2e services still wire the in-memory repository`() {
-        val container = AppContainer(context, E2eApp().cloudServices())
+        val container = AppContainer(E2eApp().cloudServices())
 
         assertTrue(container.bookRepository is InMemoryBookRepository)
     }

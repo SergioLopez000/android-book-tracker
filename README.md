@@ -18,7 +18,7 @@ El proyecto destaca por estar construido bajo la rigurosa metodología de **Desa
 *   **🖼️ Portadas Automáticas (`BookCoverImage`)**: Renderizado inteligente de portadas de libros a través de **Coil 3**, con placeholders/fallbacks locales seguros para URLs rotas o conexiones offline.
 *   **📅 Filtros de Fecha y Calificación Combinados (AND)**: Filtra tu biblioteca con tres selectores mutuamente excluyentes (Último Mes, Último Año, Histórico) combinados de forma lógica (AND) con tu filtro de calificación mínima.
 *   **🔍 Autocompletado de Metadatos Online**: Busca libros por título al agregarlos; la app consulta **Open Library API** y usa **Google Books API** como respaldo automático, prellenando el formulario de forma editable.
-*   **💾 Base de Datos Local Offline (Room)**: Tus libros se guardan de forma 100% local en una base de datos Room SQLite altamente eficiente, con índices sobre las fechas para búsquedas instantáneas.
+*   **☁️ Sincronización en la Nube (Firestore)**: Tus libros se guardan en Cloud Firestore por usuario, con caché local persistente para leer y escribir sin conexión.
 
 ---
 
@@ -33,7 +33,7 @@ com.librosleidos/
 │   ├── port/          <-- Puertos de Salida (Interfaces: BookRepository, BookMetadataSource)
 │   └── usecase/       <-- Reglas de Caso de Uso (SaveBook, GetBooks, DeleteBook)
 ├── data/              <-- Adaptadores de Infraestructura (Persistencia y Red)
-│   ├── local/         <-- Room SQLite DB, BookDao, BookEntity, BookRepositoryImpl (Adapter)
+│   ├── firebase/      <-- Firestore, FirebaseAuth, FirestoreBookRepository (Adapter)
 │   └── remote/        <-- Clientes HTTP, OpenLibrary, GoogleBooks, ChainedMetadataSource
 ├── ui/                <-- Adaptador de Presentación (Jetpack Compose)
 │   ├── components/    <-- Componentes Reusables Libres de Estado (StarRating, BookCoverImage)
@@ -60,7 +60,6 @@ Cada caso de uso, consulta SQL, mapeo de datos, lógica de ViewModel y comportam
 | Capa | Componentes Evaluados | Herramientas Utilizadas | Características |
 |---|---|---|---|
 | **Domain (Unit)** | Reglas de negocio, validaciones, calculador de rangos de fecha. | JUnit 4 | Pruebas de JVM instantáneas libres de Android. |
-| **Data Local (Integration)** | Consultas SQL de ordenamiento, filtros AND y guardado. | Robolectric + Room InMemory DB | SQLite real compilado en memoria, testeable desde la JVM. |
 | **ViewModel (Unit)** | Transiciones de estado de interfaz (`UiState`), re-consultas reactivas. | Kotlin Coroutines Test + Turbine | Evaluación de flujos asíncronos (`StateFlow`). |
 | **Compose UI (Integration)** | Renderizado del tema oscuro, interacciones táctiles en estrellas, flujos de diálogo. | Robolectric + `createComposeRule` + `CoilTestRule` | Pruebas visuales y de interacción sobre la JVM sin emulador. |
 

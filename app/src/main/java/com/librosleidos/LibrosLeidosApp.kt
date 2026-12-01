@@ -19,8 +19,8 @@ import com.librosleidos.di.CloudServices
 /**
  * Application entry point (task 7.1/7.2). Owns the single [AppContainer]
  * instance for the process lifetime; `MainActivity` reads it from here
- * rather than constructing its own, so the dependency graph (Room database
- * included) is assembled exactly once.
+ * rather than constructing its own, so the dependency graph is assembled
+ * exactly once.
  *
  * The class is `open` and the cloud wiring goes through [cloudServices]
  * (design D9): the `e2e` build type selects a subclass through the manifest
@@ -32,7 +32,7 @@ open class LibrosLeidosApp : Application() {
     /** The foreground activity, needed by the Google account chooser. */
     val activityHolder = ActivityHolder()
 
-    val container: AppContainer by lazy { AppContainer(this, cloudServices()) }
+    val container: AppContainer by lazy { AppContainer(cloudServices()) }
 
     /** The real Firebase-backed services; overridden by test applications. */
     open fun cloudServices(): CloudServices {
