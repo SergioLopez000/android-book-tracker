@@ -223,4 +223,39 @@ class BookEditViewModelTest {
         assertEquals("Neuromancer (2nd ed.)", repository.findById(uuid)?.title)
         vm.uiState.test { assertEquals(uuid, awaitItem().id) }
     }
+
+    // List scope (spec shared-book-lists: Equal Members; design D12): the same ViewModel runs over a list's
+    // book repository, so edits and additions land in the list and never in the personal library.
+
+    @Test
+    fun `editing a book inside a list changes the list copy only`() = runTest {
+        val personal = FakeBookRepository(seed = listOf(existingBook))
+        val listBooks = FakeBookRepository(seed = listOf(existingBook))
+        val vm = viewModel(repository = listBooks, bookId = "7")
+
+        vm.effects.test {
+            vm.onTitleChanged("Neuromancer (list)")
+            vm.onSaveRequested()
+            assertEquals(BookEditEffect.SaveCompleted, awaitItem())
+        }
+
+        assertEquals("Neuromancer (list)", listBooks.findById("7")?.title)
+        assertEquals("Neuromancer", personal.findById("7")?.title)
+    }
+
+    @Test
+    fun `adding a book inside a list stores it in the list`() = runTest {
+        val listBooks = FakeBookRepository()
+        val vm = viewModel(repository = listBooks)
+
+        vm.effects.test {
+            vm.onTitleChanged("Dune")
+            vm.onRatingChanged(4.5f)
+            vm.onSaveRequested()
+            assertEquals(BookEditEffect.SaveCompleted, awaitItem())
+        }
+
+        val id = vm.uiState.value.id!!
+        assertEquals("Dune", listBooks.findById(id)?.title)
+    }
 }

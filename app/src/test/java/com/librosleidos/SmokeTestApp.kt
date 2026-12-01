@@ -5,6 +5,7 @@ import com.librosleidos.domain.model.AuthState
 import com.librosleidos.e2e.InMemoryAuthGateway
 import com.librosleidos.e2e.InMemoryBookRepository
 import com.librosleidos.e2e.InMemoryLocalCache
+import com.librosleidos.e2e.InMemorySharedListRepository
 
 /**
  * Application for Robolectric tests that launch [MainActivity] (design D9),
@@ -17,10 +18,13 @@ class SmokeTestApp : LibrosLeidosApp() {
     val authGateway = InMemoryAuthGateway(initial = AuthState.SignedIn("smoke-user"))
 
     private val books = InMemoryBookRepository()
+    private val lists = InMemorySharedListRepository()
 
     override fun cloudServices(): CloudServices = CloudServices(
         auth = authGateway,
         bookRepository = books,
+        sharedLists = lists,
+        listBooks = lists::booksOf,
         localCache = InMemoryLocalCache(books)
     )
 }

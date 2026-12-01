@@ -8,7 +8,9 @@ import com.librosleidos.E2eApp
 import com.librosleidos.LibrosLeidosApp
 import com.librosleidos.data.firebase.FirestoreLocalCache
 import com.librosleidos.data.firebase.UidScopedBookRepository
+import com.librosleidos.data.firebase.UidScopedSharedListRepository
 import com.librosleidos.e2e.InMemoryBookRepository
+import com.librosleidos.e2e.InMemorySharedListRepository
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -53,5 +55,19 @@ class AppContainerTest {
         val container = AppContainer(E2eApp().cloudServices())
 
         assertTrue(container.bookRepository is InMemoryBookRepository)
+    }
+
+    @Test
+    fun `the default services scope shared lists to the signed in user`() {
+        val app = context as LibrosLeidosApp
+
+        assertTrue(app.cloudServices().sharedLists is UidScopedSharedListRepository)
+    }
+
+    @Test
+    fun `the e2e services wire the in-memory shared lists`() {
+        val services = E2eApp().cloudServices()
+
+        assertTrue(services.sharedLists is InMemorySharedListRepository)
     }
 }

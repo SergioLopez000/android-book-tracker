@@ -361,3 +361,10 @@ Mode: Strict TDD. Uncommitted, branch `feat/132-shared-list-adapter` from dev 81
 - DI not wired: nothing consumes the repository until the 4b-ii screens; no `CloudServices` or e2e change.
 - Gates: `:app:testDebugUnitTest` 285 tests, 0 failures; `spotlessCheck`; detekt CLI with baseline clean. `google-services.json` moved aside and restored byte-identical.
 - NOT run: `FirestoreListsEmulatorIT` (no JDK 21 available for firebase-tools; the IT compiles and is skipped locally).
+
+## Slice 4b-ii (shared-list wiring; issue #132): 4b.1.5, 4b.2.2 done
+Mode: Strict TDD. Branch `feat/132-shared-lists-ui` from dev 2d8b3ebd (4b-i merged as PR #133). 4b-ii was first applied together with the lists screens (about 1350 lines, over the 800 budget, and without a recorded RED run), then split: this part holds the wiring, and the screens move to 4b-iii.
+- Tests: `UidScopedSharedListRepositoryTest` (3); `AppContainerTest` +2; `InMemoryServicesTest` +1; `BookEditViewModelTest` +2 (edit and add over a list repository).
+- Added: `data/firebase/UidScopedSharedListRepository.kt` (D5 scoping for lists); `e2e/InMemorySharedListRepository.kt`. `CloudServices` gains `sharedLists` and `listBooks(listId)`; `LibrosLeidosApp` builds them over `FirestoreSharedListRepository`, and `listBooks` reuses `bookRepositoryFor(listId)` inside a `UidScopedBookRepository`. `E2eApp` and `SmokeTestApp` wire the in-memory versions. `BookEditViewModel` is unchanged: `AppContainer.bookEditViewModelFactory(bookId, listId)` hands it the list's book repository.
+- RED: re-run after the split by reverting the production files; the tests failed to compile (unresolved `UidScopedSharedListRepository`, `InMemorySharedListRepository`, `CloudServices.sharedLists`/`listBooks`). The two `BookEditViewModelTest` list-scope tests pin behaviour the unchanged ViewModel already has, so they had no RED of their own.
+- Not run: the Appium e2e flow (no emulators); `FirestoreListsEmulatorIT`.

@@ -131,4 +131,29 @@ class InMemoryServicesTest {
 
         assertEquals(emptyList<Book>(), repository.allBooks())
     }
+
+    @Test
+    fun inMemorySharedLists_createRemoveAndDeleteWithoutNetwork() = runTest {
+        val lists = InMemorySharedListRepository()
+        val me = com.librosleidos.domain.model.Member("u1", "Me")
+        val friend = com.librosleidos.domain.model.Member("u2", "Friend")
+        val club = com.librosleidos.domain.model.SharedList("l1", "Club")
+
+        lists.createList(club, me)
+        lists.addMember("l1", friend)
+        lists.booksOf("l1").save(book("b1"))
+        assertEquals(listOf(club), lists.observeLists().first())
+        assertEquals(listOf(me, friend), lists.members("l1"))
+
+        lists.removeMember("l1", "u2")
+        assertEquals(listOf(me), lists.members("l1"))
+        assertEquals("b1", lists.booksOf("l1").allBooks().single().id)
+
+        lists.deleteList("l1")
+        assertEquals(
+            emptyList<com.librosleidos.domain.model.SharedList>(),
+            lists.observeLists().first()
+        )
+        assertEquals(emptyList<Book>(), lists.booksOf("l1").allBooks())
+    }
 }

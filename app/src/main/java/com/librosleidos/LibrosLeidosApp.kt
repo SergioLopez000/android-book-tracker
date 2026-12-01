@@ -7,10 +7,13 @@ import com.librosleidos.data.firebase.FirebaseAuthGateway
 import com.librosleidos.data.firebase.FirebaseAuthRemote
 import com.librosleidos.data.firebase.FirestoreBookRepository
 import com.librosleidos.data.firebase.FirestoreBooksRemote
+import com.librosleidos.data.firebase.FirestoreListsRemote
 import com.librosleidos.data.firebase.FirestoreLocalCache
+import com.librosleidos.data.firebase.FirestoreSharedListRepository
 import com.librosleidos.data.firebase.GoogleCredentialSource
 import com.librosleidos.data.firebase.PersistentFirestore
 import com.librosleidos.data.firebase.UidScopedBookRepository
+import com.librosleidos.data.firebase.UidScopedSharedListRepository
 import com.librosleidos.data.firebase.appCheckProviderFactory
 import com.librosleidos.di.ActivityHolder
 import com.librosleidos.di.AppContainer
@@ -45,11 +48,21 @@ open class LibrosLeidosApp : Application() {
         val auth = FirebaseAuthGateway(remote, GoogleCredentialSource(googleProvider, remote))
         val firestore = PersistentFirestore()
         val booksRemote = FirestoreBooksRemote(firestore)
+        val listsRemote = FirestoreListsRemote(firestore)
+        val listsFor = { uid: String ->
+            FirestoreSharedListRepository(listsRemote, booksRemote, uid)
+        }
         return CloudServices(
             auth = auth,
             localCache = FirestoreLocalCache(firestore),
             bookRepository = UidScopedBookRepository(auth.authState) { uid ->
                 FirestoreBookRepository(booksRemote, "users/$uid/books")
+            },
+            sharedLists = UidScopedSharedListRepository(auth.authState, listsFor),
+            listBooks = { listId ->
+                UidScopedBookRepository(auth.authState) { uid ->
+                    listsFor(uid).bookRepositoryFor(listId)
+                }
             }
         )
     }

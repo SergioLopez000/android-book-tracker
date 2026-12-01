@@ -3,17 +3,21 @@ package com.librosleidos.di
 import com.librosleidos.domain.port.AuthGateway
 import com.librosleidos.domain.port.BookRepository
 import com.librosleidos.domain.port.LocalCache
+import com.librosleidos.domain.port.SharedListRepository
 
 /**
  * The services that talk to (or stand in for) the cloud (design D9). The app
  * class builds them through `LibrosLeidosApp.cloudServices()`, which the `e2e`
  * build type and the Robolectric smoke app override with in-memory versions.
  *
- * [bookRepository] is the book store (Firestore, or in memory for tests) and
- * [localCache] is what sign-out clears (design D6).
+ * [bookRepository] is the book store (Firestore, or in memory for tests),
+ * [sharedLists] the shared-list store, [listBooks] the book store of one list
+ * (design D12) and [localCache] is what sign-out clears (design D6).
  */
 class CloudServices(
     val auth: AuthGateway,
     val bookRepository: BookRepository,
+    val sharedLists: SharedListRepository,
+    val listBooks: (listId: String) -> BookRepository,
     val localCache: LocalCache
 )
