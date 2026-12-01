@@ -52,6 +52,8 @@ class AppContainer(cloudServices: CloudServices) {
     /** The book store of the cloud services (Firestore, or in memory for tests). */
     val bookRepository: BookRepository = cloudServices.bookRepository
 
+    private val listBooks = cloudServices.listBooks
+
     private val httpClient = HttpUrlConnectionClient()
     private val openLibrarySource = OpenLibraryMetadataSource(httpClient)
     private val googleBooksSource = GoogleBooksMetadataSource(
@@ -64,8 +66,6 @@ class AppContainer(cloudServices: CloudServices) {
     )
 
     private val getBooksUseCase = GetBooksUseCase(bookRepository)
-    private val getBookByIdUseCase = GetBookByIdUseCase(bookRepository)
-    private val saveBookUseCase = SaveBookUseCase(bookRepository)
     private val deleteBookUseCase = DeleteBookUseCase(bookRepository)
     private val searchBookMetadataUseCase = SearchBookMetadataUseCase(metadataSource)
     private val signOutUseCase = SignOutUseCase(authGateway, cloudServices.localCache)
@@ -85,8 +85,18 @@ class AppContainer(cloudServices: CloudServices) {
         BookListViewModel(getBooksUseCase, deleteBookUseCase)
     }
 
-    fun bookEditViewModelFactory(bookId: String?): ViewModelProvider.Factory = viewModelFactory {
-        BookEditViewModel(saveBookUseCase, searchBookMetadataUseCase, getBookByIdUseCase, bookId)
+    /** A null [listId] edits the personal library; otherwise the books of that list (design D12). */
+    fun bookEditViewModelFactory(
+        bookId: String?,
+        listId: String? = null
+    ): ViewModelProvider.Factory = viewModelFactory {
+        val books = if (listId == null) bookRepository else listBooks(listId)
+        BookEditViewModel(
+            SaveBookUseCase(books),
+            searchBookMetadataUseCase,
+            GetBookByIdUseCase(books),
+            bookId
+        )
     }
 }
 

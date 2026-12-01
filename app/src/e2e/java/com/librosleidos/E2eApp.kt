@@ -4,6 +4,7 @@ import com.librosleidos.di.CloudServices
 import com.librosleidos.e2e.InMemoryAuthGateway
 import com.librosleidos.e2e.InMemoryBookRepository
 import com.librosleidos.e2e.InMemoryLocalCache
+import com.librosleidos.e2e.InMemorySharedListRepository
 
 /**
  * Application of the `e2e` build type only (design D9), selected through
@@ -15,9 +16,12 @@ class E2eApp : LibrosLeidosApp() {
 
     override fun cloudServices(): CloudServices {
         val books = InMemoryBookRepository()
+        val lists = InMemorySharedListRepository()
         return CloudServices(
             auth = InMemoryAuthGateway(),
             bookRepository = books,
+            sharedLists = lists,
+            listBooks = lists::booksOf,
             localCache = InMemoryLocalCache(books)
         )
     }
