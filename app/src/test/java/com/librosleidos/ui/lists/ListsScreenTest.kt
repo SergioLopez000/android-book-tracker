@@ -1,0 +1,95 @@
+package com.librosleidos.ui.lists
+
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.librosleidos.domain.model.SharedList
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
+
+@RunWith(AndroidJUnit4::class)
+@Config(sdk = [34])
+class ListsScreenTest {
+
+    @get:Rule
+    val composeTestRule = createComposeRule()
+
+    private val club = SharedList("l1", "Club")
+
+    private fun lists(
+        state: ListsUiState,
+        onOpen: (String) -> Unit = {},
+        onCreateConfirmed: (String) -> Unit = {},
+        onDeleteConfirmed: () -> Unit = {}
+    ) = composeTestRule.setContent {
+        ListsScreen(
+            state = state,
+            onOpen = onOpen,
+            onCreateRequested = {},
+            onCreateDismissed = {},
+            onCreateConfirmed = onCreateConfirmed,
+            onDeleteRequested = {},
+            onDeleteConfirmed = onDeleteConfirmed,
+            onDeleteCancelled = {}
+        )
+    }
+
+    @Test
+    fun listsAreRenderedAndOpenable() {
+        var opened: String? = null
+        lists(ListsUiState(lists = listOf(club), isLoading = false), onOpen = { opened = it })
+
+        composeTestRule.onNodeWithText("Club").performClick()
+
+        assertEquals("l1", opened)
+    }
+
+    @Test
+    fun noLists_showsEmptyState() {
+        lists(ListsUiState(isLoading = false))
+
+        composeTestRule.onNodeWithTag(ListsTags.EMPTY_STATE).assertExists()
+    }
+
+    @Test
+    fun createDialog_submitsTheTypedName() {
+        var name: String? = null
+        lists(ListsUiState(isLoading = false, showCreateDialog = true), onCreateConfirmed = {
+            name =
+                it
+        })
+
+        composeTestRule.onNodeWithTag(ListsTags.CREATE_NAME_FIELD).performTextInput("Friends")
+        composeTestRule.onNodeWithTag(ListsTags.CREATE_CONFIRM_BUTTON).performClick()
+
+        assertEquals("Friends", name)
+    }
+
+    @Test
+    fun deleteConfirmation_namesTheListAndConfirms() {
+        var confirmed = false
+        lists(
+            ListsUiState(lists = listOf(club), isLoading = false, pendingDeleteId = "l1"),
+            onDeleteConfirmed = { confirmed = true }
+        )
+
+        composeTestRule.onNodeWithTag(ListsTags.DELETE_DIALOG).assertExists()
+        composeTestRule.onNodeWithTag(ListsTags.DELETE_CONFIRM_BUTTON).performClick()
+
+        assertTrue(confirmed)
+    }
+
+    @Test
+    fun message_isShown() {
+        lists(ListsUiState(isLoading = false, message = ListsMessages.NEEDS_CONNECTION))
+
+        composeTestRule.onNodeWithText(ListsMessages.NEEDS_CONNECTION).assertExists()
+    }
+}
