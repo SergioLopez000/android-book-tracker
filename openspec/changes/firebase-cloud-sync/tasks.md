@@ -316,14 +316,14 @@ Start: rules and domain exist. End: `ListsRemote` + `FirestoreSharedListReposito
 - [x] 4b.1.1 RED: `test/data/firebase/FirestoreSharedListRepositoryTest.kt` (fake `ListsRemote`): the lists observed via the membership collection-group query; create list writes list and creator member in one batch; no user-identifying field on list books (D12). Spec: SBL Create List, Books Are Copies; D7, D12.
 - [x] 4b.1.2 RED: `test/data/firebase/ListCascadeTest.kt`: operation order is list books, invites, other members, list doc, own member doc; each step is chunked at <= 500 ops; re-running after a mid-way failure is idempotent; offline refuses ("needs a connection"). Spec: SBL Delete List, Offline Behavior of Lists; D8.
 - [x] 4b.1.3 RED: `test/data/firebase/BookRepositoryForListTest.kt`: `bookRepositoryFor(listId)` reuses the `FirestoreBookRepository` with path `lists/{listId}/books`; `filterAndSort` applies. Spec: SBL Books Are Copies; CBS Storage Behind a Port; D12.
-- [ ] 4b.1.4 RED: `test/ui/lists/{ListsViewModelTest,ListsScreenTest,ListDetailViewModelTest}.kt`: lists screen, create dialog, delete-list confirmation, remove-member, copy a personal book into a list (id kept or regenerated, no `addedBy`), offline messages. Spec: SBL Create List, Equal Members, Books Are Copies, Remove Member, Delete List, Offline Behavior of Lists.
+- [x] 4b.1.4 RED: `test/ui/lists/{ListsViewModelTest,ListsScreenTest,ListDetailViewModelTest}.kt`: lists screen, create dialog, delete-list confirmation, remove-member, copy a personal book into a list (id kept or regenerated, no `addedBy`), offline messages. Spec: SBL Create List, Equal Members, Books Are Copies, Remove Member, Delete List, Offline Behavior of Lists.
 - [x] 4b.1.5 RED: update the `BookEditViewModelTest.kt` for the list scope (edit and add inside a list). Spec: SBL Equal Members; BE Edit Existing Book; D12.
 
 ### 4b.2 GREEN
 
 - [x] 4b.2.1 GREEN: `ListsRemote`, `FirestoreListsRemote`, `FirestoreSharedListRepository`, `ListCascade` (batched, online, idempotent). Spec: SBL Create List, Delete List, Remove Member; D7, D8.
 - [x] 4b.2.2 GREEN: `bookRepositoryFor(listId)` and `BookEditViewModel` reuse. Spec: SBL Books Are Copies; D12.
-- [ ] 4b.2.3 GREEN: list screens and navigation (`lists`, `lists/{listId}`), DI wiring, in-memory list repository for the e2e build. Spec: SBL Create List, Equal Members; E2E Test-Only In-Memory Wiring.
+- [x] 4b.2.3 GREEN: list screens and navigation (`lists`, `lists/{listId}`), DI wiring, in-memory list repository for the e2e build. Spec: SBL Create List, Equal Members; E2E Test-Only In-Memory Wiring.
 - [ ] 4b.2.4 GREEN: emulator integration test (`FirestoreListsEmulatorIT`) of the cascade against the real rules from 4a. Spec: SBL Delete List; FSR List Access by Membership.
 
 ### 4b.3 TRIANGULATE and commit

@@ -31,6 +31,7 @@ import com.librosleidos.ui.edit.BookEditRoute
 import com.librosleidos.ui.edit.BookEditViewModel
 import com.librosleidos.ui.list.BookListRoute
 import com.librosleidos.ui.list.BookListViewModel
+import com.librosleidos.ui.lists.ListDetailRoute
 import com.librosleidos.ui.lists.ListsRoute
 import com.librosleidos.ui.lists.ListsTags
 import com.librosleidos.ui.theme.RinconDeLecturaTheme
@@ -86,6 +87,7 @@ private object SignedOutRoutes {
 // Route names of the shared lists graph (an object, like SignedOutRoutes, to avoid new baseline entries).
 private object ListRoutes {
     const val LISTS = "lists"
+    const val ARG_LIST_ID = "listId"
 }
 
 private const val ROUTE_LIST = "list"
@@ -95,6 +97,10 @@ private const val ARG_BOOK_ID = "bookId"
 // A null bookId means add mode (design D11: nullable StringType argument).
 private fun editRoute(bookId: String?): String =
     if (bookId == null) ROUTE_EDIT else "$ROUTE_EDIT?$ARG_BOOK_ID=$bookId"
+
+// Edit inside a list: lists/{listId}/edit with the same optional bookId argument.
+private fun listEditRoute(listId: String, bookId: String?): String =
+    "${ListRoutes.LISTS}/$listId/$ROUTE_EDIT" + if (bookId == null) "" else "?$ARG_BOOK_ID=$bookId"
 
 @Composable
 private fun LibrosLeidosNavHost(appContainer: AppContainer) {
@@ -120,7 +126,43 @@ private fun LibrosLeidosNavHost(appContainer: AppContainer) {
             }
         }
         composable(ListRoutes.LISTS) {
-            ListsRoute(viewModel = viewModel(factory = appContainer.listsViewModelFactory()))
+            ListsRoute(
+                viewModel = viewModel(factory = appContainer.listsViewModelFactory()),
+                onOpen = { id -> navController.navigate("${ListRoutes.LISTS}/$id") }
+            )
+        }
+        composable(
+            route = "${ListRoutes.LISTS}/{${ListRoutes.ARG_LIST_ID}}",
+            arguments = listOf(navArgument(ListRoutes.ARG_LIST_ID) { type = NavType.StringType })
+        ) { backStackEntry ->
+            val listId = requireNotNull(backStackEntry.arguments?.getString(ListRoutes.ARG_LIST_ID))
+            ListDetailRoute(
+                viewModel = viewModel(factory = appContainer.listDetailViewModelFactory(listId)),
+                onAddBook = { navController.navigate(listEditRoute(listId, null)) },
+                onBookClicked = { id -> navController.navigate(listEditRoute(listId, id)) },
+                onLeft = { navController.popBackStack(ListRoutes.LISTS, inclusive = false) }
+            )
+        }
+        composable(
+            route = "${ListRoutes.LISTS}/{${ListRoutes.ARG_LIST_ID}}/$ROUTE_EDIT" +
+                "?$ARG_BOOK_ID={$ARG_BOOK_ID}",
+            arguments = listOf(
+                navArgument(ListRoutes.ARG_LIST_ID) { type = NavType.StringType },
+                navArgument(ARG_BOOK_ID) {
+                    type = NavType.StringType
+                    nullable = true
+                }
+            )
+        ) { backStackEntry ->
+            val listId = requireNotNull(backStackEntry.arguments?.getString(ListRoutes.ARG_LIST_ID))
+            val bookId = backStackEntry.arguments?.getString(ARG_BOOK_ID)
+            BookEditRoute(
+                viewModel = viewModel<BookEditViewModel>(
+                    factory = appContainer.bookEditViewModelFactory(bookId, listId)
+                ),
+                onSaveCompleted = { navController.popBackStack() },
+                onCancelRequested = { navController.popBackStack() }
+            )
         }
         composable(
             route = "$ROUTE_EDIT?$ARG_BOOK_ID={$ARG_BOOK_ID}",

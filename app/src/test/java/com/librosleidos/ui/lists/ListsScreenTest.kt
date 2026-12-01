@@ -6,7 +6,11 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.librosleidos.domain.model.Book
+import com.librosleidos.domain.model.Member
+import com.librosleidos.domain.model.Rating
 import com.librosleidos.domain.model.SharedList
+import java.time.LocalDate
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -91,5 +95,61 @@ class ListsScreenTest {
         lists(ListsUiState(isLoading = false, message = ListsMessages.NEEDS_CONNECTION))
 
         composeTestRule.onNodeWithText(ListsMessages.NEEDS_CONNECTION).assertExists()
+    }
+
+    @Test
+    fun detail_showsMembersBooksAndRemovesAMember() {
+        val ana = Member("u2", "Ana")
+        val dune =
+            Book("b1", "Dune", "Frank Herbert", null, Rating(4.5f), "", LocalDate.of(2026, 1, 15))
+        var removed: String? = null
+        composeTestRule.setContent {
+            ListDetailScreen(
+                state = ListDetailUiState(
+                    name = "Club",
+                    members = listOf(ana),
+                    books = listOf(dune),
+                    selfUid = "u1"
+                ),
+                onAddBook = {},
+                onBookClicked = {},
+                onRemoveMember = { removed = it },
+                onCopyRequested = {},
+                onCopyDismissed = {},
+                onCopyBook = {}
+            )
+        }
+
+        composeTestRule.onNodeWithText("Club").assertExists()
+        composeTestRule.onNodeWithText("Dune").assertExists()
+        composeTestRule.onNodeWithTag(ListsTags.removeMember("u2")).performClick()
+
+        assertEquals("u2", removed)
+    }
+
+    @Test
+    fun detail_copyPickerCopiesAPersonalBook() {
+        val dune =
+            Book("b1", "Dune", "Frank Herbert", null, Rating(4.5f), "", LocalDate.of(2026, 1, 15))
+        var copied: String? = null
+        composeTestRule.setContent {
+            ListDetailScreen(
+                state = ListDetailUiState(
+                    name = "Club",
+                    showCopyPicker = true,
+                    personalBooks = listOf(dune)
+                ),
+                onAddBook = {},
+                onBookClicked = {},
+                onRemoveMember = {},
+                onCopyRequested = {},
+                onCopyDismissed = {},
+                onCopyBook = { copied = it }
+            )
+        }
+
+        composeTestRule.onNodeWithTag(ListsTags.copyItem("b1")).performClick()
+
+        assertEquals("b1", copied)
     }
 }
