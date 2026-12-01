@@ -14,6 +14,8 @@ import com.librosleidos.domain.model.Book
 import com.librosleidos.domain.model.Member
 import com.librosleidos.domain.model.Rating
 import com.librosleidos.domain.model.SharedList
+import java.net.HttpURLConnection
+import java.net.URL
 import java.time.LocalDate
 import java.util.UUID
 import java.util.concurrent.TimeUnit
@@ -36,8 +38,7 @@ import org.robolectric.annotation.Config
  * Integration test of the list adapter and the cascade against the Firebase emulators and the real
  * `firebase/firestore.rules` (specs shared-book-lists "Create List", "Delete List"; firestore-security-rules
  * "List Access by Membership"). Skipped without the emulator hosts, like [FirestoreEmulatorIT], so the
- * default unit run stays emulator-free. Run it with `scripts/run-firestore-adapter-it.sh` (point its
- * `--tests` filter at this class).
+ * default unit run stays emulator-free. Run it with `scripts/run-firestore-adapter-it.sh`.
  */
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [34])
@@ -105,6 +106,25 @@ class FirestoreListsEmulatorIT {
         db.document(path).get(Source.SERVER).await()
     }.exists()
 
+    // After the cascade the caller is no longer a member, so the rules (rightly) deny its reads. The
+    // emulator's `owner` token bypasses the rules, which makes it the only way to check the documents are gone.
+    private fun existsAsAdmin(path: String): Boolean {
+        val projectId = db.app.options.projectId
+        val url =
+            URL("http://$firestoreHost/v1/projects/$projectId/databases/(default)/documents/$path")
+        val connection = url.openConnection() as HttpURLConnection
+        connection.setRequestProperty("Authorization", "Bearer owner")
+        return try {
+            when (val code = connection.responseCode) {
+                HttpURLConnection.HTTP_OK -> true
+                HttpURLConnection.HTTP_NOT_FOUND -> false
+                else -> error("Unexpected emulator response $code for $path")
+            }
+        } finally {
+            connection.disconnect()
+        }
+    }
+
     @Test
     fun aCreatedListIsObservedAndItsBooksAreSharedAndCascadeDeleted() {
         val uid = signUp()
@@ -122,9 +142,9 @@ class FirestoreListsEmulatorIT {
 
         await { repository.deleteList(list.id) }
 
-        assertFalse(exists("lists/${list.id}"))
-        assertFalse(exists("lists/${list.id}/books/${dune.id}"))
-        assertFalse(exists("lists/${list.id}/members/$uid"))
+        assertFalse(existsAsAdmin("lists/${list.id}"))
+        assertFalse(existsAsAdmin("lists/${list.id}/books/${dune.id}"))
+        assertFalse(existsAsAdmin("lists/${list.id}/members/$uid"))
     }
 
     @Test
