@@ -346,3 +346,18 @@ Mode: Strict TDD. Uncommitted, branch `feat/129-shared-list-domain` from dev 865
 - Decision: `SharedListRepository` has `observeLists`, `createList(list, creator)`, `members`, `removeMember`, `deleteList` (the D8 cascade). `LeaveOrRemoveMemberUseCase` runs `deleteList` when no member other than the removed uid would remain. An invite use case is slice 4c.
 - Rules cleanup: removed the unused `listId` parameter of `validMember` in `firestore.rules`; rules suite 115/115 on the emulator.
 - Gates: `:app:testDebugUnitTest` 269 tests, 0 failures (253 + 16); `spotlessCheck`; detekt CLI with baseline (a `ReturnCount` finding in `CreateListUseCase` was fixed with a `when`); rules tests. The real `google-services.json` was moved aside and restored byte-identical (`cmp`).
+
+## Slice 4b-i (shared-list data adapter and cascade; issue #132): 4b.1.1-4b.1.3, 4b.2.1 done; 4b.2.2 (repository part), 4b.2.4 (written, not run) and 4b.3.1 (adapter part) partial. UI and `BookEditViewModel` are 4b-ii
+Mode: Strict TDD. Uncommitted, branch `feat/132-shared-list-adapter` from dev 81051df6.
+
+| Task | Test file | RED | GREEN | TRIANGULATE |
+|------|-----------|-----|-------|-------------|
+| 4b.1.1 | `FirestoreSharedListRepositoryTest` (6) | compile failure (`ListsRemote`, `FirestoreSharedListRepository` unresolved) | pass | foreign lists hidden, create needs a connection, member removal deletes one entry, sole-member leave cascades, concurrent leaves leave an accepted orphan |
+| 4b.1.2 | `ListCascadeTest` (5) | same | pass | order books, invites, other members, list, own entry; empty steps skipped; 1200 books gives 500/500/200 then 1 and 1; failure on batch 2 then re-run completes; offline refuses before any delete |
+| 4b.1.3 | `BookRepositoryForListTest` (3) | same | pass | path `lists/{id}/books`, `filterAndSort` applies, lists isolated |
+
+- Added: `ListsRemote` (+ `NeedsConnectionException`), `FirestoreListsRemote` (SDK glue, server-sourced reads, `runBatch`), `ListCascade` (`MAX_BATCH = 500`), `FirestoreSharedListRepository` (`bookRepositoryFor(listId)` reuses `FirestoreBookRepository`), test `FakeListsRemote`, `FirestoreListsEmulatorIT` (2 scenarios, skipped without emulator hosts).
+- Offline: `requireOnline(listId)` does a server-sourced read and maps `UNAVAILABLE` to `NeedsConnectionException`, since batches never complete offline.
+- DI not wired: nothing consumes the repository until the 4b-ii screens; no `CloudServices` or e2e change.
+- Gates: `:app:testDebugUnitTest` 285 tests, 0 failures; `spotlessCheck`; detekt CLI with baseline clean. `google-services.json` moved aside and restored byte-identical.
+- NOT run: `FirestoreListsEmulatorIT` (no JDK 21 available for firebase-tools; the IT compiles and is skipped locally).
