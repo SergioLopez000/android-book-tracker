@@ -16,6 +16,7 @@ import com.librosleidos.domain.usecase.CreateListUseCase
 import com.librosleidos.domain.usecase.DeleteBookUseCase
 import com.librosleidos.domain.usecase.GetBookByIdUseCase
 import com.librosleidos.domain.usecase.GetBooksUseCase
+import com.librosleidos.domain.usecase.LeaveOrRemoveMemberUseCase
 import com.librosleidos.domain.usecase.SaveBookUseCase
 import com.librosleidos.domain.usecase.SearchBookMetadataUseCase
 import com.librosleidos.domain.usecase.SignOutUseCase
@@ -24,6 +25,7 @@ import com.librosleidos.ui.auth.PasswordResetViewModel
 import com.librosleidos.ui.auth.SignInViewModel
 import com.librosleidos.ui.edit.BookEditViewModel
 import com.librosleidos.ui.list.BookListViewModel
+import com.librosleidos.ui.lists.ListDetailViewModel
 import com.librosleidos.ui.lists.ListsViewModel
 import kotlinx.coroutines.flow.first
 
@@ -107,6 +109,17 @@ class AppContainer(cloudServices: CloudServices) {
 
     fun listsViewModelFactory(): ViewModelProvider.Factory = viewModelFactory {
         ListsViewModel(sharedLists, CreateListUseCase(sharedLists), ::currentMember)
+    }
+
+    fun listDetailViewModelFactory(listId: String): ViewModelProvider.Factory = viewModelFactory {
+        ListDetailViewModel(
+            listId = listId,
+            repository = sharedLists,
+            listBooks = listBooks(listId),
+            personalBooks = bookRepository,
+            leaveOrRemove = LeaveOrRemoveMemberUseCase(sharedLists),
+            currentMember = ::currentMember
+        )
     }
 
     // Auth exposes only the uid, so members get a short generic name (profile names are a follow-up).

@@ -6,10 +6,16 @@ import com.librosleidos.domain.model.SharedList
 import com.librosleidos.domain.port.SharedListRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.flow
 
 /** Controllable [SharedListRepository]: [online] = false makes every write and server read fail. */
-class FakeLists(lists: List<SharedList> = emptyList()) : SharedListRepository {
+class FakeLists(lists: List<SharedList> = emptyList(), var members: List<Member> = emptyList()) :
+    SharedListRepository {
     var online = true
+
+    /** When set, [observeLists] and [members] fail with it (a stream or server error). */
+    var failure: Throwable? = null
     val calls = mutableListOf<String>()
     val created = mutableListOf<Pair<SharedList, Member>>()
     private val lists = MutableStateFlow(lists)
@@ -18,7 +24,10 @@ class FakeLists(lists: List<SharedList> = emptyList()) : SharedListRepository {
         if (!online) throw NeedsConnectionException()
     }
 
-    override fun observeLists(): Flow<List<SharedList>> = lists
+    override fun observeLists(): Flow<List<SharedList>> = flow {
+        failure?.let { throw it }
+        emitAll(lists)
+    }
 
     override suspend fun createList(list: SharedList, creator: Member) {
         requireOnline()
@@ -28,12 +37,14 @@ class FakeLists(lists: List<SharedList> = emptyList()) : SharedListRepository {
 
     override suspend fun members(listId: String): List<Member> {
         requireOnline()
-        return emptyList()
+        failure?.let { throw it }
+        return members
     }
 
     override suspend fun removeMember(listId: String, uid: String) {
         requireOnline()
         calls += "removeMember:$uid"
+        members = members.filter { it.uid != uid }
     }
 
     override suspend fun deleteList(listId: String) {
