@@ -283,11 +283,11 @@ Start: users rules only. End: rules for `lists`, `members`, `books`, `invites`, 
 
 ### 4a.1 RED: rules tests (one file per concern)
 
-- [ ] 4a.1.1 RED: `firebase/tests/lists.test.js`: list create with `existsAfter(member)`, shape `hasOnly(['name','createdAt'])`, name 1-100, `createdAt == request.time`; create without a member doc in the batch denied; non-member read/update/delete denied; member allowed. Spec: FSR List Creation Rules, List Access by Membership; SBL Create List.
-- [ ] 4a.1.2 RED: `firebase/tests/members.test.js`: creator member (`!exists(list) && existsAfter(list)`, `inviteCode == null`) allowed; join with a valid invite allowed; a member cannot create another uid's member doc; displayName 0 and 101 chars rejected; extra fields rejected; update denied; read only own doc through the collection-group query `members where uid == me`; remove by any member allowed. Spec: FSR Member Entry Validation, List Access by Membership; SBL Equal Members, Remove Member; D7.
-- [ ] 4a.1.3 RED: `firebase/tests/invites.test.js`: `get` by any signed-in user; `list` only with `listId ==` for members; create `uses == 0`, `1 <= maxUses <= 50`, `expiresAt <= now + 7d`; join increments `uses` by exactly 1 in the same batch (`getAfter`); expired, exhausted, replayed and wrong-list invites denied; two joins racing on the last use: the second is denied; delete by a member. Run on the emulator; if 0.3.2 recorded the fallback, use `lists/{listId}/invites/{code}` here. Spec: FSR Invite Code Enforcement, Invite Field Validation; SBL Invite Codes; D13, D14.
-- [ ] 4a.1.4 RED: `firebase/tests/listBooks.test.js`: member read/write of `lists/{listId}/books/*` with `validBook`; non-member denied; size limits identical to personal books. Spec: FSR Data Validation and Size Limits, List Access by Membership; SBL Books Are Copies.
-- [ ] 4a.1.5 RED: `firebase/tests/cascade.test.js`: permission ordering for the cascade (books, invites, other members, list, own member last); deleting the list doc while still a member allowed; deleting own member doc first then others denied. Spec: SBL Delete List; D8.
+- [x] 4a.1.1 RED: `firebase/tests/lists.test.js`: list create with `existsAfter(member)`, shape `hasOnly(['name','createdAt'])`, name 1-100, `createdAt == request.time`; create without a member doc in the batch denied; non-member read/update/delete denied; member allowed. Spec: FSR List Creation Rules, List Access by Membership; SBL Create List.
+- [x] 4a.1.2 RED: `firebase/tests/members.test.js`: creator member (`!exists(list) && existsAfter(list)`, `inviteCode == null`) allowed; join with a valid invite allowed; a member cannot create another uid's member doc; displayName 0 and 101 chars rejected; extra fields rejected; update denied; read only own doc through the collection-group query `members where uid == me`; remove by any member allowed. Spec: FSR Member Entry Validation, List Access by Membership; SBL Equal Members, Remove Member; D7.
+- [x] 4a.1.3 RED: `firebase/tests/invites.test.js`: `get` by any signed-in user; `list` only with `listId ==` for members; create `uses == 0`, `1 <= maxUses <= 50`, `expiresAt <= now + 7d`; join increments `uses` by exactly 1 in the same batch (`getAfter`); expired, exhausted, replayed and wrong-list invites denied; two joins racing on the last use: the second is denied; delete by a member. Run on the emulator; if 0.3.2 recorded the fallback, use `lists/{listId}/invites/{code}` here. Spec: FSR Invite Code Enforcement, Invite Field Validation; SBL Invite Codes; D13, D14.
+- [x] 4a.1.4 RED: `firebase/tests/listBooks.test.js`: member read/write of `lists/{listId}/books/*` with `validBook`; non-member denied; size limits identical to personal books. Spec: FSR Data Validation and Size Limits, List Access by Membership; SBL Books Are Copies.
+- [x] 4a.1.5 RED: `firebase/tests/cascade.test.js`: permission ordering for the cascade (books, invites, other members, list, own member last); deleting the list doc while still a member allowed; deleting own member doc first then others denied. Spec: SBL Delete List; D8.
 
 ### 4a.2 RED: domain tests
 
@@ -297,12 +297,12 @@ Start: users rules only. End: rules for `lists`, `members`, `books`, `invites`, 
 
 ### 4a.3 GREEN
 
-- [ ] 4a.3.1 GREEN: `firestore.rules` lists, members (including `match /{path=**}/members/{m}`), list books, invites, helpers `signedIn`, `isMember`, `validBook`; `firestore.indexes.json` collection-group override on `members.uid`. Make 4a.1.* pass. Spec: FSR List Access by Membership, List Creation Rules, Member Entry Validation, Invite Code Enforcement, Invite Field Validation, Data Validation and Size Limits; D7, D13, D14.
+- [x] 4a.3.1 GREEN: `firestore.rules` lists, members (including `match /{path=**}/members/{m}`), list books, invites, helpers `signedIn`, `isMember`, `validBook`; `firestore.indexes.json` collection-group override on `members.uid`. Make 4a.1.* pass. Spec: FSR List Access by Membership, List Creation Rules, Member Entry Validation, Invite Code Enforcement, Invite Field Validation, Data Validation and Size Limits; D7, D13, D14.
 - [ ] 4a.3.2 GREEN: domain models, `SharedListRepository` port, invite code generator (`SecureRandom` behind an interface), use cases (create, leave, remove member). Make 4a.2.* pass. Spec: SBL Create List, Equal Members, Invite Codes, Remove Member; D1, D8.
 
 ### 4a.4 TRIANGULATE and commit
 
-- [ ] 4a.4.1 TRIANGULATE: mutate each of: the `existsAfter` clause, the `uses + 1` check, the collection-group read rule, the member `uid == m` check; each makes at least one rules test fail; revert. Spec: FSR Emulator Rules Tests.
+- [~] 4a.4.1 (rules part done; domain mutations n/a) TRIANGULATE: mutate each of: the `existsAfter` clause, the `uses + 1` check, the collection-group read rule, the member `uid == m` check; each makes at least one rules test fail; revert. Spec: FSR Emulator Rules Tests.
 - [ ] 4a.4.2 Commit (two units): `feat(rules): add list, member and invite rules with emulator tests`, `feat(domain): add shared-list models, ports and use cases`. If the diff is over 800 lines, split into two PRs along these units.
 
 ---

@@ -32,9 +32,101 @@ service cloud.firestore {
         && data.updatedAt == request.time;
     }
 
+    function listPath(listId) {
+      return /databases/$(database)/documents/lists/$(listId);
+    }
+
+    function memberPath(listId, uid) {
+      return /databases/$(database)/documents/lists/$(listId)/members/$(uid);
+    }
+
+    function isMember(listId) {
+      return signedIn() && exists(memberPath(listId, request.auth.uid));
+    }
+
+    // The list name rule shared by creation and rename.
+    function validListName() {
+      let name = request.resource.data.name;
+      return name is string && name.size() >= 1 && name.size() <= 100;
+    }
+
+    // A member entry written by the requester: exactly the declared fields, joinedAt is server time.
+    function validMember(listId, m) {
+      let data = request.resource.data;
+      return m == request.auth.uid
+        && data.keys().hasOnly(['uid', 'displayName', 'joinedAt', 'inviteCode'])
+        && data.keys().hasAll(['uid', 'displayName', 'joinedAt', 'inviteCode'])
+        && data.uid == m
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100
+        && data.joinedAt == request.time
+        && (data.inviteCode == null || data.inviteCode is string);
+    }
+
+    // Joining: the entry references an invite of this list that is unexpired with uses left, and the same
+    // batch raises its use count by exactly one.
+    function consumesInvite(listId, code) {
+      let invite = get(/databases/$(database)/documents/invites/$(code));
+      return invite.data.listId == listId
+        && invite.data.expiresAt > request.time
+        && invite.data.uses < invite.data.maxUses
+        && getAfter(/databases/$(database)/documents/invites/$(code)).data.uses == invite.data.uses + 1;
+    }
+
     match /users/{uid}/books/{bookId} {
       allow read, delete: if isOwner(uid);
       allow create, update: if isOwner(uid) && validBook();
+    }
+
+    match /lists/{listId} {
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['name', 'createdAt'])
+        && request.resource.data.keys().hasAll(['name', 'createdAt'])
+        && validListName()
+        && request.resource.data.createdAt == request.time
+        && existsAfter(memberPath(listId, request.auth.uid));
+      allow read, delete: if isMember(listId);
+      allow update: if isMember(listId)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name'])
+        && validListName();
+
+      match /members/{m} {
+        allow create: if validMember(listId, m)
+          && ((!exists(listPath(listId)) && existsAfter(listPath(listId))
+                && request.resource.data.inviteCode == null)
+              || (request.resource.data.inviteCode is string
+                && consumesInvite(listId, request.resource.data.inviteCode)));
+        allow read, delete: if isMember(listId);
+        allow update: if false;
+      }
+
+      match /books/{bookId} {
+        allow read, delete: if isMember(listId);
+        allow create, update: if isMember(listId) && validBook();
+      }
+    }
+
+    // Membership index: a user may query the member entries that carry their own uid across all lists.
+    match /{path=**}/members/{m} {
+      allow read: if signedIn() && resource.data.uid == request.auth.uid;
+    }
+
+    match /invites/{code} {
+      allow get: if signedIn();
+      allow list: if isMember(resource.data.listId);
+      allow create: if isMember(request.resource.data.listId)
+        && request.resource.data.keys().hasOnly(['listId', 'expiresAt', 'maxUses', 'uses'])
+        && request.resource.data.keys().hasAll(['listId', 'expiresAt', 'maxUses', 'uses'])
+        && request.resource.data.uses == 0
+        && request.resource.data.maxUses is int
+        && request.resource.data.maxUses >= 1 && request.resource.data.maxUses <= 50
+        && request.resource.data.expiresAt is timestamp
+        && request.resource.data.expiresAt <= request.time + duration.value(7, 'd');
+      allow update: if signedIn()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['uses'])
+        && request.resource.data.uses == resource.data.uses + 1
+        && !exists(memberPath(resource.data.listId, request.auth.uid))
+        && existsAfter(memberPath(resource.data.listId, request.auth.uid));
+      allow delete: if isMember(resource.data.listId);
     }
 
     // Everything else is denied, including any other path under users/{uid}.
