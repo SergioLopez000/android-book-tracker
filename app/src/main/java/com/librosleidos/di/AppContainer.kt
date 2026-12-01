@@ -8,8 +8,11 @@ import com.librosleidos.data.remote.ChainedMetadataSource
 import com.librosleidos.data.remote.GoogleBooksMetadataSource
 import com.librosleidos.data.remote.HttpUrlConnectionClient
 import com.librosleidos.data.remote.OpenLibraryMetadataSource
+import com.librosleidos.domain.model.AuthState
+import com.librosleidos.domain.model.Member
 import com.librosleidos.domain.port.AuthGateway
 import com.librosleidos.domain.port.BookRepository
+import com.librosleidos.domain.usecase.CreateListUseCase
 import com.librosleidos.domain.usecase.DeleteBookUseCase
 import com.librosleidos.domain.usecase.GetBookByIdUseCase
 import com.librosleidos.domain.usecase.GetBooksUseCase
@@ -21,6 +24,8 @@ import com.librosleidos.ui.auth.PasswordResetViewModel
 import com.librosleidos.ui.auth.SignInViewModel
 import com.librosleidos.ui.edit.BookEditViewModel
 import com.librosleidos.ui.list.BookListViewModel
+import com.librosleidos.ui.lists.ListsViewModel
+import kotlinx.coroutines.flow.first
 
 /**
  * Task 7.1 (design D1: manual `AppContainer` on `Application` +
@@ -52,6 +57,7 @@ class AppContainer(cloudServices: CloudServices) {
     /** The book store of the cloud services (Firestore, or in memory for tests). */
     val bookRepository: BookRepository = cloudServices.bookRepository
 
+    private val sharedLists = cloudServices.sharedLists
     private val listBooks = cloudServices.listBooks
 
     private val httpClient = HttpUrlConnectionClient()
@@ -97,6 +103,21 @@ class AppContainer(cloudServices: CloudServices) {
             GetBookByIdUseCase(books),
             bookId
         )
+    }
+
+    fun listsViewModelFactory(): ViewModelProvider.Factory = viewModelFactory {
+        ListsViewModel(sharedLists, CreateListUseCase(sharedLists), ::currentMember)
+    }
+
+    // Auth exposes only the uid, so members get a short generic name (profile names are a follow-up).
+    private suspend fun currentMember(): Member {
+        val uid = (authGateway.authState.first() as? AuthState.SignedIn)?.uid
+            ?: error("No signed-in user")
+        return Member(uid, "Reader ${uid.take(MEMBER_NAME_UID_CHARS)}")
+    }
+
+    private companion object {
+        const val MEMBER_NAME_UID_CHARS = 4
     }
 }
 

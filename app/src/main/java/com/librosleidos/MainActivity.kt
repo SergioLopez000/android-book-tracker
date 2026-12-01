@@ -9,9 +9,11 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavType
@@ -29,6 +31,8 @@ import com.librosleidos.ui.edit.BookEditRoute
 import com.librosleidos.ui.edit.BookEditViewModel
 import com.librosleidos.ui.list.BookListRoute
 import com.librosleidos.ui.list.BookListViewModel
+import com.librosleidos.ui.lists.ListsRoute
+import com.librosleidos.ui.lists.ListsTags
 import com.librosleidos.ui.theme.RinconDeLecturaTheme
 
 /**
@@ -79,6 +83,11 @@ private object SignedOutRoutes {
     const val PASSWORD_RESET = "password_reset"
 }
 
+// Route names of the shared lists graph (an object, like SignedOutRoutes, to avoid new baseline entries).
+private object ListRoutes {
+    const val LISTS = "lists"
+}
+
 private const val ROUTE_LIST = "list"
 private const val ROUTE_EDIT = "edit"
 private const val ARG_BOOK_ID = "bookId"
@@ -96,6 +105,12 @@ private fun LibrosLeidosNavHost(appContainer: AppContainer) {
                 viewModel(factory = appContainer.bookListViewModelFactory())
             Column {
                 SignOutRoute(factory = appContainer.signOutViewModelFactory())
+                TextButton(
+                    onClick = { navController.navigate(ListRoutes.LISTS) },
+                    modifier = Modifier.testTag(ListsTags.OPEN_BUTTON)
+                ) {
+                    Text("Shared lists")
+                }
                 BookListRoute(
                     viewModel = viewModel,
                     onAddRequested = { navController.navigate(editRoute(null)) },
@@ -103,6 +118,9 @@ private fun LibrosLeidosNavHost(appContainer: AppContainer) {
                     modifier = Modifier.weight(1f)
                 )
             }
+        }
+        composable(ListRoutes.LISTS) {
+            ListsRoute(viewModel = viewModel(factory = appContainer.listsViewModelFactory()))
         }
         composable(
             route = "$ROUTE_EDIT?$ARG_BOOK_ID={$ARG_BOOK_ID}",
