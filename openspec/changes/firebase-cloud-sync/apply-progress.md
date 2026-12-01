@@ -319,3 +319,21 @@ Mode: Strict TDD. All uncommitted. Suite: 268 tests, 0 failures, 6 skipped (2 sl
 - The guard is verify-only; `.github/dependabot.yml` still has a `kotlin-ksp` group (outside the guard scope, left alone).
 - Gate runs needed the real `app/src/debug/google-services.json` moved aside temporarily (`FirebaseSpikeTest` expects the placeholder); it was restored byte for byte.
 - Diff: 40 insertions, 647 deletions tracked, plus the 39-line untracked guard script.
+
+## Slice 4a-i (list, member, invite and list-book rules; issue #129): 4a.1.1-4a.1.5, 4a.3.1, rules part of 4a.4.1 done. 4a.2.*, 4a.3.2 (domain) NOT done; commits left to the orchestrator
+Mode: Strict TDD. Uncommitted. Stopped at the rules unit as instructed because the domain half would exceed 800 lines (rules unit alone: 588 added + 10 deleted = 598). Proposed split: 4a-i = this unit, 4a-ii = domain (4a.2.1-4a.2.3, 4a.3.2).
+
+| Task | Test file | RED | GREEN | TRIANGULATE |
+|------|-----------|-----|-------|-------------|
+| 4a.1.1 | `firebase/tests/lists.test.js` | 3 of 17 failed (allow cases) with the old rules; denies passed through default deny | pass | name 1/100/101/empty/non-string, extra and missing field, client createdAt, no member in batch, member for another uid, unauthenticated, re-create, rename validation, non-member |
+| 4a.1.2 | `members.test.js` | with 4a.1.3-4a.1.5: 19 of 49 failed | pass | creator entry, displayName 0/100/101, extra/missing field, id vs uid, client joinedAt, creator with code, self-add without invite, join, wrong code, other uid, no increment, read/remove, update denied, removed member, collection-group own/unfiltered/other uid/unauthenticated |
+| 4a.1.3 | `invites.test.js` | same run | pass | get, list with/without listId, create boundaries (maxUses 0/1/50/51/2.5, uses 1, expiry 7d/8d, createdBy, missing, non-member), join +1/+2/+0, expired, exhausted, other-list, replay, tamper, last-use race (sequential), delete |
+| 4a.1.4 | `listBooks.test.js` | same run | pass | member CRUD, non-member, unauthenticated, review 5000/5001, title/author 301, rating 4.3/6, addedBy |
+| 4a.1.5 | `cascade.test.js` | same run | pass | cascade order allowed, list delete while member, steps after own member deleted denied |
+
+- Full suite: 115 tests, 115 pass (53 existing users/validation tests untouched and green).
+- Mutations (each reverted; final rules equal the GREEN version, verified with cmp): list create `existsAfter` removed -> 1 failure (no member in batch); join `getAfter(...).uses == uses + 1` removed -> 1 failure (no increment); collection-group read `resource.data.uid == auth.uid` -> `true` -> 2 failures; member `data.uid == m` removed -> 1 failure. Weakening the invite-update `uses + 1` check alone (`>=`) survives: it is defense in depth, every batch that reaches it already passes through the member-join `getAfter` check, so it is an equivalent mutant at the batch level.
+- Invite path: top-level `invites/{code}` (0.3.2 result). Member create has two branches (creator: `!exists(list) && existsAfter(list)` and null code; join: `consumesInvite`). Invite update requires `!exists(member) && existsAfter(member)`.
+- `firestore.indexes.json`: collection-group override on `members.uid`. Helpers added to `helpers.js` (`validList`, `validMember`, `validInvite`, `seed`, `seedList`, `joinBatch`, `inDays`).
+- Not covered here: `users/{uid}/invites/{code}` rules (D14, belongs to 4c/5.1.4).
+- Gates: rules tests via `emulators:exec`; Gradle/spotless/detekt not run (no Kotlin touched).

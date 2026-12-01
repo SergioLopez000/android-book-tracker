@@ -3,7 +3,7 @@
 const { readFileSync } = require("node:fs");
 const { join } = require("node:path");
 const { initializeTestEnvironment } = require("@firebase/rules-unit-testing");
-const { Timestamp, serverTimestamp } = require("firebase/firestore");
+const { Timestamp, serverTimestamp, doc, setDoc, writeBatch } = require("firebase/firestore");
 
 const PROJECT_ID = "demo-libros";
 const RULES_PATH = join(__dirname, "..", "firestore.rules");
@@ -15,9 +15,18 @@ async function createTestEnv() {
   });
 }
 
+// Applies `overrides` to `base`: a value replaces the field, `undefined` removes it.
+function withOverrides(base, overrides) {
+  const data = { ...base, ...overrides };
+  for (const key of Object.keys(data)) {
+    if (data[key] === undefined) delete data[key];
+  }
+  return data;
+}
+
 // A book that satisfies every rule; `overrides` replaces or (with undefined) removes fields.
 function validBook(overrides = {}) {
-  const book = {
+  return withOverrides({
     title: "Dune",
     author: "Frank Herbert",
     coverUrl: null,
@@ -25,12 +34,45 @@ function validBook(overrides = {}) {
     review: "A classic.",
     dateFinishedEpochDay: 19800,
     updatedAt: serverTimestamp(),
-    ...overrides,
-  };
-  for (const key of Object.keys(book)) {
-    if (book[key] === undefined) delete book[key];
-  }
-  return book;
+  }, overrides);
 }
 
-module.exports = { PROJECT_ID, createTestEnv, validBook, Timestamp };
+const DAY_MS = 24 * 60 * 60 * 1000;
+const inDays = (n) => Timestamp.fromMillis(Date.now() + n * DAY_MS);
+
+const validList = (overrides = {}) => withOverrides({ name: "Club", createdAt: serverTimestamp() }, overrides);
+
+const validMember = (uid, overrides = {}) =>
+  withOverrides({ uid, displayName: "Ana", joinedAt: serverTimestamp(), inviteCode: null }, overrides);
+
+const validInvite = (listId = "l1", overrides = {}) =>
+  withOverrides({ listId, expiresAt: inDays(7), maxUses: 10, uses: 0 }, overrides);
+
+// Writes documents bypassing the rules. `docs` maps a document path to its data.
+async function seed(env, docs) {
+  await env.withSecurityRulesDisabled(async (ctx) => {
+    for (const [path, data] of Object.entries(docs)) {
+      await setDoc(doc(ctx.firestore(), path), data);
+    }
+  });
+}
+
+// Seeds list `l1` with the given member uids and, optionally, an invite and a book.
+async function seedList(env, uids, extra = {}) {
+  const past = Timestamp.fromMillis(0);
+  const docs = { "lists/l1": { name: "Club", createdAt: past } };
+  for (const uid of uids) docs[`lists/l1/members/${uid}`] = validMember(uid, { joinedAt: past });
+  await seed(env, { ...docs, ...extra });
+}
+
+// The batch a user sends to join list `listId` with `code`: member entry plus `uses` on the invite.
+function joinBatch(db, uid, code, { listId = "l1", uses = 1, memberOverrides = {} } = {}) {
+  const batch = writeBatch(db);
+  batch.set(doc(db, `lists/${listId}/members/${uid}`), validMember(uid, { inviteCode: code, ...memberOverrides }));
+  batch.update(doc(db, `invites/${code}`), { uses });
+  return batch;
+}
+
+module.exports = {
+  PROJECT_ID, createTestEnv, validBook, validList, validMember, validInvite, seed, seedList, joinBatch, inDays, Timestamp,
+};
