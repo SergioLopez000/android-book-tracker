@@ -324,7 +324,7 @@ Start: rules and domain exist. End: `ListsRemote` + `FirestoreSharedListReposito
 - [x] 4b.2.1 GREEN: `ListsRemote`, `FirestoreListsRemote`, `FirestoreSharedListRepository`, `ListCascade` (batched, online, idempotent). Spec: SBL Create List, Delete List, Remove Member; D7, D8.
 - [x] 4b.2.2 GREEN: `bookRepositoryFor(listId)` and `BookEditViewModel` reuse. Spec: SBL Books Are Copies; D12.
 - [x] 4b.2.3 GREEN: list screens and navigation (`lists`, `lists/{listId}`), DI wiring, in-memory list repository for the e2e build. Spec: SBL Create List, Equal Members; E2E Test-Only In-Memory Wiring.
-- [ ] 4b.2.4 GREEN: emulator integration test (`FirestoreListsEmulatorIT`) of the cascade against the real rules from 4a. Spec: SBL Delete List; FSR List Access by Membership.
+- [x] 4b.2.4 GREEN: emulator integration test (`FirestoreListsEmulatorIT`) of the cascade against the real rules from 4a. Spec: SBL Delete List; FSR List Access by Membership.
 
 ### 4b.3 TRIANGULATE and commit
 
@@ -348,7 +348,7 @@ Start: lists without invite UI. End: create/share an invite code, join with a co
 
 - [x] 4c.2.1 GREEN: use cases and `FirestoreInvites` (transaction for join). Spec: SBL Invite Codes; D13, D14.
 - [ ] 4c.2.2 GREEN: invite and join UI plus strings. Spec: SBL Invite Codes, Offline Behavior of Lists.
-- [ ] 4c.2.3 GREEN: emulator integration test `FirestoreInvitesEmulatorIT`: join, replay, expiry and last-use race against the 4a rules. Spec: FSR Invite Code Enforcement; SBL Invite Codes.
+- [x] 4c.2.3 GREEN: emulator integration test `FirestoreInvitesEmulatorIT`: join, replay, expiry and last-use race against the 4a rules. Spec: FSR Invite Code Enforcement; SBL Invite Codes.
 - [ ] 4c.2.4 GREEN: in-memory invites for the e2e build; e2e happy path extended only if the existing flow spec requires it (default: no new e2e flow). Spec: E2E Test-Only In-Memory Wiring.
 
 ### 4c.3 TRIANGULATE and commit
