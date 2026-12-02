@@ -7,15 +7,17 @@ End-to-end coverage of the real Android app, driven through Appium on an emulato
 ## Requirements
 
 ### Requirement: Test Tag Naming
-Interactive and asserted elements of the book list screen, the book edit screen, the delete confirmation dialog and the `StarRating` targets MUST carry a Compose test tag following `<screen>_<element>[_<id>]`. The `_<id>` suffix MUST be present only for elements repeated per item.
+
+Interactive and asserted elements of the book list screen, the book edit screen, the delete confirmation dialog and the `StarRating` targets MUST carry a Compose test tag following `<screen>_<element>[_<id>]`. The `_<id>` suffix MUST be present only for elements repeated per item, and the id MUST be the book's String id.
+(Previously: ids were numeric.)
 
 #### Scenario: List screen tagged
-- GIVEN a debug build showing the book list with one book
+- GIVEN the e2e build type showing the book list with one book
 - WHEN the semantics tree is inspected
 - THEN the list container, the add action, the empty state and the book item each expose a tag matching `<screen>_<element>[_<id>]`
 
 #### Scenario: Edit screen tagged
-- GIVEN a debug build showing the edit screen
+- GIVEN the e2e build type showing the edit screen
 - WHEN the semantics tree is inspected
 - THEN every input, the rating targets and the save action expose a tag matching the pattern
 
@@ -28,6 +30,11 @@ Interactive and asserted elements of the book list screen, the book edit screen,
 - GIVEN the list shows two books
 - WHEN item tags are read
 - THEN each repeated element has a distinct `_<id>` suffix
+
+#### Scenario: String id in tag
+- GIVEN a book with a UUID string id
+- WHEN its list item tag is read
+- THEN the suffix equals that id
 
 ### Requirement: Debug-Only Resource-Id Exposure
 Test tags MUST be exposed as Android resource ids (`testTagsAsResourceId`) only in debug builds, at the activity root and inside the delete dialog content. Release builds MUST NOT reference `testTagsAsResourceId` in source or in compiled bytecode.
@@ -61,10 +68,12 @@ The suite MUST access screen elements only through Page Objects for the list scr
 - THEN a list Page Object and an edit Page Object exist
 
 ### Requirement: Happy-Path Flow
-The suite MUST include one happy-path test that adds a book by manual entry, sees it in the list, edits it, deletes it through the confirmation dialog and ends on the empty state.
+
+The suite MUST include one happy-path test that, starting signed in through the in-memory wiring, adds a book by manual entry, sees it in the list, edits it, deletes it through the confirmation dialog and ends on the empty state.
+(Previously: started from a freshly reset app without an authentication precondition.)
 
 #### Scenario: Full flow passes
-- GIVEN a freshly reset app with an empty library
+- GIVEN a freshly reset app, signed in as the synthetic user, with an empty library
 - WHEN the test adds a book, edits its data, then confirms deletion
 - THEN the edited values were shown in the list before deletion and the empty state is displayed afterwards
 
@@ -74,7 +83,9 @@ The suite MUST include one happy-path test that adds a book by manual entry, see
 - THEN the book remains in the list
 
 ### Requirement: Isolation and Offline Execution
-The app data MUST be reset before each test. The suite MUST NOT require or use network access. The APK under test MUST be overridable through an environment variable.
+
+The app data MUST be reset before each test, including the in-memory store. The suite MUST NOT require or use network access. The APK under test (the e2e build type APK by default) MUST be overridable through an environment variable.
+(Previously: reset referred to app data only.)
 
 #### Scenario: Data reset between tests
 - GIVEN a prior test left a book in the library
@@ -134,3 +145,22 @@ The `/e2e` project MUST pin exact versions (no ranges) of Appium 3.9.1, appium-u
 - GIVEN `package.json` and `package-lock.json` disagree
 - WHEN `npm ci` runs
 - THEN it exits non-zero
+
+### Requirement: Test-Only In-Memory Wiring
+
+The e2e build type (built with `assembleE2e`) MUST replace authentication and book storage with in-memory implementations through test-only wiring, so no Firebase network call is made. The debug and release build types MUST NOT contain this wiring, and the wiring MUST start the app in a signed-in state as a synthetic user.
+
+#### Scenario: Offline signed-in start
+- GIVEN the e2e build type on an emulator without network
+- WHEN the app starts
+- THEN the library screen is shown without the sign-in screen
+
+#### Scenario: No Firebase traffic
+- GIVEN the e2e build type
+- WHEN the happy path runs
+- THEN no request to a Firebase or Google endpoint is made
+
+#### Scenario: Release and debug exclude wiring
+- GIVEN a release build and a debug build
+- WHEN their bytecode and sources are searched for the in-memory wiring
+- THEN no reference is found in either
