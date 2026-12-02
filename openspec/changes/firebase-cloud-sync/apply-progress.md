@@ -437,3 +437,17 @@ Mode: Strict TDD. Branch `feat/142-account-deletion-ui` from dev 6eb15db7. 5-iii
 - Not done: manual device check of reauth for both providers and the real `getIdToken(true)` effect (5.3.2 `[USER]`); `FirebaseReauthRemote`/`FirestoreAccountRemote` are untested SDK glue; a federated provider other than Google or password is `Unsupported` and fails with a reauth message; 5-iii docs.
 - Gates: `:app:testDebugUnitTest spotlessCheck assembleE2e :app:lintDebug` green (real `app/src/debug/google-services.json` moved aside and restored byte-identical, cmp verified), detekt CLI with baseline exit 0.
 - Changed lines: about 940 added and 5 removed (prod about 505, tests about 440), OVER the 800 budget. Proposed split if required: unit A = `ProviderReauthenticator.kt`, `FirebaseReauthRemote.kt`, `ProviderReauthenticatorTest.kt` (about 220 lines, self-contained); unit B = the rest (about 720 lines; it needs A for the `LibrosLeidosApp` wiring, so B goes second).
+
+## Slice 5-iii (docs and config): 5.2.3, 5.2.4 complete; 5.3.1 grep part reported, not ticked
+
+Mode: Strict TDD, docs equivalent (contract scripts and greps as the tests). All uncommitted. 69 added / 7 deleted lines in 3 files.
+
+| Task | Files | Before | After |
+|---|---|---|---|
+| 5.2.3 | `README.md` (Spanish, +62/-2), `openspec/config.yaml` (+8/-5) | grep `backend/` (excl. `.git`, `openspec`, `node_modules`) had 1 hit; config still named Room and "single-user" | README has the Firebase section (stack, providers, SHA-1, `google-services.json` placement, App Check checklist, `rules-tests` and emulator IT commands, build types, rules deploy); config states Firebase stack, `data/{firebase,remote}`, emulator integration layer and the `rules-tests` verify rule |
+| 5.2.4 | `docs/secrets.md` (+1) | `test-secrets-contract.sh` pass, `check-secrets-contract.sh` pass | same two pass after the rule "no Firebase secret in the repo; placeholder is inert; CI uses no Firebase credential" |
+| 5.3.1 (grep) | none | `scripts/test-kover-summary.sh:70` only | same: a Kover XML fixture class name `com/example/backend/App`, unrelated to the removed backend; no dangling reference. Left unchanged and the box unticked pending the orchestrator's call |
+
+Gates: `actionlint` 0, `shellcheck scripts/*.sh` 0, `test-rules-ci-config.sh` and `test-e2e-ci-config.sh` pass.
+Facts: the placeholder `app/google-services.json` uses applicationId `com.sergiolopez.rincondelectura` and project `demo-libros`; Node comes from `.nvmrc` (24.22.3, `firebase/package.json` engines >=24.12), not Node 20; rules tests need JDK 21. Open: 5.3.2 final verification and its [USER] checks.
+- Follow-up in 5-iii: the only `backend/` grep hit was the Kover XML fixture in `scripts/test-kover-summary.sh` (`com/example/backend`). Renamed to `com/example/app`; `bash scripts/test-kover-summary.sh` and shellcheck pass, and the grep is now empty, so 5.3.1 is ticked.
