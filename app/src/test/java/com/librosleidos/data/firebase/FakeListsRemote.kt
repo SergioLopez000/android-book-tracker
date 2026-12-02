@@ -45,6 +45,13 @@ class FakeListsRemote : ListsRemote {
 
     fun hasDocument(path: String) = path in docs
 
+    /** Adds a document outside any list, such as `users/{uid}/books/{id}`. */
+    fun seedDocument(path: String) {
+        docs += path
+    }
+
+    fun documentsUnder(prefix: String) = docs.filter { it.startsWith(prefix) }.sorted()
+
     override suspend fun requireOnline(listId: String) {
         if (!online) throw NeedsConnectionException()
     }
