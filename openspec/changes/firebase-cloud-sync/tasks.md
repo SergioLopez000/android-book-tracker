@@ -73,7 +73,7 @@ Start: `backend/` and its guard, hooks, templates and docs exist. End: `test -e 
 ### B.3 TRIANGULATE and commit
 
 - [x] B.3.1 TRIANGULATE: run `test -e backend` (fails), the two `grep` commands from B.1.1 (match nothing), `actionlint` (exit 0), `shellcheck scripts/*.sh`, `bash scripts/test-secrets-contract.sh`, `bash scripts/check-secrets-contract.sh`, `bash scripts/test-e2e-ci-config.sh`, `bash scripts/test-kover-summary.sh`, `./gradlew :app:testDebugUnitTest`, `./gradlew spotlessCheck detekt`. Spec: CI Backend Removed (Workflows stay valid); CQG.
-- [ ] B.3.2 Commit as two work units: (1) `chore: remove the backend tree` (pure deletion), (2) `chore: drop backend references from tooling, docs and templates`. Report the lefthook summary. Open the PR to `dev`; label `size:exception` is NOT needed because deletions are reported separately (confirm with the owner if the labeller counts them).
+- [x] B.3.2 Commit as two work units: (1) `chore: remove the backend tree` (pure deletion), (2) `chore: drop backend references from tooling, docs and templates`. Report the lefthook summary. Open the PR to `dev`; label `size:exception` is NOT needed because deletions are reported separately (confirm with the owner if the labeller counts them). Delivered as one squash commit in #103 (`f7df38d1`).
 
 ---
 
@@ -97,7 +97,7 @@ Start: no Firebase dependency. End: `./gradlew :app:assembleDebug :app:testDebug
 - [x] 0.3.1 Verify and record: (a) google-services 4.6.0 applies on AGP 9.5.3 for debug and release; (b) offline `set()` does not block (0.1.2 passes); (c) real-config variant lookup: place a dummy `app/src/debug/google-services.json` and confirm it wins over the root file, then remove it; (d) `secret-scan` (gitleaks) passes on the placeholder. Spec: CI Placeholder Firebase Configuration in CI; CBS Offline Read and Non-Blocking Write.
 - [x] 0.3.2 Emulator spike: write a throwaway rules test (not committed to `main`; kept only as evidence) proving a `list` query on `invites` constrained by `where listId == X` is allowed for a member under a rule using `resource.data.listId` (design Open Question 2). If it fails, record the fallback `lists/{listId}/invites/{code}` plus lookup doc and flag slices 3a/4a/4c for re-plan. Spec: FSR Invite Code Enforcement; D14.
 - [x] 0.3.3 **STOP/re-plan**: if any of 0.3.1 (a)(b)(c) fails, stop and report `blocked`. If 0.3.2 fails, update the design and tasks for 4a/4c before continuing. Update design Open Questions to resolved with evidence.
-- [ ] 0.3.4 Commit: `build: add the Firebase BoM and google-services plugin with a placeholder config`. Open the PR.
+- [x] 0.3.4 Commit: `build: add the Firebase BoM and google-services plugin with a placeholder config`. Open the PR. Delivered in #105 (`003ce29e`).
 
 ---
 
@@ -273,7 +273,7 @@ Start: Room and KSP remain beside the Firestore repository. End: no Room, KSP, `
 ### 3c.3 TRIANGULATE and commit
 
 - [x] 3c.3.1 TRIANGULATE: `./gradlew :app:assembleDebug :app:assembleRelease :app:assembleE2e :app:testDebugUnitTest spotlessCheck detekt` and coverage task; e2e suite green. Spec: CQG Coverage Report, Pre-commit Hook.
-- [ ] 3c.3.2 Commit (two units): `test: assert Room is gone` and `refactor(data): remove Room and KSP`.
+- [x] 3c.3.2 Commit (two units): `test: assert Room is gone` and `refactor(data): remove Room and KSP`. Delivered in #128 (`2cac1c6c`).
 
 ---
 
@@ -303,7 +303,7 @@ Start: users rules only. End: rules for `lists`, `members`, `books`, `invites`, 
 ### 4a.4 TRIANGULATE and commit
 
 - [x] 4a.4.1 TRIANGULATE: mutate each of: the `existsAfter` clause, the `uses + 1` check, the collection-group read rule, the member `uid == m` check; each makes at least one rules test fail; revert. Spec: FSR Emulator Rules Tests.
-- [ ] 4a.4.2 Commit (two units): `feat(rules): add list, member and invite rules with emulator tests`, `feat(domain): add shared-list models, ports and use cases`. If the diff is over 800 lines, split into two PRs along these units.
+- [x] 4a.4.2 Commit (two units): `feat(rules): add list, member and invite rules with emulator tests`, `feat(domain): add shared-list models, ports and use cases`. If the diff is over 800 lines, split into two PRs along these units. Delivered as two PRs: #130 (`86582c6d`) and #131 (`81051df6`).
 
 ---
 
@@ -328,8 +328,8 @@ Start: rules and domain exist. End: `ListsRemote` + `FirestoreSharedListReposito
 
 ### 4b.3 TRIANGULATE and commit
 
-- [ ] 4b.3.1 TRIANGULATE: cascade over a list with 1200 books (3 batches); sole-member leave triggers the cascade; two concurrent leaves accept the orphan (documented). `./gradlew :app:testDebugUnitTest spotlessCheck detekt`; the e2e suite stays green.
-- [ ] 4b.3.2 Commit (two units): `feat(data): add the shared-list adapter and cascade deletion`, `feat(ui): add shared lists screens`. If over 800 lines, split adapter and UI into two PRs.
+- [x] 4b.3.1 TRIANGULATE: cascade over a list with 1200 books (3 batches); sole-member leave triggers the cascade; two concurrent leaves accept the orphan (documented). `./gradlew :app:testDebugUnitTest spotlessCheck detekt`; the e2e suite stays green. Unit tests cover the 1200-book cascade (500/500/200), the sole-member leave and the concurrent-leave orphan. The emulator IT ran in #140; the e2e suite is green in CI.
+- [x] 4b.3.2 Commit (two units): `feat(data): add the shared-list adapter and cascade deletion`, `feat(ui): add shared lists screens`. If over 800 lines, split adapter and UI into two PRs. Delivered as four PRs: #133 (`2d8b3ebd`), #135 (`38cd7fd9`), #136 (`47915f49`) and #137 (`67ba7f40`).
 
 ---
 
@@ -354,7 +354,7 @@ Start: lists without invite UI. End: create/share an invite code, join with a co
 ### 4c.3 TRIANGULATE and commit
 
 - [x] 4c.3.1 TRIANGULATE: expired-by-one-second, `uses == maxUses - 1` boundary, malformed code, member already in the list. `./gradlew :app:testDebugUnitTest spotlessCheck detekt` and `npm test` for rules.
-- [ ] 4c.3.2 Commit: `feat(lists): add invite codes and joining a shared list`.
+- [x] 4c.3.2 Commit: `feat(lists): add invite codes and joining a shared list`. Delivered as three PRs: #139 (`d269fdc8`), #140 (`46d608d5`) and #141 (`0e40b6ec`).
 
 ---
 
@@ -379,8 +379,8 @@ Start: no in-app deletion; docs describe the old setup. End: deletion flow per d
 ### 5.3 TRIANGULATE, verify and commit
 
 - [x] 5.3.1 TRIANGULATE (domain and rules done in 5-i; UI part done in 5-ii; the `backend/` grep is empty after renaming the Kover fixture package in 5-iii): deletion with no memberships, with 3 memberships (one sole), with an expired session needing reauth; `grep -rIn 'backend/' . --exclude-dir=.git --exclude-dir=openspec --exclude-dir=node_modules` still empty.
-- [ ] 5.3.2 Final verification (end of chain): `./gradlew :app:testDebugUnitTest :app:assembleDebug :app:assembleRelease :app:assembleE2e spotlessCheck detekt`, `npm test` under the emulator, `actionlint`, `shellcheck scripts/*.sh`, the e2e suite, `test -e backend` fails, `git diff --stat` shows no `google-services.json` outside the placeholder. **[USER]** manual checks: real-device two-device sync, offline edit, sign-out warning, invite join across two accounts, account deletion, App Check enforced in the console.
-- [ ] 5.3.3 Commit (two units): `feat(account): add in-app account and data deletion`, `docs: document Firebase setup, App Check and update the project config`.
+- [x] 5.3.2 Final verification (end of chain): `./gradlew :app:testDebugUnitTest :app:assembleDebug :app:assembleRelease :app:assembleE2e spotlessCheck detekt`, `npm test` under the emulator, `actionlint`, `shellcheck scripts/*.sh`, the e2e suite, `test -e backend` fails, `git diff --stat` shows no `google-services.json` outside the placeholder. **[USER]** manual checks: real-device two-device sync, offline edit, sign-out warning, invite join across two accounts, account deletion, App Check enforced in the console. Done on 2026-12-02 at `b6a02780`: builds, spotless, detekt, actionlint, shellcheck and rules tests pass; dev CI run 46883417383 is green including e2e-tests; manual checks passed. `FirebaseSpikeTest` fails locally only when the gitignored real `app/src/debug/google-services.json` exists.
+- [x] 5.3.3 Commit (two units): `feat(account): add in-app account and data deletion`, `docs: document Firebase setup, App Check and update the project config`. Delivered as three PRs: #143 (`6eb15db7`), #144 (`22d31286`) and #145 (`b6a02780`).
 
 ---
 
