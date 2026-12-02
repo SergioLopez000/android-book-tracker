@@ -39,14 +39,23 @@ fun ListsScreen(
     onDeleteRequested: (String) -> Unit,
     onDeleteConfirmed: () -> Unit,
     onDeleteCancelled: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onJoinRequested: () -> Unit = {}
 ) {
     Column(modifier = modifier.fillMaxSize()) {
-        TextButton(
-            onClick = onCreateRequested,
-            modifier = Modifier.testTag(ListsTags.CREATE_BUTTON)
-        ) {
-            Text("New list")
+        Row {
+            TextButton(
+                onClick = onCreateRequested,
+                modifier = Modifier.testTag(ListsTags.CREATE_BUTTON)
+            ) {
+                Text("New list")
+            }
+            TextButton(
+                onClick = onJoinRequested,
+                modifier = Modifier.testTag(ListsTags.JOIN_BUTTON)
+            ) {
+                Text("Join a list")
+            }
         }
         state.message?.let {
             Text(

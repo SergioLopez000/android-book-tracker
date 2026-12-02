@@ -7,6 +7,14 @@ object ListsMessages {
 
     /** Shown when an operation fails for any other reason. */
     const val GENERIC_ERROR = "Something went wrong. Please try again."
+
+    /** Join outcomes (spec "Invite Codes"): one distinct message per failure. */
+    const val INVITE_MALFORMED = "Enter the 12-character code from the invite."
+    const val INVITE_UNKNOWN = "That invite code does not exist."
+    const val INVITE_EXPIRED = "This invite has expired."
+    const val INVITE_EXHAUSTED = "This invite has no uses left."
+    const val INVITE_NO_LONGER_VALID = "This invite is no longer valid"
+    const val JOIN_NEEDS_CONNECTION = "Joining needs a connection"
 }
 
 /** Stable test tags for the lists screens (`<screen>_<element>[_<id>]`, snake_case). */
@@ -26,6 +34,17 @@ object ListsTags {
     const val ADD_BOOK_BUTTON = "list_detail_add_book_button"
     const val COPY_BUTTON = "list_detail_copy_button"
     const val COPY_DIALOG = "list_detail_copy_dialog"
+    const val INVITE_BUTTON = "list_detail_invite_button"
+    const val JOIN_BUTTON = "lists_join_button"
+    const val INVITE_CODE = "invite_code"
+    const val INVITE_EXPIRY = "invite_expiry"
+    const val INVITE_COPY_BUTTON = "invite_copy_button"
+    const val INVITE_SHARE_BUTTON = "invite_share_button"
+    const val INVITE_RETRY_BUTTON = "invite_retry_button"
+    const val INVITE_MESSAGE = "invite_message"
+    const val JOIN_CODE_FIELD = "join_code_field"
+    const val JOIN_CONFIRM_BUTTON = "join_confirm_button"
+    const val JOIN_MESSAGE = "join_message"
 
     fun item(id: String): String = "lists_item_$id"
 

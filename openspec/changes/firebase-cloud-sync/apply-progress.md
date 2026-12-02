@@ -405,3 +405,13 @@ Branch `test/138-emulator-its` from dev d269fdc8. A JDK 21 is available locally 
 - Added `FirestoreInvitesEmulatorIT` (written in 4c-i and moved out of PR #139 for the line budget): join and replay, expired and unknown code, last use.
 - First run: `FirestoreListsEmulatorIT` failed 1 of 2. After the cascade the test read `lists/{id}` as the former member, and the rules (rightly) denied it with PERMISSION_DENIED. A test defect, not an app defect: the post-cascade checks now read through the emulator REST API with the `owner` token, which bypasses the rules.
 - Result: `EMULATOR_JAVA_HOME=/opt/homebrew/opt/openjdk@21 bash scripts/run-firestore-adapter-it.sh` passes 9/9 (FirestoreEmulatorIT 4, FirestoreInvitesEmulatorIT 3, FirestoreListsEmulatorIT 2). The ITs are still not in CI.
+
+## Slice 4c-ii (invite and join UI; issue #138): 4c.1.4, 4c.2.2, 4c.2.4, 4c.3.1 (UI part) done
+Mode: Strict TDD. Branch `feat/138-invite-join-ui` from dev 46d608d5. 4c.3.2 (commit/PR) is left to the orchestrator.
+- RED: with the new tests and production code stashed, `compileDebugUnitTestKotlin` failed (unresolved `InviteViewModel`, `displayCode`, `shareText`, `JoinScreen`, `JoinUiState`, `UidScopedInviteRepository`, tags). Clock-skew RED: `InviteCodeTest` + `CreateInviteUseCaseTest` ran 12 tests, 4 failed (expected 7 days minus 1 minute).
+- GREEN: `InviteViewModel` (issues the invite on entry, retry, offline/generic messages), `JoinViewModel` (uses `JoinListUseCase`; one message per `JoinResult`; `Joined` and `AlreadyMember` set `joinedListId`), `InviteScreen`/`JoinScreen` (stateless, tagged), `InviteRoute` (clipboard via `LocalClipboard`, share via `Intent.ACTION_SEND`) and `JoinRoute`; "Invite" on the detail screen, "Join a list" on the overview; nav routes `lists/{id}/invite` and `join-list` (pops itself and opens the list after joining).
+- DI: `CloudServices.invites`, `UidScopedInviteRepository` (new, tested) over `FirestoreInvites`, `AppContainer.{invite,join}ViewModelFactory`; `InMemoryInviteRepository` wired in `E2eApp` and `SmokeTestApp`. No new e2e flow.
+- Clock skew: `Invite.issue` caps validity at 7 days minus `CLOCK_SKEW_MARGIN` (1 minute); existing 7-day assertions updated.
+- 4c.3.1 UI part: lowercase, grouped and confusable input is normalized; 11 and 13 characters (and an invalid symbol) are rejected without a server call.
+- Gates: `:app:testDebugUnitTest spotlessCheck assembleE2e :app:lintDebug` green (362 tests, 0 failures, 11 skipped); detekt with baseline clean. `google-services.json` restored byte-identical.
+- Over budget: about 900 changed lines (about 510 production, 390 tests).

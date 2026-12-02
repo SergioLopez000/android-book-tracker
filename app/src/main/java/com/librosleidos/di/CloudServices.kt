@@ -2,6 +2,7 @@ package com.librosleidos.di
 
 import com.librosleidos.domain.port.AuthGateway
 import com.librosleidos.domain.port.BookRepository
+import com.librosleidos.domain.port.InviteRepository
 import com.librosleidos.domain.port.LocalCache
 import com.librosleidos.domain.port.SharedListRepository
 
@@ -12,12 +13,13 @@ import com.librosleidos.domain.port.SharedListRepository
  *
  * [bookRepository] is the book store (Firestore, or in memory for tests),
  * [sharedLists] the shared-list store, [listBooks] the book store of one list
- * (design D12) and [localCache] is what sign-out clears (design D6).
+ * (design D12), [invites] the invite codes (design D13) and [localCache] is what sign-out clears (design D6).
  */
 class CloudServices(
     val auth: AuthGateway,
     val bookRepository: BookRepository,
     val sharedLists: SharedListRepository,
     val listBooks: (listId: String) -> BookRepository,
+    val invites: InviteRepository,
     val localCache: LocalCache
 )

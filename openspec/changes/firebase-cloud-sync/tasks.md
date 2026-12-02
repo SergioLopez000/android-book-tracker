@@ -342,18 +342,18 @@ Start: lists without invite UI. End: create/share an invite code, join with a co
 - [x] 4c.1.1 RED: `test/domain/usecase/JoinListUseCaseTest.kt` (fake `InvitesRemote`): valid code joins (one transaction: read invite, validate, `uses+1`, create member); unknown code, expired, exhausted give distinct failures; already a member is idempotent; offline gives "Joining needs a connection"; last-use race loser (denied or aborted) gives "This invite is no longer valid". Spec: SBL Invite Codes (join scenarios), Offline Behavior of Lists; D13.
 - [x] 4c.1.2 RED: `test/domain/usecase/CreateInviteUseCaseTest.kt`: batch writes `invites/{code}` and private `users/{uid}/invites/{code}` `{listId}`; no `createdBy`; defaults 7 days and 10 uses; custom within limits; code collision retries. Spec: SBL Invite Codes; D14; P1.
 - [x] 4c.1.3 RED: `test/data/firebase/FirestoreInvitesTest.kt`: DTO mapping, `uses == 0` on create, member `inviteCode` set on a join and `null` on creator. Spec: SBL Invite Codes; FSR Member Entry Validation.
-- [ ] 4c.1.4 RED: `test/ui/lists/{InviteViewModelTest,JoinViewModelTest,JoinScreenTest}.kt`: show/copy/share the code, expiry display, join input validation (12 chars, case-insensitive Crockford normalization), error messages. Spec: SBL Invite Codes.
+- [x] 4c.1.4 RED: `test/ui/lists/{InviteViewModelTest,JoinViewModelTest,JoinScreenTest}.kt`: show/copy/share the code, expiry display, join input validation (12 chars, case-insensitive Crockford normalization), error messages. Spec: SBL Invite Codes.
 
 ### 4c.2 GREEN
 
 - [x] 4c.2.1 GREEN: use cases and `FirestoreInvites` (transaction for join). Spec: SBL Invite Codes; D13, D14.
-- [ ] 4c.2.2 GREEN: invite and join UI plus strings. Spec: SBL Invite Codes, Offline Behavior of Lists.
+- [x] 4c.2.2 GREEN: invite and join UI plus strings. Spec: SBL Invite Codes, Offline Behavior of Lists.
 - [x] 4c.2.3 GREEN: emulator integration test `FirestoreInvitesEmulatorIT`: join, replay, expiry and last-use race against the 4a rules. Spec: FSR Invite Code Enforcement; SBL Invite Codes.
-- [ ] 4c.2.4 GREEN: in-memory invites for the e2e build; e2e happy path extended only if the existing flow spec requires it (default: no new e2e flow). Spec: E2E Test-Only In-Memory Wiring.
+- [x] 4c.2.4 GREEN: in-memory invites for the e2e build; e2e happy path extended only if the existing flow spec requires it (default: no new e2e flow). Spec: E2E Test-Only In-Memory Wiring.
 
 ### 4c.3 TRIANGULATE and commit
 
-- [ ] 4c.3.1 TRIANGULATE: expired-by-one-second, `uses == maxUses - 1` boundary, malformed code, member already in the list. `./gradlew :app:testDebugUnitTest spotlessCheck detekt` and `npm test` for rules.
+- [x] 4c.3.1 TRIANGULATE: expired-by-one-second, `uses == maxUses - 1` boundary, malformed code, member already in the list. `./gradlew :app:testDebugUnitTest spotlessCheck detekt` and `npm test` for rules.
 - [ ] 4c.3.2 Commit: `feat(lists): add invite codes and joining a shared list`.
 
 ---

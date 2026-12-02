@@ -20,6 +20,12 @@ data class Invite(
         const val MAX_USES = 50
         val MAX_VALIDITY: Duration = Duration.ofDays(7)
 
+        /**
+         * The rules bound `expiresAt` by the server time plus 7 days, and the device clock may run ahead of the
+         * server, so an invite is issued this much inside that cap.
+         */
+        val CLOCK_SKEW_MARGIN: Duration = Duration.ofMinutes(1)
+
         fun issue(
             code: String,
             listId: String,
@@ -29,7 +35,7 @@ data class Invite(
         ): Invite = Invite(
             code = code,
             listId = listId,
-            expiresAt = now.plus(minOf(validity, MAX_VALIDITY)),
+            expiresAt = now.plus(minOf(validity, MAX_VALIDITY - CLOCK_SKEW_MARGIN)),
             maxUses = maxUses.coerceIn(1, MAX_USES)
         )
     }

@@ -31,7 +31,8 @@ fun ListDetailScreen(
     onCopyRequested: () -> Unit,
     onCopyDismissed: () -> Unit,
     onCopyBook: (String) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onInviteRequested: () -> Unit = {}
 ) {
     LazyColumn(modifier = modifier.fillMaxSize().padding(horizontal = 16.dp)) {
         item { Text(text = state.name, style = MaterialTheme.typography.headlineSmall) }
@@ -79,6 +80,12 @@ fun ListDetailScreen(
                     modifier = Modifier.testTag(ListsTags.COPY_BUTTON)
                 ) {
                     Text("Copy from my books")
+                }
+                TextButton(
+                    onClick = onInviteRequested,
+                    modifier = Modifier.testTag(ListsTags.INVITE_BUTTON)
+                ) {
+                    Text("Invite")
                 }
             }
         }

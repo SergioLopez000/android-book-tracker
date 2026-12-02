@@ -3,6 +3,7 @@ package com.librosleidos.ui.lists
 import com.librosleidos.domain.model.Book
 import com.librosleidos.domain.model.Member
 import com.librosleidos.domain.model.SharedList
+import java.time.Instant
 
 /** State of the lists screen. [message] is a one-line notice (offline, failure) cleared by the next action. */
 data class ListsUiState(
@@ -24,4 +25,20 @@ data class ListDetailUiState(
     val selfUid: String? = null,
     val message: String? = null,
     val left: Boolean = false
+)
+
+/** State of the invite screen: the freshly issued [code] and when it [expiresAt], or a [message] on failure. */
+data class InviteUiState(
+    val code: String? = null,
+    val expiresAt: Instant? = null,
+    val isLoading: Boolean = true,
+    val message: String? = null
+)
+
+/** State of the join screen: [joinedListId] is set once the user is in the list (also when already a member). */
+data class JoinUiState(
+    val code: String = "",
+    val isJoining: Boolean = false,
+    val message: String? = null,
+    val joinedListId: String? = null
 )
