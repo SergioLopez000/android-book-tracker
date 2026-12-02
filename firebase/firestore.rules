@@ -78,8 +78,9 @@ service cloud.firestore {
     }
 
     // Private invite index (design D14): the creator batch records which list a code belongs to, so account
-    // deletion can find the user's own invites. Create only; read and delete belong to account deletion.
+    // deletion can find the user's own invites. The owner creates, lists and deletes entries; no update.
     match /users/{uid}/invites/{code} {
+      allow read, delete: if isOwner(uid);
       allow create: if isOwner(uid)
         && request.resource.data.keys().hasOnly(['listId'])
         && request.resource.data.keys().hasAll(['listId'])
