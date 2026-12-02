@@ -22,6 +22,9 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.librosleidos.di.AppContainer
+import com.librosleidos.ui.account.DeleteAccountRoute
+import com.librosleidos.ui.account.DeleteAccountTags
+import com.librosleidos.ui.account.ReauthPasswordPrompt
 import com.librosleidos.ui.account.SignOutRoute
 import com.librosleidos.ui.auth.AuthGate
 import com.librosleidos.ui.auth.PasswordResetRoute
@@ -66,7 +69,9 @@ class MainActivity : ComponentActivity() {
                         AuthGate(
                             authState = appContainer.authGateway.authState,
                             signedOut = { SignedOutNavHost(appContainer = appContainer) },
-                            signedIn = { LibrosLeidosNavHost(appContainer = appContainer) }
+                            signedIn = { uid ->
+                                LibrosLeidosNavHost(appContainer, uid, app.reauthPrompt)
+                            }
                         )
                     }
                 }
@@ -84,6 +89,11 @@ class MainActivity : ComponentActivity() {
 private object SignedOutRoutes {
     const val SIGN_IN = "sign_in"
     const val PASSWORD_RESET = "password_reset"
+}
+
+// Route name of the account deletion screen.
+private object AccountRoutes {
+    const val DELETE_ACCOUNT = "delete-account"
 }
 
 // Route names of the shared lists graph (an object, like SignedOutRoutes, to avoid new baseline entries).
@@ -107,7 +117,11 @@ private fun listEditRoute(listId: String, bookId: String?): String =
     "${ListRoutes.LISTS}/$listId/$ROUTE_EDIT" + if (bookId == null) "" else "?$ARG_BOOK_ID=$bookId"
 
 @Composable
-private fun LibrosLeidosNavHost(appContainer: AppContainer) {
+private fun LibrosLeidosNavHost(
+    appContainer: AppContainer,
+    uid: String,
+    reauthPrompt: ReauthPasswordPrompt
+) {
     val navController = rememberNavController()
     NavHost(navController = navController, startDestination = ROUTE_LIST) {
         composable(ROUTE_LIST) {
@@ -115,6 +129,12 @@ private fun LibrosLeidosNavHost(appContainer: AppContainer) {
                 viewModel(factory = appContainer.bookListViewModelFactory())
             Column {
                 SignOutRoute(factory = appContainer.signOutViewModelFactory())
+                TextButton(
+                    onClick = { navController.navigate(AccountRoutes.DELETE_ACCOUNT) },
+                    modifier = Modifier.testTag(DeleteAccountTags.ENTRY_BUTTON)
+                ) {
+                    Text("Delete account")
+                }
                 TextButton(
                     onClick = { navController.navigate(ListRoutes.LISTS) },
                     modifier = Modifier.testTag(ListsTags.OPEN_BUTTON)
@@ -128,6 +148,13 @@ private fun LibrosLeidosNavHost(appContainer: AppContainer) {
                     modifier = Modifier.weight(1f)
                 )
             }
+        }
+        composable(AccountRoutes.DELETE_ACCOUNT) {
+            DeleteAccountRoute(
+                viewModel = viewModel(factory = appContainer.deleteAccountViewModelFactory(uid)),
+                prompt = reauthPrompt,
+                onCancel = { navController.popBackStack() }
+            )
         }
         composable(ListRoutes.LISTS) {
             ListsRoute(

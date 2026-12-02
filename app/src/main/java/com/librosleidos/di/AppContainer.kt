@@ -15,6 +15,7 @@ import com.librosleidos.domain.port.BookRepository
 import com.librosleidos.domain.port.CrockfordInviteCodeGenerator
 import com.librosleidos.domain.usecase.CreateInviteUseCase
 import com.librosleidos.domain.usecase.CreateListUseCase
+import com.librosleidos.domain.usecase.DeleteAccountUseCase
 import com.librosleidos.domain.usecase.DeleteBookUseCase
 import com.librosleidos.domain.usecase.GetBookByIdUseCase
 import com.librosleidos.domain.usecase.GetBooksUseCase
@@ -23,6 +24,7 @@ import com.librosleidos.domain.usecase.LeaveOrRemoveMemberUseCase
 import com.librosleidos.domain.usecase.SaveBookUseCase
 import com.librosleidos.domain.usecase.SearchBookMetadataUseCase
 import com.librosleidos.domain.usecase.SignOutUseCase
+import com.librosleidos.ui.account.DeleteAccountViewModel
 import com.librosleidos.ui.account.SignOutViewModel
 import com.librosleidos.ui.auth.PasswordResetViewModel
 import com.librosleidos.ui.auth.SignInViewModel
@@ -56,6 +58,7 @@ import kotlinx.coroutines.flow.first
  * runtime-harness smoke test (task 7.3) proves the whole graph assembles
  * without crashing.
  */
+@Suppress("TooManyFunctions")
 class AppContainer(cloudServices: CloudServices) {
 
     /** Observable auth state that gates the navigation (design D5, D9). */
@@ -67,6 +70,8 @@ class AppContainer(cloudServices: CloudServices) {
     private val sharedLists = cloudServices.sharedLists
     private val listBooks = cloudServices.listBooks
     private val invites = cloudServices.invites
+    private val accountDeletion = cloudServices.accountDeletion
+    private val localCache = cloudServices.localCache
 
     private val httpClient = HttpUrlConnectionClient()
     private val openLibrarySource = OpenLibraryMetadataSource(httpClient)
@@ -82,7 +87,7 @@ class AppContainer(cloudServices: CloudServices) {
     private val getBooksUseCase = GetBooksUseCase(bookRepository)
     private val deleteBookUseCase = DeleteBookUseCase(bookRepository)
     private val searchBookMetadataUseCase = SearchBookMetadataUseCase(metadataSource)
-    private val signOutUseCase = SignOutUseCase(authGateway, cloudServices.localCache)
+    private val signOutUseCase = SignOutUseCase(authGateway, localCache)
 
     fun signInViewModelFactory(): ViewModelProvider.Factory = viewModelFactory {
         SignInViewModel(authGateway)
@@ -93,6 +98,12 @@ class AppContainer(cloudServices: CloudServices) {
 
     fun signOutViewModelFactory(): ViewModelProvider.Factory = viewModelFactory {
         SignOutViewModel(signOutUseCase::invoke)
+    }
+
+    /** Deletes the account of [uid], the user the signed-in content was built for. */
+    fun deleteAccountViewModelFactory(uid: String): ViewModelProvider.Factory = viewModelFactory {
+        val deleteAccount = DeleteAccountUseCase(accountDeletion(uid), localCache)
+        DeleteAccountViewModel(deleteAccount::invoke)
     }
 
     fun bookListViewModelFactory(): ViewModelProvider.Factory = viewModelFactory {

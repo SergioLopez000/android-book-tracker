@@ -2,6 +2,7 @@ package com.librosleidos
 
 import com.librosleidos.di.CloudServices
 import com.librosleidos.domain.model.AuthState
+import com.librosleidos.e2e.InMemoryAccountDeletion
 import com.librosleidos.e2e.InMemoryAuthGateway
 import com.librosleidos.e2e.InMemoryBookRepository
 import com.librosleidos.e2e.InMemoryInviteRepository
@@ -27,6 +28,7 @@ class SmokeTestApp : LibrosLeidosApp() {
         sharedLists = lists,
         listBooks = lists::booksOf,
         invites = InMemoryInviteRepository(lists),
+        accountDeletion = { InMemoryAccountDeletion(authGateway) },
         localCache = InMemoryLocalCache(books)
     )
 }

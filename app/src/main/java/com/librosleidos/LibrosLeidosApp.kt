@@ -3,8 +3,11 @@ package com.librosleidos
 import android.app.Application
 import com.google.firebase.appcheck.FirebaseAppCheck
 import com.librosleidos.data.firebase.CredentialManagerGoogleProvider
+import com.librosleidos.data.firebase.FirebaseAccountDeletion
 import com.librosleidos.data.firebase.FirebaseAuthGateway
 import com.librosleidos.data.firebase.FirebaseAuthRemote
+import com.librosleidos.data.firebase.FirebaseReauthRemote
+import com.librosleidos.data.firebase.FirestoreAccountRemote
 import com.librosleidos.data.firebase.FirestoreBookRepository
 import com.librosleidos.data.firebase.FirestoreBooksRemote
 import com.librosleidos.data.firebase.FirestoreInvites
@@ -14,6 +17,7 @@ import com.librosleidos.data.firebase.FirestoreLocalCache
 import com.librosleidos.data.firebase.FirestoreSharedListRepository
 import com.librosleidos.data.firebase.GoogleCredentialSource
 import com.librosleidos.data.firebase.PersistentFirestore
+import com.librosleidos.data.firebase.ProviderReauthenticator
 import com.librosleidos.data.firebase.UidScopedBookRepository
 import com.librosleidos.data.firebase.UidScopedInviteRepository
 import com.librosleidos.data.firebase.UidScopedSharedListRepository
@@ -21,6 +25,7 @@ import com.librosleidos.data.firebase.appCheckProviderFactory
 import com.librosleidos.di.ActivityHolder
 import com.librosleidos.di.AppContainer
 import com.librosleidos.di.CloudServices
+import com.librosleidos.ui.account.ReauthPasswordPrompt
 
 /**
  * Application entry point (task 7.1/7.2). Owns the single [AppContainer]
@@ -37,6 +42,9 @@ open class LibrosLeidosApp : Application() {
 
     /** The foreground activity, needed by the Google account chooser. */
     val activityHolder = ActivityHolder()
+
+    /** The password dialog that reauthentication shows before an email account is deleted. */
+    val reauthPrompt = ReauthPasswordPrompt()
 
     val container: AppContainer by lazy { AppContainer(cloudServices()) }
 
@@ -56,6 +64,9 @@ open class LibrosLeidosApp : Application() {
             FirestoreSharedListRepository(listsRemote, booksRemote, uid)
         }
         val invitesRemote = FirestoreInvitesRemote(firestore)
+        val accountRemote = FirestoreAccountRemote(firestore)
+        val reauthenticator =
+            ProviderReauthenticator(FirebaseReauthRemote(), googleProvider, reauthPrompt)
         return CloudServices(
             auth = auth,
             localCache = FirestoreLocalCache(firestore),
@@ -65,6 +76,9 @@ open class LibrosLeidosApp : Application() {
             sharedLists = UidScopedSharedListRepository(auth.authState, listsFor),
             invites = UidScopedInviteRepository(auth.authState) { uid ->
                 FirestoreInvites(invitesRemote, uid)
+            },
+            accountDeletion = { uid ->
+                FirebaseAccountDeletion(accountRemote, listsRemote, uid, reauthenticator)
             },
             listBooks = { listId ->
                 UidScopedBookRepository(auth.authState) { uid ->

@@ -1,6 +1,7 @@
 package com.librosleidos
 
 import com.librosleidos.di.CloudServices
+import com.librosleidos.e2e.InMemoryAccountDeletion
 import com.librosleidos.e2e.InMemoryAuthGateway
 import com.librosleidos.e2e.InMemoryBookRepository
 import com.librosleidos.e2e.InMemoryInviteRepository
@@ -18,12 +19,14 @@ class E2eApp : LibrosLeidosApp() {
     override fun cloudServices(): CloudServices {
         val books = InMemoryBookRepository()
         val lists = InMemorySharedListRepository()
+        val auth = InMemoryAuthGateway()
         return CloudServices(
-            auth = InMemoryAuthGateway(),
+            auth = auth,
             bookRepository = books,
             sharedLists = lists,
             listBooks = lists::booksOf,
             invites = InMemoryInviteRepository(lists),
+            accountDeletion = { InMemoryAccountDeletion(auth) },
             localCache = InMemoryLocalCache(books)
         )
     }
