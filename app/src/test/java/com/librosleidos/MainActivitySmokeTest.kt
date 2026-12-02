@@ -1,9 +1,16 @@
 package com.librosleidos
 
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.librosleidos.ui.account.DeleteAccountMessages
+import com.librosleidos.ui.account.DeleteAccountTags
+import com.librosleidos.ui.auth.SignInTags
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -48,5 +55,17 @@ class MainActivitySmokeTest {
         }
 
         composeTestRule.onNodeWithText("No books yet. Add one to get started.").assertExists()
+    }
+
+    @Test
+    fun deletingTheAccountFromTheEntryPointReturnsToSignIn() {
+        composeTestRule.onNodeWithTag(DeleteAccountTags.ENTRY_BUTTON).performClick()
+        composeTestRule.onNodeWithTag(DeleteAccountTags.CONFIRMATION_FIELD)
+            .performTextInput(DeleteAccountMessages.CONFIRM_WORD)
+        composeTestRule.onNodeWithTag(DeleteAccountTags.CONFIRM_BUTTON).performClick()
+
+        composeTestRule.waitUntil(timeoutMillis = 5_000) {
+            composeTestRule.onAllNodesWithTag(SignInTags.SCREEN).fetchSemanticsNodes().isNotEmpty()
+        }
     }
 }
