@@ -5,7 +5,7 @@
 [![TDD](https://img.shields.io/badge/Methodology-Strict_TDD-red.svg?style=flat-square)](#-disciplina-strict-tdd)
 [![Tests Passing](https://img.shields.io/badge/Tests-102%20/%20102%20Passed-brightgreen.svg?style=flat-square)](#-testing-strategy)
 
-**Rincón de Lectura** es una aplicación Android nativa, local-first y de un solo usuario, diseñada como biblioteca personal para registrar, calificar y reseñar libros leídos. 
+**Rincón de Lectura** es una aplicación Android nativa, con sincronización en la nube (Firebase) y listas compartidas, diseñada como biblioteca personal para registrar, calificar y reseñar libros leídos. 
 
 El proyecto destaca por estar construido bajo la rigurosa metodología de **Desarrollo Guiado por Pruebas (Strict TDD)**, implementando una **Arquitectura Hexagonal limpia ("Ports and Adapters")**, totalmente desacoplada y con un diseño estético moderno inspirado en IMDb (Tema oscuro, carátulas dinámicas, selectores interactivos y calificaciones gráficas).
 
@@ -79,7 +79,7 @@ El proyecto implementa la metodología **Spec-Driven Development (SDD)**. En la 
 ## 🚀 Cómo Construir y Ejecutar
 
 ### Requisitos Previos
-*   **JDK 17** o superior.
+*   **JDK 17** o superior (JDK 21 solo para los emuladores de Firebase).
 *   **Android SDK 36** o superior.
 
 ### 1. Clonar el repositorio
@@ -115,6 +115,64 @@ cd e2e && npm ci
 npm run e2e                     # con un emulador o dispositivo conectado
 ```
 `E2E_APK_PATH=/ruta/app.apk npm run e2e` instala otro APK en lugar de `app/build/outputs/apk/e2e/app-e2e.apk`. Los resultados quedan en `e2e/allure-results` (JSON, con captura de pantalla solo en las pruebas fallidas). Más detalle en `e2e/README.md`.
+
+---
+
+## 🔥 Firebase: configuración, emuladores y despliegue
+
+### Stack en la nube
+
+Firebase Authentication (Google y correo/contraseña), Cloud Firestore con caché sin conexión, App Check (Play Integrity en `release`, proveedor de depuración en `debug` y `e2e`) y Credential Manager para el acceso con Google. Las reglas, los índices y las pruebas de reglas viven en `firebase/` y `firebase.json`. El proyecto de Firebase es `rincon-de-lectura-b22af`.
+
+### 1. Configurar el proyecto de Firebase (una sola vez)
+
+1. En la consola de Firebase, **Authentication → Sign-in method**: activa **Google** y **Correo electrónico/contraseña**.
+2. **Configuración del proyecto → Tus apps → Android** (`com.sergiolopez.rincondelectura`): registra la huella **SHA-1** de cada keystore que uses. Para la de depuración: `./gradlew :app:signingReport`. Sin la SHA-1 registrada, el acceso con Google falla.
+3. Descarga el `google-services.json` real y colócalo en `app/src/debug/` y en `app/src/release/`. Ambos archivos están en `.gitignore`: **nunca los subas al repositorio**.
+4. El `app/google-services.json` versionado es un marcador inerte (sin claves reales) que permite compilar y ejecutar el CI sin secretos. El archivo de `app/src/{debug,release}/` tiene prioridad sobre él en cada variante. Ver [`docs/secrets.md`](docs/secrets.md).
+
+### 2. Lista de verificación manual de App Check
+
+Las reglas de Firestore no pueden comprobar App Check, así que su cumplimiento se activa en la consola:
+
+- [ ] **App Check → Apps**: registra la app Android con el proveedor **Play Integrity** (build `release`).
+- [ ] **App Check → API → Cloud Firestore** y **Authentication**: pasa de *Monitoring* a **Enforced** cuando las métricas confirmen que las peticiones legítimas llevan token.
+- [ ] Builds `debug` y `e2e`: usan el proveedor de depuración. Al primer arranque, copia el token que aparece en Logcat y regístralo en **App Check → Apps → Administrar tokens de depuración**.
+- [ ] Verifica que la app `release` firmada sigue leyendo y escribiendo con la aplicación forzada.
+
+### 3. Emuladores y pruebas de reglas (`rules-tests`)
+
+Requisitos: **JDK 21** (lo exige `firebase-tools`; Gradle sigue en JDK 17) y la versión de Node de `.nvmrc`. La CLI de Firebase es la local del repositorio: `firebase/node_modules/.bin/firebase`.
+
+```bash
+cd firebase
+npm ci
+# Con JAVA_HOME apuntando a un JDK 21 y Node según .nvmrc (nvm use):
+node_modules/.bin/firebase emulators:exec --only firestore --project demo-libros \
+  "node --test --test-concurrency=1 tests/*.test.js"   # equivale a "npm test"
+```
+
+El mismo comando corre en el job `rules-tests` del CI, que es bloqueante (`ci-gate` depende de él). Despliegue de reglas e índices (requiere `firebase login` con acceso al proyecto):
+
+```bash
+firebase/node_modules/.bin/firebase deploy --only firestore:rules,firestore:indexes --project rincon-de-lectura-b22af
+```
+
+### 4. Pruebas de integración contra el emulador (solo local)
+
+Los tests `*EmulatorIT` (libros, listas compartidas e invitaciones) usan los emuladores de Firestore y Auth con las reglas reales; se omiten sin emulador y **no corren en el CI**:
+
+```bash
+EMULATOR_JAVA_HOME=<ruta-al-jdk-21> bash scripts/run-firestore-adapter-it.sh
+```
+
+### 5. Tipos de build
+
+| Build | Autenticación y datos | App Check | Uso |
+|---|---|---|---|
+| `debug` | Firebase real | Proveedor de depuración | Desarrollo |
+| `release` | Firebase real | Play Integrity | Publicación |
+| `e2e` | En memoria, sin red (`E2eApp`) | Proveedor de depuración | Suite Appium (`./gradlew :app:assembleE2e`) |
 
 ---
 

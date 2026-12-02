@@ -66,8 +66,8 @@ check multiline-counters \
 check jvm-report \
   '<?xml version="1.0" ?>
 <report name="Kover Gradle Plugin XML report for :">
-<package name="com/example/backend">
-<class name="com/example/backend/App" sourcefilename="App.kt">
+<package name="com/example/app">
+<class name="com/example/app/App" sourcefilename="App.kt">
 <method name="&lt;init&gt;" desc="()V">
 <counter type="BRANCH" missed="9" covered="9"/>
 <counter type="LINE" missed="9" covered="1"/>

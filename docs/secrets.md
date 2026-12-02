@@ -7,6 +7,7 @@ Single inventory of every secret and credential of the project: who owns it, whe
 - Secret values live only in the stores named in the inventory (repository secrets, environment stores of the hosting provider, `local.properties` for local development). Never in the repository, a Dockerfile `ENV`/`ARG`, a workflow file or a log.
 - Workflows reference only the secrets allow-listed in `scripts/check-secrets-contract.sh` (`ALLOWED_SECRETS`). Every allow-listed name must have a row in the inventory below.
 - The owner of every row is `SergioLopez000`.
+- Firebase holds no secret in the repository. The committed `app/google-services.json` is an inert placeholder (project `demo-libros`, zero project number, placeholder API key and OAuth client) that only lets CI compile and test without credentials. The real `google-services.json` lives in `app/src/{debug,release}/`, is git-ignored and is never committed. Firebase client configuration is not a secret by itself; access is enforced by Firestore rules and App Check. CI uses no Firebase credential: the `rules-tests` job runs only against the local emulator with the `demo-libros` project.
 - `bash scripts/test-secrets-contract.sh` (local, via lefthook) fails when a `secrets.*` name used by a workflow, or an allow-list entry, is missing from this inventory, or when a required heading is removed.
 
 ## Inventory
