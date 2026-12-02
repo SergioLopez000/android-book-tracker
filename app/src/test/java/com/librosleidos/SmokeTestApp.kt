@@ -4,6 +4,7 @@ import com.librosleidos.di.CloudServices
 import com.librosleidos.domain.model.AuthState
 import com.librosleidos.e2e.InMemoryAuthGateway
 import com.librosleidos.e2e.InMemoryBookRepository
+import com.librosleidos.e2e.InMemoryInviteRepository
 import com.librosleidos.e2e.InMemoryLocalCache
 import com.librosleidos.e2e.InMemorySharedListRepository
 
@@ -25,6 +26,7 @@ class SmokeTestApp : LibrosLeidosApp() {
         bookRepository = books,
         sharedLists = lists,
         listBooks = lists::booksOf,
+        invites = InMemoryInviteRepository(lists),
         localCache = InMemoryLocalCache(books)
     )
 }

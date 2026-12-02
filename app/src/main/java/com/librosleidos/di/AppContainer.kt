@@ -12,10 +12,13 @@ import com.librosleidos.domain.model.AuthState
 import com.librosleidos.domain.model.Member
 import com.librosleidos.domain.port.AuthGateway
 import com.librosleidos.domain.port.BookRepository
+import com.librosleidos.domain.port.CrockfordInviteCodeGenerator
+import com.librosleidos.domain.usecase.CreateInviteUseCase
 import com.librosleidos.domain.usecase.CreateListUseCase
 import com.librosleidos.domain.usecase.DeleteBookUseCase
 import com.librosleidos.domain.usecase.GetBookByIdUseCase
 import com.librosleidos.domain.usecase.GetBooksUseCase
+import com.librosleidos.domain.usecase.JoinListUseCase
 import com.librosleidos.domain.usecase.LeaveOrRemoveMemberUseCase
 import com.librosleidos.domain.usecase.SaveBookUseCase
 import com.librosleidos.domain.usecase.SearchBookMetadataUseCase
@@ -25,6 +28,8 @@ import com.librosleidos.ui.auth.PasswordResetViewModel
 import com.librosleidos.ui.auth.SignInViewModel
 import com.librosleidos.ui.edit.BookEditViewModel
 import com.librosleidos.ui.list.BookListViewModel
+import com.librosleidos.ui.lists.InviteViewModel
+import com.librosleidos.ui.lists.JoinViewModel
 import com.librosleidos.ui.lists.ListDetailViewModel
 import com.librosleidos.ui.lists.ListsViewModel
 import kotlinx.coroutines.flow.first
@@ -61,6 +66,7 @@ class AppContainer(cloudServices: CloudServices) {
 
     private val sharedLists = cloudServices.sharedLists
     private val listBooks = cloudServices.listBooks
+    private val invites = cloudServices.invites
 
     private val httpClient = HttpUrlConnectionClient()
     private val openLibrarySource = OpenLibraryMetadataSource(httpClient)
@@ -120,6 +126,14 @@ class AppContainer(cloudServices: CloudServices) {
             leaveOrRemove = LeaveOrRemoveMemberUseCase(sharedLists),
             currentMember = ::currentMember
         )
+    }
+
+    fun inviteViewModelFactory(listId: String): ViewModelProvider.Factory = viewModelFactory {
+        InviteViewModel(listId, CreateInviteUseCase(invites, CrockfordInviteCodeGenerator()))
+    }
+
+    fun joinViewModelFactory(): ViewModelProvider.Factory = viewModelFactory {
+        JoinViewModel(JoinListUseCase(invites), ::currentMember)
     }
 
     // Auth exposes only the uid, so members get a short generic name (profile names are a follow-up).

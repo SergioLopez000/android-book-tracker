@@ -14,6 +14,7 @@ class InviteCodeTest {
 
     private val alphabet = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
     private val now = Instant.parse("2026-01-01T00:00:00Z")
+    private val skew = Duration.ofMinutes(1)
 
     @Test
     fun aCodeHasTwelveCharactersFromTheCrockfordAlphabetOnly() {
@@ -46,10 +47,10 @@ class InviteCodeTest {
     }
 
     @Test
-    fun anInviteDefaultsToSevenDaysAndTenUses() {
+    fun anInviteDefaultsToSevenDaysMinusTheClockSkewMarginAndTenUses() {
         val invite = Invite.issue("CODE", "l1", now)
 
-        assertEquals(now.plus(Duration.ofDays(7)), invite.expiresAt)
+        assertEquals(now.plus(Duration.ofDays(7)).minus(skew), invite.expiresAt)
         assertEquals(10, invite.maxUses)
         assertEquals(0, invite.uses)
         assertEquals("l1", invite.listId)
@@ -68,7 +69,7 @@ class InviteCodeTest {
         val invite = Invite.issue("CODE", "l1", now, maxUses = 51, validity = Duration.ofDays(8))
 
         assertEquals(50, invite.maxUses)
-        assertEquals(now.plus(Duration.ofDays(7)), invite.expiresAt)
+        assertEquals(now.plus(Duration.ofDays(7)).minus(skew), invite.expiresAt)
     }
 
     @Test

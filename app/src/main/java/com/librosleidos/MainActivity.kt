@@ -31,6 +31,8 @@ import com.librosleidos.ui.edit.BookEditRoute
 import com.librosleidos.ui.edit.BookEditViewModel
 import com.librosleidos.ui.list.BookListRoute
 import com.librosleidos.ui.list.BookListViewModel
+import com.librosleidos.ui.lists.InviteRoute
+import com.librosleidos.ui.lists.JoinRoute
 import com.librosleidos.ui.lists.ListDetailRoute
 import com.librosleidos.ui.lists.ListsRoute
 import com.librosleidos.ui.lists.ListsTags
@@ -88,6 +90,8 @@ private object SignedOutRoutes {
 private object ListRoutes {
     const val LISTS = "lists"
     const val ARG_LIST_ID = "listId"
+    const val JOIN = "join-list"
+    const val INVITE = "invite"
 }
 
 private const val ROUTE_LIST = "list"
@@ -128,7 +132,27 @@ private fun LibrosLeidosNavHost(appContainer: AppContainer) {
         composable(ListRoutes.LISTS) {
             ListsRoute(
                 viewModel = viewModel(factory = appContainer.listsViewModelFactory()),
-                onOpen = { id -> navController.navigate("${ListRoutes.LISTS}/$id") }
+                onOpen = { id -> navController.navigate("${ListRoutes.LISTS}/$id") },
+                onJoinRequested = { navController.navigate(ListRoutes.JOIN) }
+            )
+        }
+        composable(ListRoutes.JOIN) {
+            JoinRoute(
+                viewModel = viewModel(factory = appContainer.joinViewModelFactory()),
+                onJoined = { id ->
+                    navController.navigate("${ListRoutes.LISTS}/$id") {
+                        popUpTo(ListRoutes.JOIN) { inclusive = true }
+                    }
+                }
+            )
+        }
+        composable(
+            route = "${ListRoutes.LISTS}/{${ListRoutes.ARG_LIST_ID}}/${ListRoutes.INVITE}",
+            arguments = listOf(navArgument(ListRoutes.ARG_LIST_ID) { type = NavType.StringType })
+        ) { backStackEntry ->
+            val listId = requireNotNull(backStackEntry.arguments?.getString(ListRoutes.ARG_LIST_ID))
+            InviteRoute(
+                viewModel = viewModel(factory = appContainer.inviteViewModelFactory(listId))
             )
         }
         composable(
@@ -140,7 +164,10 @@ private fun LibrosLeidosNavHost(appContainer: AppContainer) {
                 viewModel = viewModel(factory = appContainer.listDetailViewModelFactory(listId)),
                 onAddBook = { navController.navigate(listEditRoute(listId, null)) },
                 onBookClicked = { id -> navController.navigate(listEditRoute(listId, id)) },
-                onLeft = { navController.popBackStack(ListRoutes.LISTS, inclusive = false) }
+                onLeft = { navController.popBackStack(ListRoutes.LISTS, inclusive = false) },
+                onInviteRequested = {
+                    navController.navigate("${ListRoutes.LISTS}/$listId/${ListRoutes.INVITE}")
+                }
             )
         }
         composable(

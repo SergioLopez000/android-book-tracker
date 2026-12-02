@@ -1,10 +1,17 @@
 package com.librosleidos.ui.lists
 
+import android.content.ClipData
+import android.content.Intent
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.ClipEntry
+import androidx.compose.ui.platform.LocalClipboard
+import androidx.compose.ui.platform.LocalContext
+import kotlinx.coroutines.launch
 
 /**
  * Binds [ListsViewModel] to the stateless [ListsScreen]; pure prop wiring. [onOpen] receives the
@@ -14,7 +21,8 @@ import androidx.compose.ui.Modifier
 fun ListsRoute(
     viewModel: ListsViewModel,
     modifier: Modifier = Modifier,
-    onOpen: (String) -> Unit = {}
+    onOpen: (String) -> Unit = {},
+    onJoinRequested: () -> Unit = {}
 ) {
     val state by viewModel.uiState.collectAsState()
     ListsScreen(
@@ -26,7 +34,8 @@ fun ListsRoute(
         onDeleteRequested = viewModel::onDeleteRequested,
         onDeleteConfirmed = viewModel::onDeleteConfirmed,
         onDeleteCancelled = viewModel::onDeleteCancelled,
-        modifier = modifier
+        modifier = modifier,
+        onJoinRequested = onJoinRequested
     )
 }
 
@@ -37,7 +46,8 @@ fun ListDetailRoute(
     onAddBook: () -> Unit,
     onBookClicked: (String) -> Unit,
     onLeft: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onInviteRequested: () -> Unit = {}
 ) {
     val state by viewModel.uiState.collectAsState()
     LaunchedEffect(state.left) { if (state.left) onLeft() }
@@ -49,6 +59,51 @@ fun ListDetailRoute(
         onCopyRequested = viewModel::onCopyRequested,
         onCopyDismissed = viewModel::onCopyDismissed,
         onCopyBook = viewModel::onCopyBook,
+        modifier = modifier,
+        onInviteRequested = onInviteRequested
+    )
+}
+
+/** Binds [InviteViewModel]; copying uses the clipboard and sharing the Android share sheet. */
+@Composable
+fun InviteRoute(viewModel: InviteViewModel, modifier: Modifier = Modifier) {
+    val state by viewModel.uiState.collectAsState()
+    val clipboard = LocalClipboard.current
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    InviteScreen(
+        state = state,
+        onCopy = {
+            state.code?.let { code ->
+                scope.launch {
+                    clipboard.setClipEntry(
+                        ClipEntry(ClipData.newPlainText("Invite code", displayCode(code)))
+                    )
+                }
+            }
+        },
+        onShare = {
+            state.code?.let { code ->
+                val send = Intent(Intent.ACTION_SEND)
+                    .setType("text/plain")
+                    .putExtra(Intent.EXTRA_TEXT, shareText(code))
+                context.startActivity(Intent.createChooser(send, null))
+            }
+        },
+        onRetry = viewModel::onRetry,
+        modifier = modifier
+    )
+}
+
+/** Binds [JoinViewModel]; [onJoined] receives the id of the list the user is now in. */
+@Composable
+fun JoinRoute(viewModel: JoinViewModel, onJoined: (String) -> Unit, modifier: Modifier = Modifier) {
+    val state by viewModel.uiState.collectAsState()
+    LaunchedEffect(state.joinedListId) { state.joinedListId?.let(onJoined) }
+    JoinScreen(
+        state = state,
+        onCodeChanged = viewModel::onCodeChanged,
+        onJoin = viewModel::onJoin,
         modifier = modifier
     )
 }

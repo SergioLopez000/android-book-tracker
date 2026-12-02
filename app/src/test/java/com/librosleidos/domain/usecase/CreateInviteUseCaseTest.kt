@@ -12,6 +12,7 @@ import org.junit.Test
 /** Spec shared-book-lists "Invite Codes"; design D14 and P1: 7 days and 10 uses by default, collisions retry. */
 class CreateInviteUseCaseTest {
     private val now = Instant.parse("2026-03-01T10:00:00Z")
+    private val skew = Duration.ofMinutes(1)
     private val repository = FakeInviteRepository()
 
     private fun codes(vararg codes: String) = object : InviteCodeGenerator {
@@ -27,7 +28,13 @@ class CreateInviteUseCaseTest {
         val invite = useCase(codes("AAAAAAAAAAAA"))("l1")
 
         assertEquals(
-            Invite("AAAAAAAAAAAA", "l1", now.plus(Duration.ofDays(7)), maxUses = 10, uses = 0),
+            Invite(
+                "AAAAAAAAAAAA",
+                "l1",
+                now.plus(Duration.ofDays(7)).minus(skew),
+                maxUses = 10,
+                uses = 0
+            ),
             invite
         )
         assertEquals(listOf(invite), repository.created)
@@ -48,7 +55,7 @@ class CreateInviteUseCaseTest {
             useCase(codes("CCCCCCCCCCCC"))("l1", maxUses = 500, validity = Duration.ofDays(30))
 
         assertEquals(50, invite.maxUses)
-        assertEquals(now.plus(Duration.ofDays(7)), invite.expiresAt)
+        assertEquals(now.plus(Duration.ofDays(7)).minus(skew), invite.expiresAt)
     }
 
     @Test
