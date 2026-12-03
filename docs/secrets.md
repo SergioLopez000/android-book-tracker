@@ -14,7 +14,9 @@ Single inventory of every secret and credential of the project: who owns it, whe
 
 | Secret | Class | Owner | Scope | Location | Consumers | Rotation | Status |
 |---|---|---|---|---|---|---|---|
-| `PROJECT_TOKEN` | Classic PAT | `SergioLopez000` | `project` | Repository secret | `board-sync.yml`, `token-expiry.yml` | At most 90 days; expiry date: 2027-02-15 (record here on every rotation) | active |
+| `PROJECT_TOKEN` | Classic PAT | `SergioLopez000` | `project` | Repository secret | `board-sync.yml`, `promote.yml`, `token-expiry.yml` | At most 90 days; expiry date: 2027-02-15 (record here on every rotation) | active |
+| `GATEKEEPER_APP_ID` | GitHub App ID | `SergioLopez000` | `issues:write`, `pull_requests:write`, `contents:read`, `checks:read` | Repository secret | `promote.yml` | Static App identifier (rotated only if the App is recreated) | active |
+| `GATEKEEPER_PRIVATE_KEY` | GitHub App private key | `SergioLopez000` | GitHub App installation token minting | Repository secret | `promote.yml` | 365 days or on leak | active |
 | `GITHUB_TOKEN` | Automatic token | `SergioLopez000` | Per job `permissions:` | Provided by GitHub Actions (referenced as `github.token`) | All workflows | Automatic, per run | active |
 | `GOOGLE_BOOKS_API_KEY` | Provider API key | `SergioLopez000` | Books API | `local.properties` (local); would ship inside the APK | Android app (Google Books fallback, disabled while blank) | None while not provisioned; see the runbook before creating one | not provisioned; superseded by `GOOGLE_BOOKS_SERVER_API_KEY` (#29), which removes this client key |
 | `ANDROID_RELEASE_KEYSTORE` | Signing keystore | `SergioLopez000` | Release builds | Offline backup plus encrypted store | Release pipeline | Never rotated; compromise procedure below | planned: created by #26 |
@@ -22,7 +24,7 @@ Single inventory of every secret and credential of the project: who owns it, whe
 
 ## Environments
 
-- Repository-scoped secrets are used only for CI automation (today `PROJECT_TOKEN`).
+- Repository-scoped secrets are used only for CI automation (today `PROJECT_TOKEN`, `GATEKEEPER_APP_ID` and `GATEKEEPER_PRIVATE_KEY`).
 - Runtime secrets are scoped per environment: `dev` (created by #8) and `staging`, with required reviewers on `staging`.
 - If the hosting provider changes, keep the same model: one store per environment, no shared values between `dev` and `staging`.
 
@@ -31,6 +33,7 @@ Single inventory of every secret and credential of the project: who owns it, whe
 | Class | Cadence |
 |---|---|
 | Classic PAT (`PROJECT_TOKEN`) | At most 90 days |
+| GitHub App private key (`GATEKEEPER_PRIVATE_KEY`) | 365 days or on leak |
 | Database passwords | 180 days or on leak |
 | Provider API keys | 365 days or on leak |
 | Signing secrets (JWT) | 180 days |
@@ -61,6 +64,12 @@ Single inventory of every secret and credential of the project: who owns it, whe
 2. Replace the repository secret `PROJECT_TOKEN` (Settings, Secrets and variables, Actions).
 3. Revoke the old token.
 4. Update the expiry date in the `PROJECT_TOKEN` row and close the expiry reminder issue, if one is open.
+
+### GitHub App (`GATEKEEPER_APP_ID`, `GATEKEEPER_PRIVATE_KEY`)
+
+1. Create a dedicated GitHub App owned by `SergioLopez000` with repository permissions `Pull requests: Read & write`, `Issues: Read & write`, `Contents: Read-only`, and `Checks: Read-only`, and install it on `SergioLopez000/android-book-tracker`.
+2. Store the App ID in `GATEKEEPER_APP_ID` and the generated PEM key in `GATEKEEPER_PRIVATE_KEY` under repository secrets (Settings, Secrets and variables, Actions).
+3. On rotation or leak, generate a new private key in the GitHub App settings, update `GATEKEEPER_PRIVATE_KEY`, revoke the old key, and record the rotation date in the Inventory row.
 
 ### Google Books key (`GOOGLE_BOOKS_API_KEY`)
 

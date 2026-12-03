@@ -22,6 +22,8 @@ DEFAULT_INV='# Secrets
 | Secret | Class | Owner | Scope | Location | Consumers | Rotation | Status |
 |---|---|---|---|---|---|---|---|
 | `PROJECT_TOKEN` | PAT | `SergioLopez000` | project | repository secret | board-sync | 90 days | active |
+| `GATEKEEPER_APP_ID` | app-id | `SergioLopez000` | repo | repository secret | promote | none | active |
+| `GATEKEEPER_PRIVATE_KEY` | app-key | `SergioLopez000` | repo | repository secret | promote | 365 days | active |
 | `GITHUB_TOKEN` | automatic | `SergioLopez000` | job | runner | ci | automatic | active |
 | `SPRING_DATASOURCE_URL` | db | `SergioLopez000` | dev | host | backend | 180 days | planned: created by #8 |
 | `GOOGLE_BOOKS_API_KEY` | key | `SergioLopez000` | app | none | app | none | not provisioned; superseded by `GOOGLE_BOOKS_SERVER_API_KEY` (#29) |
