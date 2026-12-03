@@ -17,7 +17,7 @@ root="${1:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}"
 workflows="$root/.github/workflows"
 inventory_doc="$root/docs/secrets.md"
 
-ALLOWED_SECRETS=(PROJECT_TOKEN)
+ALLOWED_SECRETS=(PROJECT_TOKEN GATEKEEPER_APP_ID GATEKEEPER_PRIVATE_KEY)
 
 failures=0
 fail() {
