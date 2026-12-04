@@ -77,7 +77,7 @@ jobs:
         uses: actions/checkout@v7
         with:
           repository: "SergioLopez000/ai-pr-gatekeeper"
-          ref: "6ae5f7843cb5668a941dc00790e4ad6fffddf5a8"
+          ref: "4252c43a1215a51099af52e739134503034387e0"
           path: gatekeeper
           persist-credentials: false
 
@@ -175,7 +175,7 @@ jobs:
         uses: actions/checkout@v7
         with:
           repository: "SergioLopez000/ai-pr-gatekeeper"
-          ref: "6ae5f7843cb5668a941dc00790e4ad6fffddf5a8"
+          ref: "4252c43a1215a51099af52e739134503034387e0"
           path: gatekeeper
           persist-credentials: false
 
@@ -216,7 +216,7 @@ jobs:
         uses: actions/checkout@v7
         with:
           repository: "SergioLopez000/ai-pr-gatekeeper"
-          ref: "6ae5f7843cb5668a941dc00790e4ad6fffddf5a8"
+          ref: "4252c43a1215a51099af52e739134503034387e0"
           path: gatekeeper
           persist-credentials: false
 
