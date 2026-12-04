@@ -20,11 +20,16 @@ concurrency:
   group: promote-staging
   cancel-in-progress: false
 
+env:
+  # Single pin for every job that checks out the gatekeeper.
+  GATEKEEPER_REF: "4252c43a1215a51099af52e739134503034387e0"
+
 jobs:
   ai-qa-gate:
     name: AI QA Gate (dev -> main)
     if: github.ref == 'refs/heads/dev'
     runs-on: [self-hosted, ai-gatekeeper]
+    timeout-minutes: 15
     permissions:
       contents: read
       checks: read
@@ -73,17 +78,22 @@ jobs:
             echo "::error::Latest ci-gate on $SHA is $state, expected completed/success"; exit 1
           fi
 
+      - name: Setup Node.js from .nvmrc
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: target-repo/.nvmrc
+
       - name: Checkout exogenous gatekeeper
         uses: actions/checkout@v7
         with:
           repository: "SergioLopez000/ai-pr-gatekeeper"
-          ref: "4252c43a1215a51099af52e739134503034387e0"
+          ref: "${{ env.GATEKEEPER_REF }}"
           path: gatekeeper
           persist-credentials: false
 
       - name: Build gatekeeper
         run: |
-          npm ci --prefix gatekeeper
+          npm ci --ignore-scripts --prefix gatekeeper
           npm run --prefix gatekeeper build
 
       - name: Step A - Collect promotion snapshot (read-only)
@@ -109,7 +119,7 @@ jobs:
 
       - name: Mint ephemeral GitHub App publisher token
         id: app-token
-        uses: actions/create-github-app-token@v2
+        uses: actions/create-github-app-token@fee1f7d63c2ff003460e3d139729b119787bc349 # v2.2.2
         with:
           app-id: "${{ secrets.GATEKEEPER_APP_ID }}"
           private-key: "${{ secrets.GATEKEEPER_PRIVATE_KEY }}"
@@ -129,6 +139,7 @@ jobs:
     needs: [ai-qa-gate]
     if: needs.ai-qa-gate.outputs.decision == 'ESCALATE_HUMAN'
     runs-on: ubuntu-24.04
+    timeout-minutes: 5
     environment: staging
     permissions:
       contents: read
@@ -147,6 +158,7 @@ jobs:
         (needs.ai-qa-gate.outputs.decision == 'ESCALATE_HUMAN' && needs.human-approval.result == 'success')
       )
     runs-on: ubuntu-24.04
+    timeout-minutes: 10
     permissions:
       contents: write
     steps:
@@ -155,34 +167,40 @@ jobs:
         with:
           fetch-depth: 0
           path: target-repo
+          # Keep the write token off disk: later steps run npm.
+          persist-credentials: false
 
       - name: Fast-forward main
         working-directory: target-repo
         env:
           SHA: "${{ needs.ai-qa-gate.outputs.sha }}"
+          PUSH_TOKEN: "${{ github.token }}"
         run: |
-          git push origin "${SHA}:refs/heads/main"
+          auth="$(printf 'x-access-token:%s' "$PUSH_TOKEN" | base64 -w0)"
+          echo "::add-mask::$auth"
+          git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $auth" \
+            push origin "${SHA}:refs/heads/main"
           echo "### Promoted \`${SHA}\` to main (staging)" >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Setup Node.js 20
+      - name: Setup Node.js from .nvmrc
         if: needs.ai-qa-gate.outputs.linked_tickets != ''
         uses: actions/setup-node@v7
         with:
-          node-version: "20"
+          node-version-file: target-repo/.nvmrc
 
       - name: Checkout exogenous gatekeeper
         if: needs.ai-qa-gate.outputs.linked_tickets != ''
         uses: actions/checkout@v7
         with:
           repository: "SergioLopez000/ai-pr-gatekeeper"
-          ref: "4252c43a1215a51099af52e739134503034387e0"
+          ref: "${{ env.GATEKEEPER_REF }}"
           path: gatekeeper
           persist-credentials: false
 
       - name: Mint ephemeral GitHub App issue token
         if: needs.ai-qa-gate.outputs.linked_tickets != ''
         id: app-token
-        uses: actions/create-github-app-token@v2
+        uses: actions/create-github-app-token@fee1f7d63c2ff003460e3d139729b119787bc349 # v2.2.2
         with:
           app-id: "${{ secrets.GATEKEEPER_APP_ID }}"
           private-key: "${{ secrets.GATEKEEPER_PRIVATE_KEY }}"
@@ -195,7 +213,7 @@ jobs:
           GATEKEEPER_HEAD_SHA: "${{ needs.ai-qa-gate.outputs.sha }}"
           GATEKEEPER_TICKET_NUMBERS: "${{ needs.ai-qa-gate.outputs.linked_tickets }}"
         run: |
-          npm ci --prefix gatekeeper
+          npm ci --ignore-scripts --prefix gatekeeper
           npm run --prefix gatekeeper build
           node gatekeeper/dist/src/cli/finalize-promotion.cli.js
 
@@ -204,19 +222,28 @@ jobs:
     needs: [ai-qa-gate, promote]
     if: needs.promote.result == 'success' && needs.ai-qa-gate.outputs.linked_tickets != ''
     runs-on: ubuntu-24.04
+    timeout-minutes: 10
     permissions:
       contents: read
     steps:
-      - name: Setup Node.js 20
+      - name: Checkout .nvmrc
+        uses: actions/checkout@v7
+        with:
+          path: target-repo
+          sparse-checkout: .nvmrc
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+
+      - name: Setup Node.js from .nvmrc
         uses: actions/setup-node@v7
         with:
-          node-version: "20"
+          node-version-file: target-repo/.nvmrc
 
       - name: Checkout exogenous gatekeeper
         uses: actions/checkout@v7
         with:
           repository: "SergioLopez000/ai-pr-gatekeeper"
-          ref: "4252c43a1215a51099af52e739134503034387e0"
+          ref: "${{ env.GATEKEEPER_REF }}"
           path: gatekeeper
           persist-credentials: false
 
@@ -228,6 +255,6 @@ jobs:
           GATEKEEPER_HEAD_SHA: "${{ needs.ai-qa-gate.outputs.sha }}"
           GATEKEEPER_TICKET_NUMBERS: "${{ needs.ai-qa-gate.outputs.linked_tickets }}"
         run: |
-          npm ci --prefix gatekeeper
+          npm ci --ignore-scripts --prefix gatekeeper
           npm run --prefix gatekeeper build
           node gatekeeper/dist/src/cli/finalize-promotion.cli.js
