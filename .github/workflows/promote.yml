@@ -77,7 +77,7 @@ jobs:
         uses: actions/checkout@v7
         with:
           repository: "SergioLopez000/ai-pr-gatekeeper"
-          ref: "25664381c8c88891a05de92524abd308faa4d882"
+          ref: "6ae5f7843cb5668a941dc00790e4ad6fffddf5a8"
           path: gatekeeper
           persist-credentials: false
 
@@ -94,6 +94,7 @@ jobs:
           GATEKEEPER_PULL_NUMBER: "0"
           GATEKEEPER_BASE_REF: "main"
           GATEKEEPER_HEAD_REF: "dev"
+          GATEKEEPER_REQUIRED_CHECKS: "ci-gate"
           GATEKEEPER_SNAPSHOT_PATH: "${{ runner.temp }}/gatekeeper-snapshot-${{ github.run_id }}.json"
         run: node gatekeeper/dist/src/cli/collect-snapshot.cli.js
 
@@ -174,7 +175,7 @@ jobs:
         uses: actions/checkout@v7
         with:
           repository: "SergioLopez000/ai-pr-gatekeeper"
-          ref: "25664381c8c88891a05de92524abd308faa4d882"
+          ref: "6ae5f7843cb5668a941dc00790e4ad6fffddf5a8"
           path: gatekeeper
           persist-credentials: false
 
@@ -215,7 +216,7 @@ jobs:
         uses: actions/checkout@v7
         with:
           repository: "SergioLopez000/ai-pr-gatekeeper"
-          ref: "25664381c8c88891a05de92524abd308faa4d882"
+          ref: "6ae5f7843cb5668a941dc00790e4ad6fffddf5a8"
           path: gatekeeper
           persist-credentials: false
 
