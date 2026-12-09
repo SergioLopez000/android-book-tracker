@@ -2,6 +2,7 @@ package com.librosleidos.ui.theme
 
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 
 /**
  * Task 1.3 (design "app-theme" D12, spec "Apply Custom Dark Color Scheme").
@@ -15,12 +16,16 @@ import androidx.compose.runtime.Composable
  * Scaffold — direct delegation to [MaterialTheme] with fixed [DarkColorScheme]
  * and [AppTypography], no branching logic. TDD-exempt, same rule as the rest
  * of Phase 1.
+ *
+ * Also provides the rating band colors ([LocalRatingColors], design D9 of the
+ * rating-scale change) so components read them from the theme.
  */
 @Composable
 fun RinconDeLecturaTheme(content: @Composable () -> Unit) {
     MaterialTheme(
         colorScheme = DarkColorScheme,
-        typography = AppTypography,
-        content = content
-    )
+        typography = AppTypography
+    ) {
+        CompositionLocalProvider(LocalRatingColors provides DarkRatingColors, content = content)
+    }
 }
