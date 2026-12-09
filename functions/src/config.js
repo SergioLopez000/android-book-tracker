@@ -1,0 +1,16 @@
+"use strict";
+
+// Single source of truth for the limits and deployment options of searchBookMetadata.
+module.exports = Object.freeze({
+  REGION: "europe-southwest1",
+  RATE_LIMIT_MAX_CALLS: 60,
+  RATE_LIMIT_WINDOW_SECONDS: 3600,
+  QUERY_MIN_LENGTH: 2,
+  QUERY_MAX_LENGTH: 200,
+  MAX_RESULTS: 20,
+  MAX_TEXT_LENGTH: 300,
+  UPSTREAM_TIMEOUT_MS: 5000,
+  MAX_INSTANCES: 2,
+  TIMEOUT_SECONDS: 10,
+  MEMORY: "256MiB",
+});

@@ -3,7 +3,17 @@
     "rules": "firebase/firestore.rules",
     "indexes": "firebase/firestore.indexes.json"
   },
+  "functions": [
+    {
+      "source": "functions",
+      "codebase": "default",
+      "ignore": ["node_modules", ".git", "firebase-debug.log", "*.local", "tests"]
+    }
+  ],
   "emulators": {
+    "functions": {
+      "host": "127.0.0.1"
+    },
     "firestore": {
       "host": "127.0.0.1"
     },
