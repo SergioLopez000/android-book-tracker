@@ -18,6 +18,8 @@
 # e2e (Appium) generated output
 /e2e/node_modules/
 /firebase/node_modules/
+/functions/node_modules/
+/functions/.secret.local
 firebase-debug.log
 firestore-debug.log
 ui-debug.log
