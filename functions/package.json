@@ -16,7 +16,7 @@
     "firebase-functions": "7.4.0"
   },
   "devDependencies": {
-    "firebase-tools": "15.37.0"
+    "firebase-tools": "15.38.1"
   },
   "overrides": {
     "firebase-tools": {
