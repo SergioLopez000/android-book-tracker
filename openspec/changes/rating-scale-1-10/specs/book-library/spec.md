@@ -53,7 +53,7 @@ The system MUST allow sorting the list by date finished and by rating. Sorting b
 - THEN the book finished on 2025-03-02 appears first
 
 ### Requirement: Filter by Minimum Rating
-The list screen MUST show a "Minimum rating" control with exactly three single-select options, "All", "5+" and "8+", on the 1–10 scale (S3: "when I set a minimum rating, then it uses the 1–10 scale"), with "All" selected by default. "5+" MUST keep books rated 5 or more and "8+" books rated 8 or more; both MUST hide unrated books. "All" MUST show every book, rated or not (L7). Each option MUST announce its selected state. When a date-range filter is also active, both constraints MUST apply simultaneously (AND). When the minimum-rating filter leaves no book, the screen MUST show "No books match this minimum rating. Choose All to see your whole library." instead of the empty-library message.
+The list screen MUST show a "Minimum rating" control with exactly three single-select options, "All", "5+" and "8+", on the 1–10 scale (S3: "when I set a minimum rating, then it uses the 1–10 scale"), with "All" selected by default. "5+" MUST keep books rated 5 or more and "8+" books rated 8 or more; both MUST hide unrated books. "All" MUST show every book, rated or not (L7). Each option MUST announce its selected state. When a date-range filter is also active, both constraints MUST apply simultaneously (AND). When the minimum-rating filter leaves no book, the screen MUST show "No books match this minimum rating. Choose All to see your whole library." instead of the empty-library message. While a minimum-rating option other than "All" is selected, the screen MUST show a count line "N of M books rated 5+" (or "8+"), where M is the number of books after the date-range filter and N the number shown, exposed as a polite live region so TalkBack announces it when it changes; with "All" it MUST show "M books".
 (Previously: `rating >= selectedMinimum` on the 0.5–5 scale, with no control rendered on the list screen.)
 
 #### Scenario: Default is All
@@ -80,6 +80,12 @@ The list screen MUST show a "Minimum rating" control with exactly three single-s
 - GIVEN no book is rated 8 or more
 - WHEN the user selects "8+"
 - THEN the message "No books match this minimum rating. Choose All to see your whole library." is shown, not an error and not the empty-library message
+
+#### Scenario: Count line
+- GIVEN five books in the current date range, three of them rated 5 or more
+- WHEN the user selects "5+"
+- THEN the count line reads "3 of 5 books rated 5+" and TalkBack announces it (polite live region)
+- AND WHEN the user selects "All" the count line reads "5 books"
 
 ### Requirement: Combine Date-Range and Minimum-Rating Filters
 The system MUST apply the date-range filter and minimum-rating filter as an AND combination when both are active.

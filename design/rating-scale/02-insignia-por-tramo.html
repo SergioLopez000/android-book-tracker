@@ -148,6 +148,12 @@ button,input,output{font-family:inherit}
 .notes th,.notes td{text-align:left;vertical-align:top;padding:6px 4px;border-bottom:1px solid var(--ov)}
 .notes th{color:var(--on);font-weight:500}
 .sw{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:4px;vertical-align:-1px}
+.toggles{display:flex;flex-wrap:wrap;gap:8px 20px;margin-top:12px}
+.toggles label{display:inline-flex;align-items:center;gap:8px;min-height:48px;font-size:14px;cursor:pointer}
+.toggles input{width:20px;height:20px;accent-color:#D0BCFF}
+.toggles input:focus-visible{outline:2px solid #D0BCFF;outline-offset:2px}
+body.no-legend .legend{display:none}
+body.no-bands .bands{display:none}
 </style>
 </head>
 <body class="d2">
@@ -156,6 +162,18 @@ button,input,output{font-family:inherit}
   <h1>Band badge</h1>
   <p>The number sits in a badge whose hue, shape and fill show its band: 1–4 red outline, 5–7 blue fill, 8–10 green solid pill. Unrated books get a neutral dashed “—”. The best and worst books stand out at a glance; the cost is a band concept, three new theme colours and more ink per row.</p>
 </header>
+
+<div class="toggles" role="group" aria-label="Compare options">
+  <label><input type="checkbox" id="t-legend" checked> Band legend above the list</label>
+  <label><input type="checkbox" id="t-bands" checked> Range labels under the slider</label>
+</div>
+<script>
+(function(){
+  var b=document.body;
+  document.getElementById('t-legend').addEventListener('change',function(e){b.classList.toggle('no-legend',!e.target.checked)});
+  document.getElementById('t-bands').addEventListener('change',function(e){b.classList.toggle('no-bands',!e.target.checked)});
+})();
+</script>
 
 <main>
 <p class="cap" id="cap-list">Screen 1 · Book list with the minimum-rating filter (current dark theme)</p>
