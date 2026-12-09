@@ -70,3 +70,18 @@ Mode: Strict TDD. Branch `feat/29-metadata-proxy-rate-limit`.
 - A burst of 40 concurrent calls for one uid on the emulator returns `ABORTED: Transaction lock timeout` for some calls (mapped to `internal`; the limit is never exceeded). 30 or fewer are fine. Production behaviour unverified.
 - `decide` allows the first call when `maxCalls` is 0 (unreachable with the configured 60).
 - `test-functions-ci-config.sh` matches text anywhere in the job, so a commented-out emulator line would still pass.
+
+## Paused (2026-12-09)
+
+Decision (user): keep Open Library as the only metadata source for now. Do not deploy the proxy; 2.7.x and Slice 3+ are on hold. The merged backend (`functions/`, rules, TTL override, CI) stays in `dev` undeployed and costs nothing.
+
+Why: deploying Cloud Functions needs the Firebase Blaze (pay-as-you-go) plan, and the user wants a fully free setup. Free alternatives were researched (Cloudflare Workers Free proxy, Inventaire, Wikidata, Android-restricted key) and the fallback's value was measured with the app's exact Open Library request:
+
+| Run | Open Library found | OL empty (fallback fires) | Inventaire found | Google Books (keyless) |
+|---|---|---|---|---|
+| 20 well-known Spanish-language titles | 18/20 (the 2 misses were the right book under its original/English title) | 0 | 19/20 | blocked (429) |
+| 25 niche titles (small presses, Latin American, graphic novels, Catalan/Galician/Basque) | 21/25 strict, ~23/25 loose | 1 (Arraianos; Inventaire finds it without cover) | 17/25 | blocked (429) |
+
+Across 45 books the fallback would add one result. Inventaire's median search latency was ~4.9 s against ~0.65 s for Open Library. Keyed Google Books quality was not measured (no key exists).
+
+Resume when: the fallback is shown to matter on real user searches, or a $0 host is chosen (Cloudflare Workers Free was the best option found: hard caps instead of bills; `handler.js` is reusable, but token verification and the limiter would need porting). A cheaper first improvement is in the Open Library path itself: present editions whose title comes back in another language or with a " / <translation>" suffix.
