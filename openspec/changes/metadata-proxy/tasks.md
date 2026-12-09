@@ -1,5 +1,7 @@
 # Tasks: metadata-proxy
 
+> **Status (2026-12-09): paused after Slice 2.** Slices 1 and 2 are merged into `dev` but NOT deployed; 2.7.x and Slice 3+ are on hold. Reason and measurements: see "Paused" in `apply-progress.md`.
+
 Strict TDD is active: in every behavior unit the failing test (RED) comes first, then the minimal implementation (GREEN), then triangulation and refactor. Functions tests use `node --test` with injected fakes (`fetchFn`, `getApiKey`, `limiter`, `now`, `db`); integration tests run under `firebase emulators:exec --only firestore`. Android tests are pure JVM with fakes of `MetadataCallable` and `AuthGateway` (`./gradlew :app:testDebugUnitTest`). Tasks flagged **[USER]** are manual steps (Google Cloud and Firebase console, secrets, deploy, device checks) that the apply phase does not perform. Package root: `app/src/main/java/com/librosleidos/` (main) and `app/src/test/java/com/librosleidos/` (tests), abbreviated `main/` and `test/`.
 
 Commit rule for every unit: `lefthook` pre-commit and commit-msg hooks MUST run, `--no-verify` is forbidden, conventional commits only, no AI attribution or Co-Authored-By. Issue-first: every slice PR links issue #29. Work-unit commits: each unit below is one reviewable commit inside its slice PR, with its tests and docs in the same commit.
