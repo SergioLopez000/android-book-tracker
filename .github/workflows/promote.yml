@@ -1,6 +1,6 @@
 # Evaluates `origin/main..dev` against linked Issues, `test:*` labels, and `openspec/` specs
 # on a dedicated self-hosted runner before fast-forwarding `dev` -> `main` (staging).
-# Uses a dedicated GitHub App (`GATEKEEPER_APP_ID` / `GATEKEEPER_PRIVATE_KEY`) so `ai-qa-gate`
+# Uses a dedicated GitHub App (`vars.GATEKEEPER_CLIENT_ID` / `GATEKEEPER_PRIVATE_KEY`) so `ai-qa-gate`
 # keeps `github.token` strictly read-only and signs reports with its own exogenous bot identity.
 # Only escalates to the `staging` Environment human reviewer when `decision == ESCALATE_HUMAN`.
 name: Promote dev to staging
@@ -121,7 +121,7 @@ jobs:
         id: app-token
         uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         with:
-          app-id: "${{ secrets.GATEKEEPER_APP_ID }}"
+          client-id: "${{ vars.GATEKEEPER_CLIENT_ID }}"
           private-key: "${{ secrets.GATEKEEPER_PRIVATE_KEY }}"
 
       - name: Step C - Publish QA report on linked issues
@@ -202,7 +202,7 @@ jobs:
         id: app-token
         uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         with:
-          app-id: "${{ secrets.GATEKEEPER_APP_ID }}"
+          client-id: "${{ vars.GATEKEEPER_CLIENT_ID }}"
           private-key: "${{ secrets.GATEKEEPER_PRIVATE_KEY }}"
 
       - name: Label promoted issues with qa:approved
