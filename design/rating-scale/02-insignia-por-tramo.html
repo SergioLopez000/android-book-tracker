@@ -1,0 +1,413 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=412, initial-scale=1">
+<title>Rating 1–10 · Direction 2: band badge</title>
+<style>
+/* Tokens: app/src/main/java/com/librosleidos/ui/theme/Color.kt (DarkColorScheme: primary Purple80 #D0BCFF,
+   secondary PurpleGrey80 #CCC2DC, tertiary Pink80 #EFB8C8); every other role is the Material 3 dark default
+   because Color.kt does not override it. .light = hypothetical light scheme from the unused Purple40/PurpleGrey40
+   constants in Color.kt plus M3 light defaults (the app ships dark-only, Theme.kt D12). */
+:root{--bg:#141218;--on:#E6E0E9;--onv:#CAC4D0;--pri:#D0BCFF;--onpri:#381E72;--pc:#4F378B;--onpc:#EADDFF;--sc:#4A4458;--onsc:#E8DEF8;--c:#211F26;--ch:#2B2930;--outline:#938F99;--ov:#49454F;--err:#F2B8B5;--canvas:#0B0A0E;
+--font:Roboto,system-ui,-apple-system,"Segoe UI",Helvetica,Arial,sans-serif}
+.light{--bg:#FEF7FF;--on:#1D1B20;--onv:#49454F;--pri:#6650A4;--onpri:#FFFFFF;--pc:#EADDFF;--onpc:#4F378B;--sc:#E8DEF8;--onsc:#4A4458;--c:#F3EDF7;--ch:#ECE6F0;--outline:#79747E;--ov:#CAC4D0;--err:#B3261E}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{margin:0;background:var(--canvas)}
+body{width:412px;font-family:var(--font);color:var(--on);-webkit-font-smoothing:antialiased;font-variant-numeric:tabular-nums}
+button,input,output{font-family:inherit}
+:focus-visible{outline:3px solid var(--pri);outline-offset:2px}
+.board-head{padding:20px 16px 12px;color:#E6E0E9}
+.board-head .k{margin:0;font-size:12px;line-height:16px;letter-spacing:.4px;color:#CAC4D0}
+.board-head h1{margin:4px 0 8px;font-size:22px;line-height:28px;font-weight:500}
+.board-head p{margin:0;font-size:14px;line-height:20px;color:#CAC4D0}
+.cap{margin:0;padding:20px 16px 8px;font-size:12px;line-height:16px;color:#CAC4D0}
+.screen{background:var(--bg);color:var(--on);min-height:915px}
+.screen.short{min-height:0;padding-bottom:16px}
+.status{height:28px;padding:0 20px;display:flex;justify-content:space-between;align-items:center;font-size:12px;color:var(--onv)}
+.appbar{min-height:64px;display:flex;align-items:center;gap:4px;padding:0 4px}
+.appbar h2{flex:1;margin:0 0 0 12px;font-size:22px;line-height:28px;font-weight:400}
+.appbar.back h2{margin-left:0}
+.icon{width:24px;height:24px;fill:currentColor}
+.iconbtn{width:48px;height:48px;border:0;border-radius:24px;background:transparent;color:var(--onv);display:inline-grid;place-items:center;cursor:pointer;padding:0}
+.textbtn{min-height:48px;padding:0 12px;border:0;border-radius:24px;background:transparent;color:var(--pri);font-size:14px;line-height:20px;font-weight:500;letter-spacing:.1px;cursor:pointer}
+.filledbtn{min-height:48px;padding:0 24px;border:0;border-radius:24px;background:var(--pri);color:var(--onpri);font-size:14px;font-weight:500;letter-spacing:.1px;cursor:pointer}
+.seg{display:flex;margin:0 16px;border:1px solid var(--outline);border-radius:24px;overflow:hidden}
+.seg button{flex:1;min-height:48px;border:0;background:transparent;color:var(--on);font-size:14px;font-weight:500;cursor:pointer}
+.seg button+button{border-left:1px solid var(--outline)}
+.seg button[aria-pressed=true]{background:var(--sc);color:var(--onsc)}
+.flabel{font-size:14px;line-height:20px;font-weight:500;letter-spacing:.1px;color:var(--on)}
+.count{margin:0;padding:4px 16px 8px;font-size:12px;line-height:16px;letter-spacing:.4px;color:var(--onv)}
+.list{list-style:none;margin:0;padding:0;border-top:1px solid var(--ov)}
+.row{display:grid;grid-template-columns:48px 1fr auto;column-gap:16px;padding:12px 8px 0 16px;border-bottom:1px solid var(--ov)}
+.cover{width:48px;height:72px;border-radius:4px;display:flex;align-items:flex-end;padding:4px;color:#fff;font:italic 9px/11px Georgia,"Times New Roman",serif;overflow:hidden}
+.t{display:block;color:var(--on);text-decoration:none;font-size:16px;line-height:24px;font-weight:500;letter-spacing:.15px}
+.t:hover{text-decoration:underline}
+.a{margin:0;font-size:14px;line-height:20px;letter-spacing:.25px;color:var(--onv)}
+.m{margin:0;font-size:12px;line-height:16px;letter-spacing:.4px;color:var(--onv)}
+.row .textbtn{margin-left:-12px}
+.empty{margin:0;padding:32px 16px;font-size:14px;line-height:20px;color:var(--onv)}
+.form{padding:8px 16px 24px;display:flex;flex-direction:column;gap:16px}
+.field{position:relative}
+.field label{position:absolute;left:12px;top:-8px;padding:0 4px;background:var(--bg);font-size:12px;line-height:16px;color:var(--onv)}
+.field input{width:100%;height:56px;padding:0 16px;border:1px solid var(--outline);border-radius:4px;background:transparent;color:var(--on);font-size:16px}
+.field input:focus-visible{outline:none;border:2px solid var(--pri);padding:0 15px}
+.searchrow{display:flex;gap:8px;align-items:center}
+.searchrow .field{flex:1}
+.bigcover{width:96px;height:144px;border-radius:8px;display:flex;align-items:flex-end;padding:8px;color:#fff;font:italic 14px/16px Georgia,"Times New Roman",serif}
+.actions{display:flex;justify-content:flex-end;gap:8px;padding-top:8px}
+.slider{position:relative;height:48px;--v:7}
+.slider input{position:relative;z-index:3;-webkit-appearance:none;appearance:none;display:block;width:100%;height:48px;margin:0;background:transparent;cursor:pointer}
+.slider input:focus-visible{outline:none}
+.slider input::-webkit-slider-runnable-track{height:48px;background:transparent}
+.slider input::-moz-range-track{height:48px;background:transparent}
+.slider input::-webkit-slider-thumb{-webkit-appearance:none;width:36px;height:48px;border:0;background:var(--knob)}
+.slider input::-moz-range-thumb{width:36px;height:48px;border:0;border-radius:0;background:var(--knob)}
+.slider input:focus-visible::-webkit-slider-thumb{background:var(--knob-focus)}
+.slider input:focus-visible::-moz-range-thumb{background:var(--knob-focus)}
+.stop{position:absolute;left:calc(18px + (100% - 36px) * var(--i) / 9)}
+.notes{background:var(--c);color:var(--on);padding:16px}
+.notes h2{margin:0 0 8px;font-size:16px;line-height:24px;font-weight:500}
+.notes h3{margin:16px 0 4px;font-size:14px;line-height:20px;font-weight:500}
+.notes ul{margin:0;padding-left:18px;font-size:14px;line-height:20px;color:var(--onv)}
+.notes li{margin:4px 0}
+.notes code{font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace;font-size:12px;color:var(--on)}
+.states{display:grid;gap:12px;margin-top:8px}
+.state{background:var(--bg);border-radius:12px;padding:12px 16px}
+.strip{display:grid;grid-template-columns:1fr 1fr}
+.strip>div{background:var(--bg);color:var(--on);padding:12px}
+.strip h3{margin:0 0 8px;font-size:12px;line-height:16px;font-weight:500;color:var(--onv)}
+.mini{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--ov);font-size:14px;line-height:20px}
+.mini:last-child{border-bottom:0}
+@media (prefers-reduced-motion:no-preference){.bf{transition:width .12s ease-out}.rbadge{transition:background-color .12s,border-radius .12s}}
+
+/* ===== Direction 2: badge whose hue, shape and fill encode the score band ===== */
+.score{grid-column:3;align-self:start;margin:0;padding:0 8px 0 0}
+.badge{display:inline-flex;align-items:baseline;justify-content:center;gap:1px;min-width:56px;height:32px;padding:4px 10px;white-space:nowrap}
+.badge b{font-size:16px;line-height:24px;font-weight:500}
+.badge span{font-size:12px;line-height:16px;font-weight:500}
+/* Band hues (proposed new tokens, M3 tonal style; not in Color.kt yet). Hue is redundant: the band is also
+   shape + fill (8–10 solid pill, 5–7 filled rounded square, 1–4 outlined square) and the number is always written.
+   --*-line: outline, track, knob, chip border. --mid/--hi: badge fill. --on-*: number on fill. */
+:root{--lo:#FFB4AB;--lo-line:#FFB4AB;--mid:#3D70B2;--on-mid:#FFFFFF;--mid-border:#3D70B2;--mid-line:#9ECAFF;--hi:#8FD69A;--on-hi:#00391A;--hi-line:#8FD69A}
+.light{--lo:#BA1A1A;--lo-line:#BA1A1A;--mid:#D1E4FF;--on-mid:#001D36;--mid-border:#2F5F9E;--mid-line:#2F5F9E;--hi:#2E6C3A;--on-hi:#FFFFFF;--hi-line:#2E6C3A}
+.hi{background:var(--hi);color:var(--on-hi);border-radius:16px}
+.mid{background:var(--mid);color:var(--on-mid);border:1.5px solid var(--mid-border);border-radius:8px;padding:2.5px 8.5px}
+.lo{background:transparent;color:var(--lo);border:1.5px solid var(--lo);border-radius:8px;padding:2.5px 8.5px}
+/* unrated: neutral dashed badge, never a band colour */
+.none{background:transparent;color:var(--onv);border:1.5px dashed var(--outline);border-radius:8px;padding:2.5px 8.5px}
+.legend{display:flex;gap:8px;align-items:center;padding:0 16px 4px;font-size:12px;line-height:16px;color:var(--onv)}
+.legend .badge{min-width:0;height:24px;padding:2px 8px}
+.legend .badge.lo,.legend .badge.mid,.legend .badge.none{padding:.5px 6.5px}
+.legend .badge span{font-size:12px}
+.readout{display:flex;align-items:center;gap:16px;margin:4px 0 0;min-height:60px}
+.rbadge{display:inline-flex;align-items:baseline;justify-content:center;gap:2px;min-width:120px;padding:4px 16px}
+.rbadge .big{font-size:45px;line-height:52px;font-weight:400}
+.rbadge .of{font-size:16px;line-height:24px;font-weight:500}
+.rbadge.hi{border-radius:30px}
+.rbadge.mid{border-radius:12px;padding:2.5px 14.5px}
+.rbadge.lo{border-radius:12px;border-width:2px;padding:2px 14px}
+.rbadge.none{border-width:2px;border-radius:12px;padding:2px 14px}
+.rstatus{flex:1;font-size:16px;line-height:24px;color:var(--onv)}
+.readout .textbtn{margin-left:auto;margin-right:-12px}
+.d2 .slider{--kc:var(--mid-line);--knob:radial-gradient(circle at center,var(--kc) 0 10px,var(--bg) 10.5px 12.5px,transparent 13px);
+  --knob-focus:radial-gradient(circle at center,var(--kc) 0 10px,var(--bg) 10.5px 13.5px,var(--kc) 14px 17.5px,transparent 18px)}
+/* unrated: no thumb is drawn, so focus goes on the whole track */
+.d2 .slider.unrated{--knob:none;--knob-focus:none}
+.d2 .slider.unrated:focus-within{outline:3px solid var(--pri);outline-offset:2px;border-radius:8px}
+/* one rail + one fill per band; 4px gaps at the band edges (between 4|5 and 7|8) */
+.d2 .br,.d2 .bf{position:absolute;top:20px;height:8px}
+.d2 .br{background:var(--outline)}
+.d2 .first{border-radius:4px 0 0 4px}
+.d2 .last{border-radius:0 4px 4px 0}
+.d2 .bf[data-b=lo]{background:var(--lo-line)}
+.d2 .bf[data-b=mid]{background:var(--mid-line)}
+.d2 .bf[data-b=hi]{background:var(--hi-line)}
+.d2 .dot{top:22px;width:4px;height:4px;margin-left:-2px;border-radius:2px;background:var(--bg)}
+.bands{position:relative;height:20px;font-size:12px;line-height:16px;color:var(--onv)}
+.bands .stop{transform:translateX(-50%);white-space:nowrap}
+.bands .cur{font-weight:700}
+.bands .cur[data-band=lo]{color:var(--lo-line)}
+.bands .cur[data-band=mid]{color:var(--mid-line)}
+.bands .cur[data-band=hi]{color:var(--hi-line)}
+.chips{padding:8px 16px 0}
+.chiprow{display:flex;gap:8px}
+.chip{min-height:48px;padding:8px 0;border:0;background:transparent;cursor:pointer;color:var(--onv)}
+.chip>span{display:inline-flex;align-items:center;gap:8px;height:32px;padding:0 16px;border:1px solid var(--outline);border-radius:8px;font-size:14px;font-weight:500;letter-spacing:.1px}
+.chip svg{display:none;width:18px;height:18px;fill:currentColor}
+.chip[aria-pressed=true]>span{background:var(--sc);color:var(--onsc);border-color:var(--sc);padding:0 16px 0 8px}
+.chip[aria-pressed=true] svg{display:block}
+.chip:focus-visible{outline:none}
+.chip:focus-visible>span{outline:3px solid var(--pri);outline-offset:2px}
+.chip[data-min="5"]>span{border-color:var(--mid-line)}
+.chip[data-min="8"]>span{border-color:var(--hi-line)}
+.chip[data-min="5"][aria-pressed=true]>span{background:var(--mid);color:var(--on-mid);border-color:var(--mid-border)}
+.chip[data-min="8"][aria-pressed=true]>span{background:var(--hi);color:var(--on-hi);border-color:var(--hi)}
+.notes table{width:100%;border-collapse:collapse;margin-top:4px;font-size:12px;line-height:16px;color:var(--onv)}
+.notes th,.notes td{text-align:left;vertical-align:top;padding:6px 4px;border-bottom:1px solid var(--ov)}
+.notes th{color:var(--on);font-weight:500}
+.sw{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:4px;vertical-align:-1px}
+.toggles{display:flex;flex-wrap:wrap;gap:8px 20px;margin-top:12px}
+.toggles label{display:inline-flex;align-items:center;gap:8px;min-height:48px;font-size:14px;cursor:pointer}
+.toggles input{width:20px;height:20px;accent-color:#D0BCFF}
+.toggles input:focus-visible{outline:2px solid #D0BCFF;outline-offset:2px}
+body.no-legend .legend{display:none}
+body.no-bands .bands{display:none}
+</style>
+</head>
+<body class="d2">
+<header class="board-head">
+  <p class="k">Rincón de Lectura, issue #9, direction 2 of 3</p>
+  <h1>Band badge</h1>
+  <p>The number sits in a badge whose hue, shape and fill show its band: 1–4 red outline, 5–7 blue fill, 8–10 green solid pill. Unrated books get a neutral dashed “—”. The best and worst books stand out at a glance; the cost is a band concept, three new theme colours and more ink per row.</p>
+</header>
+
+<div class="toggles" role="group" aria-label="Compare options">
+  <label><input type="checkbox" id="t-legend" checked> Band legend above the list</label>
+  <label><input type="checkbox" id="t-bands" checked> Range labels under the slider</label>
+</div>
+<script>
+(function(){
+  var b=document.body;
+  document.getElementById('t-legend').addEventListener('change',function(e){b.classList.toggle('no-legend',!e.target.checked)});
+  document.getElementById('t-bands').addEventListener('change',function(e){b.classList.toggle('no-bands',!e.target.checked)});
+})();
+</script>
+
+<main>
+<p class="cap" id="cap-list">Screen 1 · Book list with the minimum-rating filter (current dark theme)</p>
+<section class="screen" aria-labelledby="cap-list">
+  <div class="status" aria-hidden="true"><span>9:41</span><span>5G 82%</span></div>
+  <div class="appbar">
+    <h2>My books</h2>
+    <button class="textbtn" type="button">Add book</button>
+  </div>
+  <div class="seg" role="group" aria-label="Date range">
+    <button type="button" aria-pressed="false">Last Month</button>
+    <button type="button" aria-pressed="false">Last Year</button>
+    <button type="button" aria-pressed="true">All Time</button>
+  </div>
+  <div class="chips" role="group" aria-labelledby="minl">
+    <span class="flabel" id="minl">Minimum rating</span>
+    <div class="chiprow" id="chiprow">
+      <button class="chip" type="button" data-min="0" aria-pressed="true"><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 16.17 4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></svg>All</span></button>
+      <button class="chip" type="button" data-min="5" aria-pressed="false"><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 16.17 4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></svg>5+</span></button>
+      <button class="chip" type="button" data-min="8" aria-pressed="false"><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 16.17 4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></svg>8+</span></button>
+    </div>
+  </div>
+  <div class="legend" aria-hidden="true">
+    <span class="badge lo"><span>1–4</span></span>
+    <span class="badge mid"><span>5–7</span></span>
+    <span class="badge hi"><span>8–10</span></span>
+    <span class="badge none"><span>—</span></span>not rated
+  </div>
+  <p class="count" id="count" aria-live="polite">5 books</p>
+  <ul class="list" id="books">
+    <li class="row" data-rating="10">
+      <div class="cover" role="img" aria-label="Cien años de soledad cover" style="background:#2F5D50"><span aria-hidden="true">Cien años de soledad</span></div>
+      <div><a class="t" href="#">Cien años de soledad</a><p class="a">Gabriel García Márquez</p><p class="m">Finished 2 Mar 2025</p><button class="textbtn" type="button" aria-label="Remove Cien años de soledad">Remove</button></div>
+      <p class="score"><span class="badge hi" role="img" aria-label="Rating 10 of 10"><b aria-hidden="true">10</b><span aria-hidden="true">/10</span></span></p>
+    </li>
+    <li class="row" data-rating="9">
+      <div class="cover" role="img" aria-label="Patria cover" style="background:#8A2F2A"><span aria-hidden="true">Patria</span></div>
+      <div><a class="t" href="#">Patria</a><p class="a">Fernando Aramburu</p><p class="m">Finished 14 Feb 2025</p><button class="textbtn" type="button" aria-label="Remove Patria">Remove</button></div>
+      <p class="score"><span class="badge hi" role="img" aria-label="Rating 9 of 10"><b aria-hidden="true">9</b><span aria-hidden="true">/10</span></span></p>
+    </li>
+    <li class="row" data-rating="">
+      <div class="cover" role="img" aria-label="Nada cover" style="background:#6B5A2E"><span aria-hidden="true">Nada</span></div>
+      <div><a class="t" href="#">Nada</a><p class="a">Carmen Laforet</p><p class="m">Finished 30 Jan 2025</p><button class="textbtn" type="button" aria-label="Remove Nada">Remove</button></div>
+      <p class="score"><span class="badge none" role="img" aria-label="Not rated"><b aria-hidden="true">—</b></span></p>
+    </li>
+    <li class="row" data-rating="6">
+      <div class="cover" role="img" aria-label="Mandíbula cover" style="background:#2E3F6B"><span aria-hidden="true">Mandíbula</span></div>
+      <div><a class="t" href="#">Mandíbula</a><p class="a">Mónica Ojeda</p><p class="m">Finished 11 Jan 2025</p><button class="textbtn" type="button" aria-label="Remove Mandíbula">Remove</button></div>
+      <p class="score"><span class="badge mid" role="img" aria-label="Rating 6 of 10"><b aria-hidden="true">6</b><span aria-hidden="true">/10</span></span></p>
+    </li>
+    <li class="row" data-rating="3">
+      <div class="cover" role="img" aria-label="La casa de los espíritus cover" style="background:#5A2E55"><span aria-hidden="true">La casa de los espíritus</span></div>
+      <div><a class="t" href="#">La casa de los espíritus</a><p class="a">Isabel Allende</p><p class="m">Finished 20 Dec 2024</p><button class="textbtn" type="button" aria-label="Remove La casa de los espíritus">Remove</button></div>
+      <p class="score"><span class="badge lo" role="img" aria-label="Rating 3 of 10"><b aria-hidden="true">3</b><span aria-hidden="true">/10</span></span></p>
+    </li>
+  </ul>
+  <p class="empty" id="empty" hidden>No books match this minimum rating. Choose All to see your whole library.</p>
+</section>
+
+<p class="cap" id="cap-edit">Screen 2 · Edit book: a book with no rating yet opens empty; stepped slider 1–10 with a large readout</p>
+<section class="screen" aria-labelledby="cap-edit">
+  <div class="status" aria-hidden="true"><span>9:41</span><span>5G 82%</span></div>
+  <div class="appbar back">
+    <button class="iconbtn" type="button" aria-label="Back"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z"/></svg></button>
+    <h2>Edit book</h2>
+  </div>
+  <form class="form" onsubmit="return false">
+    <div class="searchrow">
+      <div class="field"><label for="q">Search by title</label><input id="q" value=""></div>
+      <button class="filledbtn" type="button">Search</button>
+    </div>
+    <div class="bigcover" role="img" aria-label="Nada cover" style="background:#6B5A2E"><span aria-hidden="true">Nada</span></div>
+    <div class="field"><label for="ti">Title</label><input id="ti" value="Nada"></div>
+    <div class="field"><label for="au">Author</label><input id="au" value="Carmen Laforet"></div>
+
+    <div class="rate">
+      <span class="flabel" id="rl">Rating</span>
+      <div class="readout">
+        <span class="rbadge none" id="rb" aria-hidden="true"><span class="big" id="big">—</span><span class="of">/10</span></span>
+        <span class="rstatus" id="rstatus" aria-hidden="true">Not rated</span>
+        <button class="textbtn" type="button" id="clear" aria-label="Clear rating" hidden>Clear</button>
+      </div>
+      <div class="slider unrated" id="sl">
+        <div aria-hidden="true" id="marks"></div>
+        <input type="range" id="rating" min="1" max="10" step="1" value="1" aria-labelledby="rl" aria-valuetext="Not rated">
+      </div>
+      <div class="bands" aria-hidden="true">
+        <span class="stop" data-band="lo" style="--i:1.5">1–4</span>
+        <span class="stop" data-band="mid" style="--i:5">5–7</span>
+        <span class="stop" data-band="hi" style="--i:8">8–10</span>
+      </div>
+    </div>
+
+    <div class="field"><label for="co">Comment</label><input id="co" value="Barcelona de posguerra, asfixiante y luminosa."></div>
+    <div class="actions">
+      <button class="textbtn" type="button">Cancel</button>
+      <button class="filledbtn" type="submit">Save</button>
+    </div>
+  </form>
+</section>
+
+<p class="cap" id="cap-det">Screen 3 · Shared list detail (same display)</p>
+<section class="screen short" aria-labelledby="cap-det">
+  <div class="appbar back">
+    <button class="iconbtn" type="button" aria-label="Back"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z"/></svg></button>
+    <h2>Thursday book club</h2>
+  </div>
+  <ul class="list">
+    <li class="row" style="grid-template-columns:1fr auto;padding-bottom:12px">
+      <div><a class="t" href="#">Mandíbula</a><p class="a">Mónica Ojeda</p></div>
+      <p class="score" style="grid-column:2"><span class="badge mid" role="img" aria-label="Rating 6 of 10"><b aria-hidden="true">6</b><span aria-hidden="true">/10</span></span></p>
+    </li>
+    <li class="row" style="grid-template-columns:1fr auto;padding-bottom:12px">
+      <div><a class="t" href="#">La casa de los espíritus</a><p class="a">Isabel Allende</p></div>
+      <p class="score" style="grid-column:2"><span class="badge lo" role="img" aria-label="Rating 3 of 10"><b aria-hidden="true">3</b><span aria-hidden="true">/10</span></span></p>
+    </li>
+    <li class="row" style="grid-template-columns:1fr auto;padding-bottom:12px">
+      <div><a class="t" href="#">Nada</a><p class="a">Carmen Laforet</p></div>
+      <p class="score" style="grid-column:2"><span class="badge none" role="img" aria-label="Not rated"><b aria-hidden="true">—</b></span></p>
+    </li>
+  </ul>
+</section>
+
+<p class="cap" id="cap-a11y">Accessibility and behaviour notes</p>
+<section class="notes" aria-labelledby="cap-a11y">
+  <h2>Accessibility</h2>
+  <ul>
+    <li>Display: the badge uses <code>clearAndSetSemantics { contentDescription = "Rating 7 of 10" }</code>; an unrated book reads <code>"Not rated"</code>. No band name is ever added. Merged row: “Nada, Carmen Laforet, Not rated, finished 30 Jan 2025”.</li>
+    <li>Colour is never the only signal: the number is always written, and each band has its own shape and fill. For red–green colour blindness, 1–4 (red) is only an outline with a dark inside, while 8–10 (green) is a light solid pill with a dark number, so they differ in fill, shape and lightness. 5–7 (blue) is a filled rounded square of medium lightness. Unrated is a dashed neutral “—”.</li>
+    <li>Edit: <code>Slider(valueRange = 1f..10f, steps = 8)</code> with <code>semantics { stateDescription = "7 of 10" }</code> (issue criterion). The large badge uses <code>clearAndSetSemantics {}</code> so the value is not announced twice. The track is split into 1–4, 5–7 and 8–10; each part fills in its band colour up to the value and the thumb takes the current band colour. Track gaps and colours are decorative.</li>
+    <li>Unrated (rating is optional): <code>rating: Int? = null</code>. The slider draws no thumb and no fill, announces <code>"Not rated"</code>, and the first tap, drag or key press sets a value (key press from empty sets 1, End sets 10). “Clear” (48dp, label “Clear rating”) sets it back to empty and moves focus to the slider. Save works with or without a rating; there is no rating error any more.</li>
+    <li>Filter: single-select chips (“All”, “5+”, “8+”) announce their selected state, with a check mark as well as the fill. “5+” and “8+” show their band’s border, and its fill when selected; “All” is neutral. Unrated books are hidden by “5+” and “8+” and shown by “All”. The count (“3 of 5 books rated 5+”) is a polite live region.</li>
+    <li>Sort by rating: highest first, unrated books last (ties keep the date-finished order).</li>
+    <li>Touch targets: 32dp chips inside 48dp hit areas; slider 48dp tall across its whole width; “Clear”, “Remove” and every button 48dp.</li>
+    <li>200% text scale: the badge grows in height; the title wraps to its left without clipping.</li>
+  </ul>
+  <h3>Band colours (proposed new tokens) and calculated contrast</h3>
+  <table>
+    <thead><tr><th scope="col">Band</th><th scope="col">Dark (current theme)</th><th scope="col">Light (hypothetical)</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">1–4 red, outline</th>
+        <td><span class="sw" style="background:#FFB4AB"></span><code>bandLow</code> #FFB4AB, number and border: 10.95:1 on #141218, 9.60:1 on #211F26. Also track and thumb.</td>
+        <td><span class="sw" style="background:#BA1A1A"></span><code>bandLow</code> #BA1A1A, number and border: 6.14:1 on #FEF7FF.</td></tr>
+      <tr><th scope="row">5–7 blue, filled</th>
+        <td><span class="sw" style="background:#3D70B2"></span><code>bandMidContainer</code> #3D70B2, fill: 3.68:1 on #141218, 3.23:1 on #211F26. <code>onBandMidContainer</code> #FFFFFF: 5.05:1. <span class="sw" style="background:#9ECAFF"></span><code>bandMid</code> #9ECAFF (track, thumb, chip border): 10.93:1 on #141218, 9.58:1 on #211F26.</td>
+        <td><span class="sw" style="background:#D1E4FF"></span>fill #D1E4FF with border <span class="sw" style="background:#2F5F9E"></span>#2F5F9E (the indicator): 6.14:1 on #FEF7FF. Number #001D36: 13.22:1.</td></tr>
+      <tr><th scope="row">8–10 green, solid pill</th>
+        <td><span class="sw" style="background:#8FD69A"></span><code>bandHigh</code> #8FD69A, fill, track and thumb: 10.85:1 on #141218, 9.51:1 on #211F26. <code>onBandHigh</code> #00391A: 7.66:1.</td>
+        <td><span class="sw" style="background:#2E6C3A"></span><code>bandHigh</code> #2E6C3A, fill: 6.01:1 on #FEF7FF. Number #FFFFFF: 6.32:1.</td></tr>
+      <tr><th scope="row">Unrated, dashed</th>
+        <td>Border #938F99 (outline): 5.87:1 on #141218, 5.14:1 on #211F26. “—” #CAC4D0: 10.91:1.</td>
+        <td>Border #79747E: 4.33:1 on #FEF7FF. “—” #49454F: 8.88:1.</td></tr>
+      <tr><th scope="row">Neutral</th>
+        <td>Empty track #938F99: 5.87:1. Track dots #141218 on fills: ≥ 10.8:1. Chip text #CAC4D0: 10.91:1.</td>
+        <td>Surface #FEF7FF; text #1D1B20: 16.23:1.</td></tr>
+    </tbody>
+  </table>
+  <p class="m" style="margin-top:8px">Why extend the theme: the current M3 palette has no success or info roles; the red reuses the M3 error role’s tone 80/40.</p>
+  <h3>Control states</h3>
+  <div class="states">
+    <div class="state">
+      <span class="flabel">Rating</span>
+      <div class="readout" aria-hidden="true"><span class="rbadge none"><span class="big">—</span><span class="of">/10</span></span><span class="rstatus">Not rated</span></div>
+      <p class="m">New book or cleared rating: empty, and can be saved like this.</p>
+    </div>
+    <div class="state">
+      <span class="flabel">Rating</span>
+      <div class="readout" aria-hidden="true"><span class="rbadge mid"><span class="big">7</span><span class="of">/10</span></span><span class="rstatus"></span><span class="textbtn" style="display:inline-flex;align-items:center">Clear</span></div>
+      <p class="m">Rated: “Clear” returns to empty.</p>
+    </div>
+  </div>
+</section>
+
+<p class="cap" id="cap-strip">Preview in both themes</p>
+<section class="strip" aria-labelledby="cap-strip">
+  <div>
+    <h3>Dark (current theme)</h3>
+    <div class="mini"><span>Cien años de soledad</span><span class="badge hi" role="img" aria-label="Rating 10 of 10"><b aria-hidden="true">10</b><span aria-hidden="true">/10</span></span></div>
+    <div class="mini"><span>Mandíbula</span><span class="badge mid" role="img" aria-label="Rating 6 of 10"><b aria-hidden="true">6</b><span aria-hidden="true">/10</span></span></div>
+    <div class="mini"><span>La casa de los espíritus</span><span class="badge lo" role="img" aria-label="Rating 3 of 10"><b aria-hidden="true">3</b><span aria-hidden="true">/10</span></span></div>
+    <div class="mini"><span>Nada</span><span class="badge none" role="img" aria-label="Not rated"><b aria-hidden="true">—</b></span></div>
+  </div>
+  <div class="light">
+    <h3>Light (hypothetical)</h3>
+    <div class="mini"><span>Cien años de soledad</span><span class="badge hi" role="img" aria-label="Rating 10 of 10"><b aria-hidden="true">10</b><span aria-hidden="true">/10</span></span></div>
+    <div class="mini"><span>Mandíbula</span><span class="badge mid" role="img" aria-label="Rating 6 of 10"><b aria-hidden="true">6</b><span aria-hidden="true">/10</span></span></div>
+    <div class="mini"><span>La casa de los espíritus</span><span class="badge lo" role="img" aria-label="Rating 3 of 10"><b aria-hidden="true">3</b><span aria-hidden="true">/10</span></span></div>
+    <div class="mini"><span>Nada</span><span class="badge none" role="img" aria-label="Not rated"><b aria-hidden="true">—</b></span></div>
+  </div>
+</section>
+</main>
+
+<script>
+(function(){
+  function band(v){return v>=8?'hi':v>=5?'mid':'lo';}
+  var s=document.getElementById('rating'),big=document.getElementById('big'),sl=document.getElementById('sl'),rb=document.getElementById('rb');
+  var rstatus=document.getElementById('rstatus'),clear=document.getElementById('clear'),marks=document.getElementById('marks'),rated=false;
+  /* band segments in stop units (stop i = value i+1); edges at the half steps between 4|5 and 7|8 */
+  var BANDS=[{k:'lo',a:0,b:3.5},{k:'mid',a:3.5,b:6.5},{k:'hi',a:6.5,b:9}],fills=[];
+  function span(a,oa,b,ob){return ['calc(18px + (100% - 36px) * '+a+' / 9 + '+oa+'px)','calc((100% - 36px) * '+(b-a)+' / 9 + '+(ob-oa)+'px)'];}
+  BANDS.forEach(function(B,j){var oa=B.a===0?-4:2,ob=B.b===9?4:-2,cls=(j===0?' first':'')+(j===2?' last':'');
+    var r=document.createElement('span');r.className='br'+cls;var p=span(B.a,oa,B.b,ob);r.style.left=p[0];r.style.width=p[1];marks.appendChild(r);
+    var f=document.createElement('span');f.className='bf'+cls;f.dataset.b=B.k;f.style.left=p[0];marks.appendChild(f);fills.push({B:B,el:f,rail:r,oa:oa,ob:ob});});
+  /* Fill up to the thumb centre. At a band's top value (4, 7) that band's rail also stops under the thumb so no
+     sliver of rail shows between the thumb and the band gap. v === null: unrated, full grey rail, no fill, no thumb. */
+  function paint(v){fills.forEach(function(F){var B=F.B;
+    if(v===null){F.rail.style.width=span(B.a,F.oa,B.b,F.ob)[1];F.el.hidden=true;return;}
+    var e=v-1,top=e<B.b&&B.b-e<=0.5;
+    F.rail.style.width=(top?span(B.a,F.oa,e,0):span(B.a,F.oa,B.b,F.ob))[1];
+    if(e<=B.a){F.el.hidden=true;return;}F.el.hidden=false;
+    F.el.style.width=(e>=B.b?span(B.a,F.oa,B.b,F.ob):span(B.a,F.oa,e,0))[1];});
+    sl.style.setProperty('--kc',v===null?'transparent':'var(--'+band(v)+'-line)');}
+  for(var i=0;i<10;i++){var d=document.createElement('span');d.className='stop dot';d.style.setProperty('--i',i);marks.appendChild(d);}
+  var labels=[].slice.call(document.querySelectorAll('.bands .stop'));
+  function setR(v){rated=v!==null;sl.classList.toggle('unrated',!rated);
+    s.setAttribute('aria-valuetext',rated?v+' of 10':'Not rated');big.textContent=rated?v:'—';
+    rb.className='rbadge '+(rated?band(v):'none');rstatus.hidden=rated;clear.hidden=!rated;paint(v);
+    labels.forEach(function(e){e.classList.toggle('cur',rated&&e.dataset.band===band(v))});}
+  s.addEventListener('input',function(){setR(+s.value)});
+  s.addEventListener('click',function(){if(!rated)setR(+s.value)});
+  s.addEventListener('keydown',function(e){if(rated)return;
+    if(/^(Arrow(Left|Right|Up|Down)|Home|End|Page(Up|Down))$/.test(e.key)){e.preventDefault();s.value=e.key==='End'?10:1;setR(+s.value);}});
+  clear.addEventListener('click',function(){setR(null);s.focus();});
+  setR(null);
+
+  var rows=[].slice.call(document.querySelectorAll('#books > li')),count=document.getElementById('count'),empty=document.getElementById('empty');
+  var chips=[].slice.call(document.querySelectorAll('#chiprow .chip'));
+  /* unrated rows (data-rating="") count as 0: hidden by 5+ and 8+, shown by All */
+  function apply(min){var k=0;rows.forEach(function(r){var ok=min===0||(+r.dataset.rating||0)>=min;r.hidden=!ok;if(ok)k++;});
+    chips.forEach(function(c){c.setAttribute('aria-pressed',String(+c.dataset.min===min))});
+    count.textContent=min===0?rows.length+' books':k+' of '+rows.length+' books rated '+min+'+';empty.hidden=k>0;}
+  chips.forEach(function(c){c.addEventListener('click',function(){apply(+c.dataset.min)})});
+  apply(0);
+})();
+</script>
+</body>
+</html>

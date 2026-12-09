@@ -1,0 +1,28 @@
+{
+  "title": "Puntuación 1–10 (issue #9)",
+  "brief": "How Rincón de Lectura shows and sets a book rating on the new 1–10 integer scale, replacing the half-star StarRating: book list rows, shared-list detail rows, the edit screen's stepped slider 1–10 with a large readout (TalkBack \"7 de 10\"), and the minimum-rating list filter on the 1–10 scale. Tokens from app/src/main/java/com/librosleidos/ui/theme (dark-only DarkColorScheme; light strip is hypothetical).",
+  "artboards": [
+    {
+      "file": "01-cifra-tipografica.html",
+      "title": "Cifra tipográfica «7/10»",
+      "tradeoff": "Most compact and fastest to compare (right-aligned tabular column, no new concept); no at-a-glance shape, the number has to be read. Filter is a −/+ stepper: exact but one tap per step.",
+      "width": 412,
+      "height": 3640
+    },
+    {
+      "file": "02-insignia-por-tramo.html",
+      "title": "Insignia por tramo",
+      "tradeoff": "Best and worst books stand out at a glance (band = hue + shape + fill: red outline 1–4, blue fill 5–7, green solid pill 8–10, number always written; unrated = neutral dashed —, rating optional with Clear); adds a band concept, three new theme colours and more ink per row, and the filter only offers All/5+/8+.",
+      "width": 412,
+      "height": 4640
+    },
+    {
+      "file": "03-medidor-segmentos.html",
+      "title": "Medidor de 10 segmentos",
+      "tradeoff": "Strongest visual read and one shape for show, set and filter (segments are the slider track); widest footprint (~140dp per row), visual noise in long lists, and segments alone are not touch targets.",
+      "width": 412,
+      "height": 3860
+    }
+  ],
+  "feature": "odd/tasks/rating-scale.md"
+}

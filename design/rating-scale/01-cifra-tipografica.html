@@ -1,0 +1,292 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=412, initial-scale=1">
+<title>Puntuación 1–10 · Dirección 1: cifra tipográfica</title>
+<style>
+/* Tokens: app/src/main/java/com/librosleidos/ui/theme/Color.kt (DarkColorScheme: primary Purple80 #D0BCFF,
+   secondary PurpleGrey80 #CCC2DC, tertiary Pink80 #EFB8C8); every other role is the Material 3 dark default
+   because Color.kt does not override it. .light = hypothetical light scheme from the unused Purple40/PurpleGrey40
+   constants in Color.kt plus M3 light defaults (the app ships dark-only, Theme.kt D12). */
+:root{--bg:#141218;--on:#E6E0E9;--onv:#CAC4D0;--pri:#D0BCFF;--onpri:#381E72;--pc:#4F378B;--onpc:#EADDFF;--sc:#4A4458;--onsc:#E8DEF8;--c:#211F26;--ch:#2B2930;--outline:#938F99;--ov:#49454F;--err:#F2B8B5;--canvas:#0B0A0E;
+--font:Roboto,system-ui,-apple-system,"Segoe UI",Helvetica,Arial,sans-serif}
+.light{--bg:#FEF7FF;--on:#1D1B20;--onv:#49454F;--pri:#6650A4;--onpri:#FFFFFF;--pc:#EADDFF;--onpc:#4F378B;--sc:#E8DEF8;--onsc:#4A4458;--c:#F3EDF7;--ch:#ECE6F0;--outline:#79747E;--ov:#CAC4D0;--err:#B3261E}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{margin:0;background:var(--canvas)}
+body{width:412px;font-family:var(--font);color:var(--on);-webkit-font-smoothing:antialiased;font-variant-numeric:tabular-nums}
+button,input,output{font-family:inherit}
+:focus-visible{outline:3px solid var(--pri);outline-offset:2px}
+.board-head{padding:20px 16px 12px;color:#E6E0E9}
+.board-head .k{margin:0;font-size:12px;line-height:16px;letter-spacing:.4px;color:#CAC4D0}
+.board-head h1{margin:4px 0 8px;font-size:22px;line-height:28px;font-weight:500}
+.board-head p{margin:0;font-size:14px;line-height:20px;color:#CAC4D0}
+.cap{margin:0;padding:20px 16px 8px;font-size:12px;line-height:16px;color:#CAC4D0}
+.screen{background:var(--bg);color:var(--on);min-height:915px}
+.screen.short{min-height:0;padding-bottom:16px}
+.status{height:28px;padding:0 20px;display:flex;justify-content:space-between;align-items:center;font-size:12px;color:var(--onv)}
+.appbar{min-height:64px;display:flex;align-items:center;gap:4px;padding:0 4px}
+.appbar h2{flex:1;margin:0 0 0 12px;font-size:22px;line-height:28px;font-weight:400}
+.appbar.back h2{margin-left:0}
+.icon{width:24px;height:24px;fill:currentColor}
+.iconbtn{width:48px;height:48px;border:0;border-radius:24px;background:transparent;color:var(--onv);display:inline-grid;place-items:center;cursor:pointer;padding:0}
+.iconbtn:disabled{opacity:.38;cursor:default}
+.textbtn{min-height:48px;padding:0 12px;border:0;border-radius:24px;background:transparent;color:var(--pri);font-size:14px;line-height:20px;font-weight:500;letter-spacing:.1px;cursor:pointer}
+.textbtn:disabled{color:var(--on);opacity:.38;cursor:default}
+.filledbtn{min-height:48px;padding:0 24px;border:0;border-radius:24px;background:var(--pri);color:var(--onpri);font-size:14px;font-weight:500;letter-spacing:.1px;cursor:pointer}
+.seg{display:flex;margin:0 16px;border:1px solid var(--outline);border-radius:24px;overflow:hidden}
+.seg button{flex:1;min-height:48px;border:0;background:transparent;color:var(--on);font-size:14px;font-weight:500;cursor:pointer}
+.seg button+button{border-left:1px solid var(--outline)}
+.seg button[aria-pressed=true]{background:var(--sc);color:var(--onsc)}
+.flabel{font-size:14px;line-height:20px;font-weight:500;letter-spacing:.1px;color:var(--on)}
+.count{margin:0;padding:4px 16px 8px;font-size:12px;line-height:16px;letter-spacing:.4px;color:var(--onv)}
+.list{list-style:none;margin:0;padding:0;border-top:1px solid var(--ov)}
+.row{display:grid;grid-template-columns:48px 1fr auto;column-gap:16px;padding:12px 8px 0 16px;border-bottom:1px solid var(--ov)}
+.cover{width:48px;height:72px;border-radius:4px;display:flex;align-items:flex-end;padding:4px;color:#fff;font:italic 9px/11px Georgia,"Times New Roman",serif;overflow:hidden}
+.t{display:block;color:var(--on);text-decoration:none;font-size:16px;line-height:24px;font-weight:500;letter-spacing:.15px}
+.t:hover{text-decoration:underline}
+.a{margin:0;font-size:14px;line-height:20px;letter-spacing:.25px;color:var(--onv)}
+.m{margin:0;font-size:12px;line-height:16px;letter-spacing:.4px;color:var(--onv)}
+.row .textbtn{margin-left:-12px}
+.empty{margin:0;padding:32px 16px;font-size:14px;line-height:20px;color:var(--onv)}
+.form{padding:8px 16px 24px;display:flex;flex-direction:column;gap:16px}
+.field{position:relative}
+.field label{position:absolute;left:12px;top:-8px;padding:0 4px;background:var(--bg);font-size:12px;line-height:16px;color:var(--onv)}
+.field input{width:100%;height:56px;padding:0 16px;border:1px solid var(--outline);border-radius:4px;background:transparent;color:var(--on);font-size:16px}
+.field input:focus-visible{outline:none;border:2px solid var(--pri);padding:0 15px}
+.searchrow{display:flex;gap:8px;align-items:center}
+.searchrow .field{flex:1}
+.bigcover{width:96px;height:144px;border-radius:8px;display:flex;align-items:flex-end;padding:8px;color:#fff;font:italic 14px/16px Georgia,"Times New Roman",serif}
+.actions{display:flex;justify-content:flex-end;gap:8px;padding-top:8px}
+/* shared stepped slider geometry: 36px thumb box, stops centred at 18px + (W-36px)*i/9 */
+.slider{position:relative;height:48px;--v:7}
+.slider input{position:relative;z-index:3;-webkit-appearance:none;appearance:none;display:block;width:100%;height:48px;margin:0;background:transparent;cursor:pointer}
+.slider input:focus-visible{outline:none}
+.slider input::-webkit-slider-runnable-track{height:48px;background:transparent}
+.slider input::-moz-range-track{height:48px;background:transparent}
+.slider input::-webkit-slider-thumb{-webkit-appearance:none;width:36px;height:48px;border:0;background:var(--knob)}
+.slider input::-moz-range-thumb{width:36px;height:48px;border:0;border-radius:0;background:var(--knob)}
+.slider input:focus-visible::-webkit-slider-thumb{background:var(--knob-focus)}
+.slider input:focus-visible::-moz-range-thumb{background:var(--knob-focus)}
+.stop{position:absolute;left:calc(18px + (100% - 36px) * var(--i) / 9)}
+.notes{background:var(--c);color:var(--on);padding:16px}
+.notes h2{margin:0 0 8px;font-size:16px;line-height:24px;font-weight:500}
+.notes h3{margin:16px 0 4px;font-size:14px;line-height:20px;font-weight:500}
+.notes ul{margin:0;padding-left:18px;font-size:14px;line-height:20px;color:var(--onv)}
+.notes li{margin:4px 0}
+.notes code{font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace;font-size:12px;color:var(--on)}
+.states{display:grid;gap:12px;margin-top:8px}
+.state{background:var(--bg);border-radius:12px;padding:12px 16px}
+.errtext{margin:4px 0 0;font-size:12px;line-height:16px;color:var(--err)}
+.strip{display:grid;grid-template-columns:1fr 1fr}
+.strip>div{background:var(--bg);color:var(--on);padding:12px}
+.strip h3{margin:0 0 8px;font-size:12px;line-height:16px;font-weight:500;color:var(--onv)}
+.mini{display:flex;justify-content:space-between;align-items:baseline;gap:8px;padding:8px 0;border-bottom:1px solid var(--ov);font-size:14px;line-height:20px}
+.mini:last-child{border-bottom:0}
+@media (prefers-reduced-motion:no-preference){.fill{transition:width .12s ease-out}}
+
+/* ===== Direction 1: plain numeric text ===== */
+.score{grid-column:3;margin:0;min-width:56px;padding-right:8px;text-align:right;white-space:nowrap}
+.score b{font-size:22px;line-height:28px;font-weight:500;color:var(--on)}
+.score span{font-size:14px;line-height:20px;color:var(--onv)}
+.readout{display:flex;align-items:baseline;gap:4px;margin:0}
+.readout .big{font-size:57px;line-height:64px;font-weight:400;letter-spacing:-.25px}
+.readout .of{font-size:22px;line-height:28px;color:var(--onv)}
+.d1 .slider{--knob:radial-gradient(circle at center,var(--pri) 0 11.5px,transparent 12px);
+  --knob-focus:radial-gradient(circle at center,var(--pri) 0 11.5px,var(--bg) 12px 14.5px,var(--pri) 15px 17.5px,transparent 18px)}
+.d1 .rail{position:absolute;top:23px;left:18px;right:18px;height:2px;background:var(--outline)}
+.d1 .fill{position:absolute;top:22px;left:18px;height:4px;border-radius:2px;background:var(--pri);width:calc((100% - 36px) * (var(--v) - 1) / 9)}
+.d1 .mark{top:16px;width:2px;height:16px;margin-left:-1px;background:var(--outline)}
+.d1 .mark.on{background:var(--pri)}
+.d1 .scale{position:relative;height:20px;font-size:12px;line-height:16px;color:var(--onv)}
+.d1 .scale .stop{transform:translateX(-50%)}
+.d1 .scale .cur{color:var(--pri);font-weight:700}
+.stepper{display:flex;align-items:center;gap:4px;padding:8px 8px 0 16px}
+.stepper .flabel{flex:1}
+.minv{min-width:32px;text-align:center;font-size:22px;line-height:28px;font-weight:500}
+</style>
+</head>
+<body class="d1">
+<header class="board-head">
+  <p class="k">Rincón de Lectura, issue #9, dirección 1 de 3</p>
+  <h1>Cifra tipográfica «7/10»</h1>
+  <p>La puntuación es solo texto: cifra grande y «/10» atenuado, alineados a la derecha en columna. Compacto y fácil de comparar; no da forma visual de un vistazo, hay que leer el número.</p>
+</header>
+
+<main>
+<p class="cap" id="cap-list">Pantalla 1 · Lista de libros con filtro de puntuación mínima (tema oscuro actual)</p>
+<section class="screen" aria-labelledby="cap-list">
+  <div class="status" aria-hidden="true"><span>9:41</span><span>5G 82 %</span></div>
+  <div class="appbar">
+    <h2>Mis libros</h2>
+    <button class="textbtn" type="button">Añadir libro</button>
+  </div>
+  <div class="seg" role="group" aria-label="Periodo">
+    <button type="button" aria-pressed="false">Último mes</button>
+    <button type="button" aria-pressed="false">Último año</button>
+    <button type="button" aria-pressed="true">Todo</button>
+  </div>
+  <div class="stepper" role="group" aria-labelledby="minl">
+    <span class="flabel" id="minl">Puntuación mínima</span>
+    <button class="iconbtn" type="button" id="dec" aria-label="Bajar la puntuación mínima"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 13H5v-2h14v2z"/></svg></button>
+    <output class="minv" id="minv" aria-hidden="true">6</output>
+    <button class="iconbtn" type="button" id="inc" aria-label="Subir la puntuación mínima"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></svg></button>
+    <button class="textbtn" type="button" id="reset">Quitar filtro</button>
+  </div>
+  <p class="count" id="count" aria-live="polite">4 de 5 libros con 6 o más</p>
+  <ul class="list" id="books">
+    <li class="row" data-rating="10">
+      <div class="cover" role="img" aria-label="Portada de Cien años de soledad" style="background:#2F5D50"><span aria-hidden="true">Cien años de soledad</span></div>
+      <div><a class="t" href="#">Cien años de soledad</a><p class="a">Gabriel García Márquez</p><p class="m">Terminado el 2 mar 2025</p><button class="textbtn" type="button" aria-label="Quitar Cien años de soledad">Quitar</button></div>
+      <p class="score" role="img" aria-label="Puntuación 10 de 10"><b aria-hidden="true">10</b><span aria-hidden="true">/10</span></p>
+    </li>
+    <li class="row" data-rating="9">
+      <div class="cover" role="img" aria-label="Portada de Patria" style="background:#8A2F2A"><span aria-hidden="true">Patria</span></div>
+      <div><a class="t" href="#">Patria</a><p class="a">Fernando Aramburu</p><p class="m">Terminado el 14 feb 2025</p><button class="textbtn" type="button" aria-label="Quitar Patria">Quitar</button></div>
+      <p class="score" role="img" aria-label="Puntuación 9 de 10"><b aria-hidden="true">9</b><span aria-hidden="true">/10</span></p>
+    </li>
+    <li class="row" data-rating="7">
+      <div class="cover" role="img" aria-label="Portada de Nada" style="background:#6B5A2E"><span aria-hidden="true">Nada</span></div>
+      <div><a class="t" href="#">Nada</a><p class="a">Carmen Laforet</p><p class="m">Terminado el 30 ene 2025</p><button class="textbtn" type="button" aria-label="Quitar Nada">Quitar</button></div>
+      <p class="score" role="img" aria-label="Puntuación 7 de 10"><b aria-hidden="true">7</b><span aria-hidden="true">/10</span></p>
+    </li>
+    <li class="row" data-rating="6">
+      <div class="cover" role="img" aria-label="Portada de Mandíbula" style="background:#2E3F6B"><span aria-hidden="true">Mandíbula</span></div>
+      <div><a class="t" href="#">Mandíbula</a><p class="a">Mónica Ojeda</p><p class="m">Terminado el 11 ene 2025</p><button class="textbtn" type="button" aria-label="Quitar Mandíbula">Quitar</button></div>
+      <p class="score" role="img" aria-label="Puntuación 6 de 10"><b aria-hidden="true">6</b><span aria-hidden="true">/10</span></p>
+    </li>
+    <li class="row" data-rating="3">
+      <div class="cover" role="img" aria-label="Portada de La casa de los espíritus" style="background:#5A2E55"><span aria-hidden="true">La casa de los espíritus</span></div>
+      <div><a class="t" href="#">La casa de los espíritus</a><p class="a">Isabel Allende</p><p class="m">Terminado el 20 dic 2024</p><button class="textbtn" type="button" aria-label="Quitar La casa de los espíritus">Quitar</button></div>
+      <p class="score" role="img" aria-label="Puntuación 3 de 10"><b aria-hidden="true">3</b><span aria-hidden="true">/10</span></p>
+    </li>
+  </ul>
+  <p class="empty" id="empty" hidden>Ningún libro tiene esa puntuación o más. Baja la puntuación mínima o quita el filtro.</p>
+</section>
+
+<p class="cap" id="cap-edit">Pantalla 2 · Editar libro: deslizador por pasos 1–10 con lectura grande</p>
+<section class="screen" aria-labelledby="cap-edit">
+  <div class="status" aria-hidden="true"><span>9:41</span><span>5G 82 %</span></div>
+  <div class="appbar back">
+    <button class="iconbtn" type="button" aria-label="Volver"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z"/></svg></button>
+    <h2>Editar libro</h2>
+  </div>
+  <form class="form" onsubmit="return false">
+    <div class="searchrow">
+      <div class="field"><label for="q">Buscar por título</label><input id="q" value=""></div>
+      <button class="filledbtn" type="button">Buscar</button>
+    </div>
+    <div class="bigcover" role="img" aria-label="Portada de Nada" style="background:#6B5A2E"><span aria-hidden="true">Nada</span></div>
+    <div class="field"><label for="ti">Título</label><input id="ti" value="Nada"></div>
+    <div class="field"><label for="au">Autor</label><input id="au" value="Carmen Laforet"></div>
+
+    <div class="rate">
+      <span class="flabel" id="rl">Puntuación</span>
+      <p class="readout" aria-hidden="true"><span class="big" id="big">7</span><span class="of">/10</span></p>
+      <div class="slider" id="sl">
+        <div class="rail" aria-hidden="true"></div>
+        <div class="fill" aria-hidden="true"></div>
+        <div aria-hidden="true" id="marks"></div>
+        <input type="range" id="rating" min="1" max="10" step="1" value="7" aria-labelledby="rl" aria-valuetext="7 de 10">
+      </div>
+      <div class="scale" id="scale" aria-hidden="true"></div>
+    </div>
+
+    <div class="field"><label for="co">Comentario</label><input id="co" value="Barcelona de posguerra, asfixiante y luminosa."></div>
+    <div class="actions">
+      <button class="textbtn" type="button">Cancelar</button>
+      <button class="filledbtn" type="submit">Guardar</button>
+    </div>
+  </form>
+</section>
+
+<p class="cap" id="cap-det">Pantalla 3 · Detalle de lista compartida (misma visualización)</p>
+<section class="screen short" aria-labelledby="cap-det">
+  <div class="appbar back">
+    <button class="iconbtn" type="button" aria-label="Volver"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z"/></svg></button>
+    <h2>Club de lectura de los jueves</h2>
+  </div>
+  <ul class="list">
+    <li class="row" style="grid-template-columns:1fr auto;padding-bottom:12px">
+      <div><a class="t" href="#">Nada</a><p class="a">Carmen Laforet</p></div>
+      <p class="score" style="grid-column:2" role="img" aria-label="Puntuación 7 de 10"><b aria-hidden="true">7</b><span aria-hidden="true">/10</span></p>
+    </li>
+    <li class="row" style="grid-template-columns:1fr auto;padding-bottom:12px">
+      <div><a class="t" href="#">Mandíbula</a><p class="a">Mónica Ojeda</p></div>
+      <p class="score" style="grid-column:2" role="img" aria-label="Puntuación 6 de 10"><b aria-hidden="true">6</b><span aria-hidden="true">/10</span></p>
+    </li>
+    <li class="row" style="grid-template-columns:1fr auto;padding-bottom:12px">
+      <div><a class="t" href="#">La casa de los espíritus</a><p class="a">Isabel Allende</p></div>
+      <p class="score" style="grid-column:2" role="img" aria-label="Puntuación 3 de 10"><b aria-hidden="true">3</b><span aria-hidden="true">/10</span></p>
+    </li>
+  </ul>
+</section>
+
+<p class="cap" id="cap-a11y">Notas de accesibilidad y estados</p>
+<section class="notes" aria-labelledby="cap-a11y">
+  <h2>Accesibilidad</h2>
+  <ul>
+    <li>Visualización: <code>clearAndSetSemantics { contentDescription = "Puntuación 7 de 10" }</code> sobre «7/10»; la fila fusionada lee «Nada, Carmen Laforet, Puntuación 7 de 10, terminado el 30 ene 2025».</li>
+    <li>Edición: <code>Slider(valueRange = 1f..10f, steps = 8)</code> con <code>semantics { stateDescription = "7 de 10" }</code> (criterio del issue: «7 of 10»). La lectura grande lleva <code>clearAndSetSemantics {}</code> para no anunciarse dos veces. Deslizar arriba/abajo con TalkBack cambia de 1 en 1.</li>
+    <li>Filtro: los botones − y + se llaman «Bajar/Subir la puntuación mínima»; el recuento («4 de 5 libros con 6 o más») es región viva educada. − se desactiva en 1 y + en 10.</li>
+    <li>Objetivos táctiles: deslizador de 48dp de alto en todo su ancho; −, +, «Quitar filtro», «Quitar» y periodos de 48dp.</li>
+    <li>Contraste AA (calculado): texto #E6E0E9 / #141218 = 14,35:1; «/10» y metadatos #CAC4D0 / #141218 = 10,91:1; cifra seleccionada #D0BCFF / #141218 = 10,91:1; carril #938F99 / #141218 = 5,87:1 (≥ 3:1 gráfico). Claro: #1D1B20 / #FEF7FF = 16,23:1, #49454F = 8,88:1, #6650A4 = 6,15:1.</li>
+    <li>Escala de texto 200 %: «10/10» mide como mucho 56dp y nunca se corta; el título se ajusta en varias líneas a su izquierda.</li>
+  </ul>
+  <h3>Estados del control</h3>
+  <div class="states">
+    <div class="state">
+      <span class="flabel">Puntuación</span>
+      <p class="readout" aria-hidden="true"><span class="big" style="color:var(--onv)">—</span><span class="of">/10</span></p>
+      <p class="m">Libro nuevo, sin puntuar: toca o desliza para elegir del 1 al 10.</p>
+    </div>
+    <div class="state">
+      <span class="flabel">Puntuación</span>
+      <p class="errtext">Elige una puntuación del 1 al 10 para guardar.</p>
+    </div>
+  </div>
+</section>
+
+<p class="cap" id="cap-strip">Vista previa en ambos temas</p>
+<section class="strip" aria-labelledby="cap-strip">
+  <div>
+    <h3>Oscuro (tema actual)</h3>
+    <div class="mini"><span>Cien años de soledad</span><span class="score" role="img" aria-label="Puntuación 10 de 10" style="padding:0;min-width:0"><b aria-hidden="true">10</b><span aria-hidden="true">/10</span></span></div>
+    <div class="mini"><span>Nada</span><span class="score" role="img" aria-label="Puntuación 7 de 10" style="padding:0;min-width:0"><b aria-hidden="true">7</b><span aria-hidden="true">/10</span></span></div>
+    <div class="mini"><span>La casa de los espíritus</span><span class="score" role="img" aria-label="Puntuación 3 de 10" style="padding:0;min-width:0"><b aria-hidden="true">3</b><span aria-hidden="true">/10</span></span></div>
+  </div>
+  <div class="light">
+    <h3>Claro (hipotético)</h3>
+    <div class="mini"><span>Cien años de soledad</span><span class="score" role="img" aria-label="Puntuación 10 de 10" style="padding:0;min-width:0"><b aria-hidden="true">10</b><span aria-hidden="true">/10</span></span></div>
+    <div class="mini"><span>Nada</span><span class="score" role="img" aria-label="Puntuación 7 de 10" style="padding:0;min-width:0"><b aria-hidden="true">7</b><span aria-hidden="true">/10</span></span></div>
+    <div class="mini"><span>La casa de los espíritus</span><span class="score" role="img" aria-label="Puntuación 3 de 10" style="padding:0;min-width:0"><b aria-hidden="true">3</b><span aria-hidden="true">/10</span></span></div>
+  </div>
+</section>
+</main>
+
+<script>
+(function(){
+  var s=document.getElementById('rating'),big=document.getElementById('big'),sl=document.getElementById('sl');
+  var marks=document.getElementById('marks'),scale=document.getElementById('scale'),m=[],n=[];
+  for(var i=0;i<10;i++){
+    var a=document.createElement('span');a.className='stop mark';a.style.setProperty('--i',i);marks.appendChild(a);m.push(a);
+    var b=document.createElement('span');b.className='stop';b.style.setProperty('--i',i);b.textContent=i+1;scale.appendChild(b);n.push(b);
+  }
+  function setR(v){s.setAttribute('aria-valuetext',v+' de 10');big.textContent=v;sl.style.setProperty('--v',v);
+    m.forEach(function(e,i){e.classList.toggle('on',i+1<=v)});n.forEach(function(e,i){e.classList.toggle('cur',i+1===v)});}
+  s.addEventListener('input',function(){setR(+s.value)});setR(+s.value);
+
+  var rows=[].slice.call(document.querySelectorAll('#books > li')),count=document.getElementById('count'),empty=document.getElementById('empty');
+  var minv=document.getElementById('minv'),dec=document.getElementById('dec'),inc=document.getElementById('inc'),reset=document.getElementById('reset'),min=6;
+  function apply(){var k=0;rows.forEach(function(r){var ok=+r.dataset.rating>=min;r.hidden=!ok;if(ok)k++;});
+    minv.textContent=min;dec.disabled=min<=1;inc.disabled=min>=10;reset.disabled=min<=1;
+    count.textContent=min<=1?rows.length+' libros':k+' de '+rows.length+' libros con '+min+' o más';empty.hidden=k>0;}
+  dec.addEventListener('click',function(){if(min>1){min--;apply();}});
+  inc.addEventListener('click',function(){if(min<10){min++;apply();}});
+  reset.addEventListener('click',function(){min=1;apply();});
+  apply();
+})();
+</script>
+</body>
+</html>
