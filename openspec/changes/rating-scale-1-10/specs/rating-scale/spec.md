@@ -54,7 +54,7 @@ The badge MUST expose a single accessibility description: "Rating N of 10" for a
 - THEN it announces "Not rated"
 
 ### Requirement: Stepped Slider Input
-The edit screen MUST set the rating with a stepped slider from 1 to 10 in steps of 1 and a large readout of the value (S2: "a numeric selector (stepped slider 1–10 with a large readout) sets the value and TalkBack announces \"7 of 10\""). The slider MUST announce its value as "N of 10". The readout MUST show the number followed by "/10" in the badge style of its band and MUST NOT be announced separately from the slider. Every value the slider produces MUST be an integer 1..10.
+The edit screen MUST set the rating with a stepped slider from 1 to 10 in steps of 1 and a large readout of the value, with the decorative range labels "1–4", "5–7" and "8–10" under the track in their band colors (hidden from TalkBack); the list screen MUST NOT show a band legend (user decision, 2026-12-09) (S2: "a numeric selector (stepped slider 1–10 with a large readout) sets the value and TalkBack announces \"7 of 10\""). The slider MUST announce its value as "N of 10". The readout MUST show the number followed by "/10" in the badge style of its band and MUST NOT be announced separately from the slider. Every value the slider produces MUST be an integer 1..10.
 
 #### Scenario: Set a value
 - GIVEN the edit screen

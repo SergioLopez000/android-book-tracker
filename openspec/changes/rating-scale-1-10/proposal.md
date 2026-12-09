@@ -86,7 +86,7 @@ Revert the slice PRs in reverse order. If PR2 is reverted after the rules were d
 
 ## Open Questions
 
-1. Design 02 shows a band legend ("1–4 · 5–7 · 8–10 · — not rated") on the list and band labels under the slider. Not in S1–S9/L7. Include it (decorative, no semantics) or leave it out? Specs do not require it.
+1. Resolved (user, 2026-12-09): "no añadas el band legend". No band legend on the list; keep the decorative range labels "1–4 / 5–7 / 8–10" under the slider (rating-scale Stepped Slider Input, task 1.4.1).
 2. Resolved (user, 2026-12-09): include the count line ("5 books", "3 of 5 books rated 5+") as a polite live region, in slice 3 (BL Filter by Minimum Rating, scenario Count line).
 3. No sort control is rendered today, so "sort by rating" is reachable only through the ViewModel. Add a sort control in this change or keep it out of scope (current proposal)?
 4. `book-library` says sorts are "ascending or descending" but `BookSort` has only descending orders. This change defines rating sort as highest first only; confirm the ascending wording can stay as is (untouched) for date.

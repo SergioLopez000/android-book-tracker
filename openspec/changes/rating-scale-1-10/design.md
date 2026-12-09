@@ -69,5 +69,5 @@ No data migration (S9). The rules and the app must reach dev together: merge PR2
 
 ## Open Questions
 
-- Band legend, filter count line, and a sort control: see `proposal.md` Open Questions 1–3. Not part of this design unless approved.
+- Band legend: not included (user). Range labels under the slider: included, decorative. Filter count line: included in slice 3 (user). Sort control: out of scope (see `proposal.md` Open Question 3, and #16).
 - D7 fallback (press observer) is needed only if the RED test shows the first tap at stop 1 does not fire `onValueChange`.
