@@ -1,4 +1,4 @@
-# Runs the app unit tests, the Firestore rules tests, the Cloud Functions unit tests, the non-gating Appium e2e suite on an
+# Runs the app unit tests, the Firestore rules tests, the Cloud Functions unit and emulator tests, the non-gating Appium e2e suite on an
 # emulator and the secret scan on every pull request and dev push, then publishes Allure and Kover
 # reports to gh-pages. The server module is frozen (#91), see README. Quality
 # checks (lint, format, detekt, shell, workflows, commit messages) run ONLY
@@ -197,9 +197,10 @@ jobs:
         working-directory: firebase
         run: node_modules/.bin/firebase emulators:exec --only firestore --project demo-libros "npm test"
 
-  # Gating: runs the Cloud Functions unit tests on every trigger, with no path filter, so a broken
-  # callable fails ci-gate. Read-only and secret-free: handlers are tested with injected fakes and
-  # never reach the real Books API.
+  # Gating: runs the Cloud Functions unit tests, then the limiter and deletion tests against the
+  # Firestore emulator (JDK 21), on every trigger, with no path filter, so a broken callable fails
+  # ci-gate. Read-only and secret-free: handlers are tested with injected fakes, the emulator uses
+  # the demo project id, and nothing reaches the real Books API.
   functions-tests:
     name: functions-tests
     permissions:
@@ -222,6 +223,9 @@ jobs:
       - name: Run the functions unit tests
         working-directory: functions
         run: npm test
+      - name: Run the functions emulator tests
+        working-directory: functions
+        run: node_modules/.bin/firebase emulators:exec --only firestore --project demo-libros "npm run test:emulator"
 
   report:
     name: report

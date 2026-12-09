@@ -5,6 +5,8 @@ module.exports = Object.freeze({
   REGION: "europe-southwest1",
   RATE_LIMIT_MAX_CALLS: 60,
   RATE_LIMIT_WINDOW_SECONDS: 3600,
+  // Extra time a rate-limit record lives after its window ends before the TTL backstop removes it.
+  RATE_LIMIT_RETENTION_SECONDS: 86400,
   QUERY_MIN_LENGTH: 2,
   QUERY_MAX_LENGTH: 200,
   MAX_RESULTS: 20,
