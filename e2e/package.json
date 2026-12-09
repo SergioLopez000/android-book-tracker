@@ -27,5 +27,17 @@
     "expect-webdriverio": "8.1.0",
     "typescript": "7.0.2",
     "webdriverio": "10.2.0"
+  },
+  "overrides": {
+    "mocha": {
+      "glob": "^14.0.6",
+      "minimatch": "^11.0.8"
+    },
+    "@appium/support": {
+      "glob": "^14.0.6"
+    },
+    "readdir-glob": {
+      "minimatch": "^11.0.8"
+    }
   }
 }
