@@ -13,5 +13,16 @@
     "@firebase/rules-unit-testing": "6.0.0",
     "firebase": "13.4.0",
     "firebase-tools": "15.38.1"
+  },
+  "overrides": {
+    "@firebase/firestore": {
+      "@grpc/grpc-js": "^1.13.6"
+    },
+    "firebase-tools": {
+      "tar": "^8.0.2"
+    },
+    "gaxios": {
+      "uuid": "^11.1.1"
+    }
   }
 }
