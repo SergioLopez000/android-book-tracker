@@ -139,6 +139,12 @@ service cloud.firestore {
       allow delete: if isMember(resource.data.listId);
     }
 
+    // Metadata rate-limit records are server-only (Admin SDK bypasses the rules): no client access,
+    // not even the owner. Explicit so a future broad match cannot open it.
+    match /metadataRateLimits/{uid} {
+      allow read, write: if false;
+    }
+
     // Everything else is denied, including any other path under users/{uid}.
     match /{document=**} {
       allow read, write: if false;
