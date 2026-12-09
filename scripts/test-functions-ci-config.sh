@@ -54,6 +54,9 @@ evaluate() {
   has "$fn" 'cache-dependency-path: functions/package-lock.json' || echo "functions-tests caches by the functions lockfile"
   has "$fn" 'npm ci --ignore-scripts' || echo "functions-tests installs with npm ci --ignore-scripts"
   has "$fn" 'npm test' || echo "functions-tests runs npm test"
+  has "$fn" 'run: node_modules/.bin/firebase emulators:exec --only firestore --project demo-libros "npm run test:emulator"' \
+    || echo "functions-tests runs the emulator tests with the functions firebase-tools"
+  has_re "$fn" 'java-version: "21"$' || echo "functions-tests sets up JDK 21"
   has_re "$fn" 'working-directory: functions$' || echo "functions-tests runs from the functions directory"
   has "$gate_needs" 'functions-tests' || echo "ci-gate needs functions-tests"
   has "$gate_needs" 'unit-tests' || echo "ci-gate still needs unit-tests"
@@ -94,6 +97,10 @@ jobs:
       contents: read
     runs-on: ubuntu-24.04
     steps:
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "21"
       - uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
@@ -105,6 +112,9 @@ jobs:
       - name: Test
         working-directory: functions
         run: npm test
+      - name: Emulator tests
+        working-directory: functions
+        run: node_modules/.bin/firebase emulators:exec --only firestore --project demo-libros "npm run test:emulator"
   ci-gate:
     name: ci-gate
     needs: [unit-tests, secret-scan, rules-tests, functions-tests]
@@ -177,26 +187,26 @@ run_case "fixture: compliant files pass" pass "$CI_PASS" "$DEPENDABOT_PASS" "$LE
 violate_ci "functions-tests job exists" "  functions-tests:" "  other-tests:"
 violate_ci "functions-tests runs on ubuntu-24.04" "    runs-on: ubuntu-24.04
     steps:
-      - uses: actions/setup-node" "    runs-on: ubuntu-latest
+      - uses: actions/setup-java" "    runs-on: ubuntu-latest
     steps:
-      - uses: actions/setup-node"
+      - uses: actions/setup-java"
 violate_ci "functions-tests has no needs" "    permissions:
       contents: read
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/setup-node" "    needs: [unit-tests]
+      - uses: actions/setup-java" "    needs: [unit-tests]
     permissions:
       contents: read
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/setup-node"
+      - uses: actions/setup-java"
 violate_ci "functions-tests permissions are contents: read only" "      contents: read
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/setup-node" "      contents: write
+      - uses: actions/setup-java" "      contents: write
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/setup-node"
+      - uses: actions/setup-java"
 # shellcheck disable=SC2016  # the secrets expression must stay literal in the fixture
 violate_ci "functions-tests uses no secrets" "run: npm test" 'run: npm test --token ${{ secrets.X }}'
 violate_ci "workflow triggers have no path filters" "  pull_request:" "  pull_request:
@@ -206,6 +216,13 @@ violate_ci "functions-tests caches by the functions lockfile" "functions/package
 violate_ci "functions-tests installs with npm ci --ignore-scripts" "npm ci --ignore-scripts" "npm ci"
 violate_ci "functions-tests runs npm test" "run: npm test" "run: npm run lint"
 violate_ci "functions-tests runs from the functions directory" "working-directory: functions" "working-directory: ."
+violate_ci "functions-tests runs the emulator tests with the functions firebase-tools" \
+  'run: node_modules/.bin/firebase emulators:exec' 'run: npx firebase emulators:exec'
+violate_ci "functions-tests runs the emulator tests with the functions firebase-tools" \
+  '"npm run test:emulator"' '"npm test"'
+violate_ci "functions-tests runs the emulator tests with the functions firebase-tools" \
+  '--project demo-libros' '--project libros-prod'
+violate_ci "functions-tests sets up JDK 21" 'java-version: "21"' 'java-version: "17"'
 violate_ci "ci-gate needs functions-tests" ", functions-tests]" "]"
 violate_ci "ci-gate still needs unit-tests" "[unit-tests, " "["
 violate_ci "ci-gate still needs secret-scan" "secret-scan, " ""

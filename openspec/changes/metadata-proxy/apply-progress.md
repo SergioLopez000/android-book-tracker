@@ -31,3 +31,42 @@ Mode: Strict TDD. Branch chore/29-metadata-proxy-functions-core. Nothing committ
 - Handler throws typed `ProxyError`; `index.js` converts to `HttpsError` with the same closed code.
 - Added `src/errors.js` (closed code set, fixed messages), not listed in the task files.
 - Review budget: about 958 changed lines excluding the lockfile (over 800). Suggested split per tasks.md forecast: PR1b = ci.yml + config script + lefthook + dependabot (~305 lines).
+
+## Slice 1: merged
+
+PR1 split into #163 (`feat(functions): …`, bec530d8) and #164 (`ci: …`, c4be9f09), both squash-merged into `dev` after #162 (plan, c8ffba95).
+
+## Slice 2 (PR2): tasks 2.1.1 to 2.6.2 complete. 2.7.x are [USER] deploy steps, not done.
+
+Mode: Strict TDD. Branch `feat/29-metadata-proxy-rate-limit`.
+
+### TDD Cycle Evidence
+
+| Task group | RED | GREEN | Triangulate / refactor |
+|---|---|---|---|
+| 2.1 decide | `Cannot find module '../../src/limiter'` | unit 56/56 (with 2.3) | boundary exactly at window end, clock skew inside window, malformed state as no state, injected limits |
+| 2.2 limiter (emulator) | `Cannot find module '../../src/limiter'` | emulator 10/10 (with 2.3) | denied call does not write; 12 concurrent calls vs max 5 allow exactly 5; a non-transactional variant lets 12/12 through (mutation probe) |
+| 2.3 deletion trigger | `Cannot find module '../../src/deletion'`; options keys assertion fails | unit + emulator green | missing record, idempotent rerun, other uid untouched; endpoint gcfv1, region europe-southwest1, `user.delete` |
+| 2.4 rules | catch-all already denies the 10 deny cases; explicit-rule and relaxed-copy checks fail (meaningful RED) | new file 16/16, whole rules suite 143/143 (was 127) | weakened rule (owner allow) makes the suite fail; rule removed, extra owner get match, broad read: all fail |
+| 2.5.1 TTL | n/a (config) | firebase-tools `validateSpec` ok; emulator starts with it | deploy dry-run not run (needs credentials): open question stays with [USER] 2.7.5 |
+| 2.5.2 CI emulator step | config script on real ci.yml: `FAIL: functions-tests runs the emulator tests with the functions firebase-tools`, exit 1 | exit 0 | 4 fail fixtures (npx, `npm test`, other project, JDK 17) |
+
+### Work Unit Evidence
+
+| Evidence | Value |
+|---|---|
+| Focused commands | `cd functions && npm test` 56/56; `firebase emulators:exec --only firestore --project demo-libros "npm run test:emulator"` 10/10; `cd firebase && … "npm test"` 143/143; `test-functions-ci-config.sh`, `test-rules-ci-config.sh`, `test-e2e-ci-config.sh`, `actionlint`, `shellcheck scripts/*.sh`: exit 0 |
+| Runtime note | firebase-tools 15.37.0 needs JDK 21; locally run with Homebrew `openjdk@21` on PATH (CI uses JDK 21) |
+| Independent verify | gentle-ai-verify: S1–S6 pass, no blocking findings |
+| Rollback boundary | each of the three commits reverts independently; reverting the limiter commit restores the no-op seam |
+
+### Deviations
+- `decide(state, now, limits)` returns `{ allowed, state }`; `expiresAt` is computed in ms and written as a Firestore `Timestamp` so TTL can act on it.
+- Retention margin is the named constant `RATE_LIMIT_RETENTION_SECONDS = 86400` in `config.js`, read by `decide`.
+- TTL override carries `indexes: []` (firebase-tools requires the key; it disables single-field indexing on `expiresAt`, as recommended for TTL fields).
+- Emulator tests share `functions/tests/emulator/helpers.js`, which refuses to run without `FIRESTORE_EMULATOR_HOST`.
+
+### Follow-ups (non-blocking, from verify)
+- A burst of 40 concurrent calls for one uid on the emulator returns `ABORTED: Transaction lock timeout` for some calls (mapped to `internal`; the limit is never exceeded). 30 or fewer are fine. Production behaviour unverified.
+- `decide` allows the first call when `maxCalls` is 0 (unreachable with the configured 60).
+- `test-functions-ci-config.sh` matches text anywhere in the job, so a commented-out emulator line would still pass.
