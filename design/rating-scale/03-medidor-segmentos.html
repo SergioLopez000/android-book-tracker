@@ -1,0 +1,303 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=412, initial-scale=1">
+<title>Puntuación 1–10 · Dirección 3: medidor de 10 segmentos</title>
+<style>
+/* Tokens: app/src/main/java/com/librosleidos/ui/theme/Color.kt (DarkColorScheme: primary Purple80 #D0BCFF,
+   secondary PurpleGrey80 #CCC2DC, tertiary Pink80 #EFB8C8); every other role is the Material 3 dark default
+   because Color.kt does not override it. .light = hypothetical light scheme from the unused Purple40/PurpleGrey40
+   constants in Color.kt plus M3 light defaults (the app ships dark-only, Theme.kt D12). */
+:root{--bg:#141218;--on:#E6E0E9;--onv:#CAC4D0;--pri:#D0BCFF;--onpri:#381E72;--pc:#4F378B;--onpc:#EADDFF;--sc:#4A4458;--onsc:#E8DEF8;--c:#211F26;--ch:#2B2930;--outline:#938F99;--ov:#49454F;--err:#F2B8B5;--canvas:#0B0A0E;
+--font:Roboto,system-ui,-apple-system,"Segoe UI",Helvetica,Arial,sans-serif}
+.light{--bg:#FEF7FF;--on:#1D1B20;--onv:#49454F;--pri:#6650A4;--onpri:#FFFFFF;--pc:#EADDFF;--onpc:#4F378B;--sc:#E8DEF8;--onsc:#4A4458;--c:#F3EDF7;--ch:#ECE6F0;--outline:#79747E;--ov:#CAC4D0;--err:#B3261E}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{margin:0;background:var(--canvas)}
+body{width:412px;font-family:var(--font);color:var(--on);-webkit-font-smoothing:antialiased;font-variant-numeric:tabular-nums}
+button,input,output{font-family:inherit}
+:focus-visible{outline:3px solid var(--pri);outline-offset:2px}
+.board-head{padding:20px 16px 12px;color:#E6E0E9}
+.board-head .k{margin:0;font-size:12px;line-height:16px;letter-spacing:.4px;color:#CAC4D0}
+.board-head h1{margin:4px 0 8px;font-size:22px;line-height:28px;font-weight:500}
+.board-head p{margin:0;font-size:14px;line-height:20px;color:#CAC4D0}
+.cap{margin:0;padding:20px 16px 8px;font-size:12px;line-height:16px;color:#CAC4D0}
+.screen{background:var(--bg);color:var(--on);min-height:915px}
+.screen.short{min-height:0;padding-bottom:16px}
+.status{height:28px;padding:0 20px;display:flex;justify-content:space-between;align-items:center;font-size:12px;color:var(--onv)}
+.appbar{min-height:64px;display:flex;align-items:center;gap:4px;padding:0 4px}
+.appbar h2{flex:1;margin:0 0 0 12px;font-size:22px;line-height:28px;font-weight:400}
+.appbar.back h2{margin-left:0}
+.icon{width:24px;height:24px;fill:currentColor}
+.iconbtn{width:48px;height:48px;border:0;border-radius:24px;background:transparent;color:var(--onv);display:inline-grid;place-items:center;cursor:pointer;padding:0}
+.iconbtn:disabled{opacity:.38;cursor:default}
+.textbtn{min-height:48px;padding:0 12px;border:0;border-radius:24px;background:transparent;color:var(--pri);font-size:14px;line-height:20px;font-weight:500;letter-spacing:.1px;cursor:pointer}
+.textbtn:disabled{color:var(--on);opacity:.38;cursor:default}
+.filledbtn{min-height:48px;padding:0 24px;border:0;border-radius:24px;background:var(--pri);color:var(--onpri);font-size:14px;font-weight:500;letter-spacing:.1px;cursor:pointer}
+.seg{display:flex;margin:0 16px;border:1px solid var(--outline);border-radius:24px;overflow:hidden}
+.seg button{flex:1;min-height:48px;border:0;background:transparent;color:var(--on);font-size:14px;font-weight:500;cursor:pointer}
+.seg button+button{border-left:1px solid var(--outline)}
+.seg button[aria-pressed=true]{background:var(--sc);color:var(--onsc)}
+.flabel{font-size:14px;line-height:20px;font-weight:500;letter-spacing:.1px;color:var(--on)}
+.count{margin:0;padding:4px 16px 8px;font-size:12px;line-height:16px;letter-spacing:.4px;color:var(--onv)}
+.list{list-style:none;margin:0;padding:0;border-top:1px solid var(--ov)}
+.row{display:grid;grid-template-columns:48px 1fr;column-gap:16px;padding:12px 16px 0;border-bottom:1px solid var(--ov)}
+.cover{width:48px;height:72px;border-radius:4px;display:flex;align-items:flex-end;padding:4px;color:#fff;font:italic 9px/11px Georgia,"Times New Roman",serif;overflow:hidden}
+.t{display:block;color:var(--on);text-decoration:none;font-size:16px;line-height:24px;font-weight:500;letter-spacing:.15px}
+.t:hover{text-decoration:underline}
+.a{margin:0;font-size:14px;line-height:20px;letter-spacing:.25px;color:var(--onv)}
+.m{margin:0;font-size:12px;line-height:16px;letter-spacing:.4px;color:var(--onv)}
+.row .textbtn{margin-left:-12px}
+.empty{margin:0;padding:32px 16px;font-size:14px;line-height:20px;color:var(--onv)}
+.form{padding:8px 16px 24px;display:flex;flex-direction:column;gap:16px}
+.field{position:relative}
+.field label{position:absolute;left:12px;top:-8px;padding:0 4px;background:var(--bg);font-size:12px;line-height:16px;color:var(--onv)}
+.field input{width:100%;height:56px;padding:0 16px;border:1px solid var(--outline);border-radius:4px;background:transparent;color:var(--on);font-size:16px}
+.field input:focus-visible{outline:none;border:2px solid var(--pri);padding:0 15px}
+.searchrow{display:flex;gap:8px;align-items:center}
+.searchrow .field{flex:1}
+.bigcover{width:96px;height:144px;border-radius:8px;display:flex;align-items:flex-end;padding:8px;color:#fff;font:italic 14px/16px Georgia,"Times New Roman",serif}
+.actions{display:flex;justify-content:flex-end;gap:8px;padding-top:8px}
+.slider{position:relative;height:48px;--v:7}
+.slider input{position:relative;z-index:3;-webkit-appearance:none;appearance:none;display:block;width:100%;height:48px;margin:0;background:transparent;cursor:pointer}
+.slider input:focus-visible{outline:none}
+.slider input::-webkit-slider-runnable-track{height:48px;background:transparent}
+.slider input::-moz-range-track{height:48px;background:transparent}
+.slider input::-webkit-slider-thumb{-webkit-appearance:none;width:36px;height:48px;border:0;background:var(--knob)}
+.slider input::-moz-range-thumb{width:36px;height:48px;border:0;border-radius:0;background:var(--knob)}
+.slider input:focus-visible::-webkit-slider-thumb{background:var(--knob-focus)}
+.slider input:focus-visible::-moz-range-thumb{background:var(--knob-focus)}
+.stop{position:absolute;left:calc(18px + (100% - 36px) * var(--i) / 9)}
+.notes{background:var(--c);color:var(--on);padding:16px}
+.notes h2{margin:0 0 8px;font-size:16px;line-height:24px;font-weight:500}
+.notes h3{margin:16px 0 4px;font-size:14px;line-height:20px;font-weight:500}
+.notes ul{margin:0;padding-left:18px;font-size:14px;line-height:20px;color:var(--onv)}
+.notes li{margin:4px 0}
+.notes code{font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace;font-size:12px;color:var(--on)}
+.states{display:grid;gap:12px;margin-top:8px}
+.state{background:var(--bg);border-radius:12px;padding:12px 16px}
+.errtext{margin:4px 0 0;font-size:12px;line-height:16px;color:var(--err)}
+.strip{display:grid;grid-template-columns:1fr 1fr}
+.strip>div{background:var(--bg);color:var(--on);padding:12px}
+.strip h3{margin:0 0 8px;font-size:12px;line-height:16px;font-weight:500;color:var(--onv)}
+.mini{padding:8px 0;border-bottom:1px solid var(--ov);font-size:14px;line-height:20px}
+.mini:last-child{border-bottom:0}
+
+/* ===== Direction 3: 10-segment meter with the number beside it ===== */
+.meter{display:flex;align-items:center;gap:8px;margin:4px 0 2px}
+.segs{display:flex;gap:3px}
+.segs i{display:block;width:8px;height:12px;border-radius:2px;border:1.5px solid var(--outline)}
+.segs i.f{background:var(--pri);border-color:var(--pri)}
+.num b{font-size:16px;line-height:24px;font-weight:500;color:var(--on)}
+.num span{font-size:12px;line-height:16px;color:var(--onv)}
+.rate-head{display:flex;justify-content:space-between;align-items:flex-end}
+.readout{margin:0;display:flex;align-items:baseline;gap:4px}
+.readout .big{font-size:57px;line-height:64px;font-weight:400;letter-spacing:-.25px}
+.readout .of{font-size:22px;line-height:28px;color:var(--onv)}
+/* segments are the track: segment i is centred on stop i (18px + (W-36px)*i/9) */
+.sg{position:absolute;top:16px;height:16px;border-radius:4px;border:1.5px solid var(--outline);
+  left:calc(18px + (100% - 36px) * var(--i) / 9 - (100% - 36px) / 18 + 3px);width:calc((100% - 36px) / 9 - 6px)}
+.sg.f{background:var(--pri);border-color:var(--pri)}
+.slider{--knob:linear-gradient(var(--on),var(--on)) center/4px 44px no-repeat,linear-gradient(var(--bg),var(--bg)) center/10px 48px no-repeat;
+  --knob-focus:linear-gradient(var(--pri),var(--pri)) center/6px 48px no-repeat,linear-gradient(var(--bg),var(--bg)) center/14px 48px no-repeat}
+.ends{display:flex;justify-content:space-between;padding:0 12px;font-size:12px;line-height:16px;color:var(--onv)}
+.slider.compact .sg{top:20px;height:8px;border-radius:2px}
+.filter{padding:12px 16px 0}
+.filter-head{display:flex;align-items:center;gap:8px}
+.filter-head .flabel{flex:1}
+.filter-head output{font-size:14px;line-height:20px;font-weight:500;color:var(--pri)}
+.filter-head .textbtn{margin-right:-12px}
+</style>
+</head>
+<body>
+<header class="board-head">
+  <p class="k">Rincón de Lectura, issue #9, dirección 3 de 3</p>
+  <h1>Medidor de 10 segmentos</h1>
+  <p>Diez segmentos llenos hasta la nota, con la cifra al lado; en edición los segmentos son el propio carril del deslizador. Es la forma más legible de un vistazo y la misma figura para ver, puntuar y filtrar; ocupa unos 140dp por fila y añade ruido visual en listas largas.</p>
+</header>
+
+<main>
+<p class="cap" id="cap-list">Pantalla 1 · Lista de libros con filtro de puntuación mínima (tema oscuro actual)</p>
+<section class="screen" aria-labelledby="cap-list">
+  <div class="status" aria-hidden="true"><span>9:41</span><span>5G 82 %</span></div>
+  <div class="appbar">
+    <h2>Mis libros</h2>
+    <button class="textbtn" type="button">Añadir libro</button>
+  </div>
+  <div class="seg" role="group" aria-label="Periodo">
+    <button type="button" aria-pressed="false">Último mes</button>
+    <button type="button" aria-pressed="false">Último año</button>
+    <button type="button" aria-pressed="true">Todo</button>
+  </div>
+  <div class="filter">
+    <div class="filter-head">
+      <span class="flabel" id="minl">Puntuación mínima</span>
+      <output id="minv" aria-hidden="true">6 o más</output>
+      <button class="textbtn" type="button" id="reset">Quitar filtro</button>
+    </div>
+    <div class="slider compact" id="fsl">
+      <div aria-hidden="true" id="fsegs"></div>
+      <input type="range" id="minr" min="1" max="10" step="1" value="6" aria-labelledby="minl" aria-valuetext="6 o más">
+    </div>
+  </div>
+  <p class="count" id="count" aria-live="polite">4 de 5 libros con 6 o más</p>
+  <ul class="list" id="books">
+    <li class="row" data-rating="10">
+      <div class="cover" role="img" aria-label="Portada de Cien años de soledad" style="background:#2F5D50"><span aria-hidden="true">Cien años de soledad</span></div>
+      <div><a class="t" href="#">Cien años de soledad</a><p class="a">Gabriel García Márquez</p>
+        <p class="meter" role="img" aria-label="Puntuación 10 de 10"><span class="segs" data-v="10" aria-hidden="true"></span><span class="num" aria-hidden="true"><b>10</b><span>/10</span></span></p>
+        <p class="m">Terminado el 2 mar 2025</p><button class="textbtn" type="button" aria-label="Quitar Cien años de soledad">Quitar</button></div>
+    </li>
+    <li class="row" data-rating="9">
+      <div class="cover" role="img" aria-label="Portada de Patria" style="background:#8A2F2A"><span aria-hidden="true">Patria</span></div>
+      <div><a class="t" href="#">Patria</a><p class="a">Fernando Aramburu</p>
+        <p class="meter" role="img" aria-label="Puntuación 9 de 10"><span class="segs" data-v="9" aria-hidden="true"></span><span class="num" aria-hidden="true"><b>9</b><span>/10</span></span></p>
+        <p class="m">Terminado el 14 feb 2025</p><button class="textbtn" type="button" aria-label="Quitar Patria">Quitar</button></div>
+    </li>
+    <li class="row" data-rating="7">
+      <div class="cover" role="img" aria-label="Portada de Nada" style="background:#6B5A2E"><span aria-hidden="true">Nada</span></div>
+      <div><a class="t" href="#">Nada</a><p class="a">Carmen Laforet</p>
+        <p class="meter" role="img" aria-label="Puntuación 7 de 10"><span class="segs" data-v="7" aria-hidden="true"></span><span class="num" aria-hidden="true"><b>7</b><span>/10</span></span></p>
+        <p class="m">Terminado el 30 ene 2025</p><button class="textbtn" type="button" aria-label="Quitar Nada">Quitar</button></div>
+    </li>
+    <li class="row" data-rating="6">
+      <div class="cover" role="img" aria-label="Portada de Mandíbula" style="background:#2E3F6B"><span aria-hidden="true">Mandíbula</span></div>
+      <div><a class="t" href="#">Mandíbula</a><p class="a">Mónica Ojeda</p>
+        <p class="meter" role="img" aria-label="Puntuación 6 de 10"><span class="segs" data-v="6" aria-hidden="true"></span><span class="num" aria-hidden="true"><b>6</b><span>/10</span></span></p>
+        <p class="m">Terminado el 11 ene 2025</p><button class="textbtn" type="button" aria-label="Quitar Mandíbula">Quitar</button></div>
+    </li>
+    <li class="row" data-rating="3">
+      <div class="cover" role="img" aria-label="Portada de La casa de los espíritus" style="background:#5A2E55"><span aria-hidden="true">La casa de los espíritus</span></div>
+      <div><a class="t" href="#">La casa de los espíritus</a><p class="a">Isabel Allende</p>
+        <p class="meter" role="img" aria-label="Puntuación 3 de 10"><span class="segs" data-v="3" aria-hidden="true"></span><span class="num" aria-hidden="true"><b>3</b><span>/10</span></span></p>
+        <p class="m">Terminado el 20 dic 2024</p><button class="textbtn" type="button" aria-label="Quitar La casa de los espíritus">Quitar</button></div>
+    </li>
+  </ul>
+  <p class="empty" id="empty" hidden>Ningún libro tiene esa puntuación o más. Baja la puntuación mínima o quita el filtro.</p>
+</section>
+
+<p class="cap" id="cap-edit">Pantalla 2 · Editar libro: deslizador por pasos 1–10 con lectura grande</p>
+<section class="screen" aria-labelledby="cap-edit">
+  <div class="status" aria-hidden="true"><span>9:41</span><span>5G 82 %</span></div>
+  <div class="appbar back">
+    <button class="iconbtn" type="button" aria-label="Volver"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z"/></svg></button>
+    <h2>Editar libro</h2>
+  </div>
+  <form class="form" onsubmit="return false">
+    <div class="searchrow">
+      <div class="field"><label for="q">Buscar por título</label><input id="q" value=""></div>
+      <button class="filledbtn" type="button">Buscar</button>
+    </div>
+    <div class="bigcover" role="img" aria-label="Portada de Nada" style="background:#6B5A2E"><span aria-hidden="true">Nada</span></div>
+    <div class="field"><label for="ti">Título</label><input id="ti" value="Nada"></div>
+    <div class="field"><label for="au">Autor</label><input id="au" value="Carmen Laforet"></div>
+
+    <div class="rate">
+      <div class="rate-head">
+        <span class="flabel" id="rl">Puntuación</span>
+        <p class="readout" aria-hidden="true"><span class="big" id="big">7</span><span class="of">/10</span></p>
+      </div>
+      <div class="slider" id="sl">
+        <div aria-hidden="true" id="segs"></div>
+        <input type="range" id="rating" min="1" max="10" step="1" value="7" aria-labelledby="rl" aria-valuetext="7 de 10">
+      </div>
+      <div class="ends" aria-hidden="true"><span>1</span><span>10</span></div>
+    </div>
+
+    <div class="field"><label for="co">Comentario</label><input id="co" value="Barcelona de posguerra, asfixiante y luminosa."></div>
+    <div class="actions">
+      <button class="textbtn" type="button">Cancelar</button>
+      <button class="filledbtn" type="submit">Guardar</button>
+    </div>
+  </form>
+</section>
+
+<p class="cap" id="cap-det">Pantalla 3 · Detalle de lista compartida (misma visualización)</p>
+<section class="screen short" aria-labelledby="cap-det">
+  <div class="appbar back">
+    <button class="iconbtn" type="button" aria-label="Volver"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z"/></svg></button>
+    <h2>Club de lectura de los jueves</h2>
+  </div>
+  <ul class="list">
+    <li class="row" style="grid-template-columns:1fr;padding-bottom:12px">
+      <div><a class="t" href="#">Nada</a><p class="a">Carmen Laforet</p>
+        <p class="meter" role="img" aria-label="Puntuación 7 de 10"><span class="segs" data-v="7" aria-hidden="true"></span><span class="num" aria-hidden="true"><b>7</b><span>/10</span></span></p></div>
+    </li>
+    <li class="row" style="grid-template-columns:1fr;padding-bottom:12px">
+      <div><a class="t" href="#">Mandíbula</a><p class="a">Mónica Ojeda</p>
+        <p class="meter" role="img" aria-label="Puntuación 6 de 10"><span class="segs" data-v="6" aria-hidden="true"></span><span class="num" aria-hidden="true"><b>6</b><span>/10</span></span></p></div>
+    </li>
+    <li class="row" style="grid-template-columns:1fr;padding-bottom:12px">
+      <div><a class="t" href="#">La casa de los espíritus</a><p class="a">Isabel Allende</p>
+        <p class="meter" role="img" aria-label="Puntuación 3 de 10"><span class="segs" data-v="3" aria-hidden="true"></span><span class="num" aria-hidden="true"><b>3</b><span>/10</span></span></p></div>
+    </li>
+  </ul>
+</section>
+
+<p class="cap" id="cap-a11y">Notas de accesibilidad y estados</p>
+<section class="notes" aria-labelledby="cap-a11y">
+  <h2>Accesibilidad</h2>
+  <ul>
+    <li>Visualización: el medidor y la cifra forman un solo nodo, <code>clearAndSetSemantics { contentDescription = "Puntuación 7 de 10" }</code>; los segmentos son decorativos. Fila fusionada: «Nada, Carmen Laforet, Puntuación 7 de 10, terminado el 30 ene 2025».</li>
+    <li>No depende del color: lleno frente a solo contorno es una diferencia de forma, y la cifra va siempre al lado.</li>
+    <li>Edición: <code>Slider(valueRange = 1f..10f, steps = 8)</code> con pista propia de 10 segmentos y <code>semantics { stateDescription = "7 de 10" }</code> (criterio del issue: «7 of 10»). La lectura grande lleva <code>clearAndSetSemantics {}</code>.</li>
+    <li>Filtro: el mismo deslizador en tamaño compacto; los segmentos llenos son el rango que se muestra (de la mínima al 10). TalkBack: «Puntuación mínima, 6 o más»; en 1 anuncia «Todas». Recuento como región viva educada.</li>
+    <li>Objetivos táctiles: los segmentos (≈ 32dp) no son objetivos sueltos; todo el carril de 48dp de alto es el objetivo del deslizador. «Quitar filtro» y «Quitar» de 48dp.</li>
+    <li>Contraste AA (calculado): segmento lleno #D0BCFF / #141218 = 10,91:1; segmento vacío, contorno #938F99 / #141218 = 5,87:1 (≥ 3:1 gráfico); asa #E6E0E9 = 14,35:1; «/10» #CAC4D0 = 10,91:1. Claro: #6650A4 / #FEF7FF = 6,15:1; #79747E / #FEF7FF = 4,33:1.</li>
+    <li>Escala de texto 200 %: el medidor mantiene su tamaño y la cifra pasa debajo si no cabe; el medidor nunca sustituye a la cifra.</li>
+  </ul>
+  <h3>Estados del control</h3>
+  <div class="states">
+    <div class="state">
+      <div class="rate-head"><span class="flabel">Puntuación</span><p class="readout" aria-hidden="true"><span class="big" style="color:var(--onv)">—</span><span class="of">/10</span></p></div>
+      <p class="meter" aria-hidden="true"><span class="segs" data-v="0"></span></p>
+      <p class="m">Libro nuevo, sin puntuar: los diez segmentos vacíos y sin asa hasta el primer toque.</p>
+    </div>
+    <div class="state">
+      <span class="flabel">Puntuación</span>
+      <p class="errtext">Elige una puntuación del 1 al 10 para guardar.</p>
+    </div>
+  </div>
+</section>
+
+<p class="cap" id="cap-strip">Vista previa en ambos temas</p>
+<section class="strip" aria-labelledby="cap-strip">
+  <div>
+    <h3>Oscuro (tema actual)</h3>
+    <div class="mini"><span>Cien años de soledad</span><p class="meter" role="img" aria-label="Puntuación 10 de 10"><span class="segs" data-v="10" aria-hidden="true"></span><span class="num" aria-hidden="true"><b>10</b></span></p></div>
+    <div class="mini"><span>Nada</span><p class="meter" role="img" aria-label="Puntuación 7 de 10"><span class="segs" data-v="7" aria-hidden="true"></span><span class="num" aria-hidden="true"><b>7</b></span></p></div>
+    <div class="mini"><span>La casa de los espíritus</span><p class="meter" role="img" aria-label="Puntuación 3 de 10"><span class="segs" data-v="3" aria-hidden="true"></span><span class="num" aria-hidden="true"><b>3</b></span></p></div>
+  </div>
+  <div class="light">
+    <h3>Claro (hipotético)</h3>
+    <div class="mini"><span>Cien años de soledad</span><p class="meter" role="img" aria-label="Puntuación 10 de 10"><span class="segs" data-v="10" aria-hidden="true"></span><span class="num" aria-hidden="true"><b>10</b></span></p></div>
+    <div class="mini"><span>Nada</span><p class="meter" role="img" aria-label="Puntuación 7 de 10"><span class="segs" data-v="7" aria-hidden="true"></span><span class="num" aria-hidden="true"><b>7</b></span></p></div>
+    <div class="mini"><span>La casa de los espíritus</span><p class="meter" role="img" aria-label="Puntuación 3 de 10"><span class="segs" data-v="3" aria-hidden="true"></span><span class="num" aria-hidden="true"><b>3</b></span></p></div>
+  </div>
+</section>
+</main>
+
+<script>
+(function(){
+  [].forEach.call(document.querySelectorAll('.segs[data-v]'),function(el){var v=+el.dataset.v;
+    for(var i=1;i<=10;i++){var s=document.createElement('i');if(i<=v)s.className='f';el.appendChild(s);}});
+  function track(host){var a=[];for(var i=0;i<10;i++){var s=document.createElement('span');s.className='sg';s.style.setProperty('--i',i);host.appendChild(s);a.push(s);}return a;}
+
+  var r=document.getElementById('rating'),big=document.getElementById('big'),segs=track(document.getElementById('segs'));
+  function setR(v){r.setAttribute('aria-valuetext',v+' de 10');big.textContent=v;segs.forEach(function(e,i){e.classList.toggle('f',i+1<=v)});}
+  r.addEventListener('input',function(){setR(+r.value)});setR(+r.value);
+
+  var f=document.getElementById('minr'),fsegs=track(document.getElementById('fsegs')),minv=document.getElementById('minv'),reset=document.getElementById('reset');
+  var rows=[].slice.call(document.querySelectorAll('#books > li')),count=document.getElementById('count'),empty=document.getElementById('empty');
+  function apply(min){var k=0,label=min<=1?'Todas':min+' o más';rows.forEach(function(x){var ok=+x.dataset.rating>=min;x.hidden=!ok;if(ok)k++;});
+    f.setAttribute('aria-valuetext',label);minv.textContent=label;reset.disabled=min<=1;
+    fsegs.forEach(function(e,i){e.classList.toggle('f',i+1>=min)});
+    count.textContent=min<=1?rows.length+' libros':k+' de '+rows.length+' libros con '+min+' o más';empty.hidden=k>0;}
+  f.addEventListener('input',function(){apply(+f.value)});
+  reset.addEventListener('click',function(){f.value=1;apply(1);});
+  apply(+f.value);
+})();
+</script>
+</body>
+</html>
