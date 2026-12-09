@@ -1,12 +1,14 @@
 "use strict";
 
 const { onCall, HttpsError } = require("firebase-functions/v2/https");
+const functionsV1 = require("firebase-functions/v1");
 const { initializeApp } = require("firebase-admin/app");
 const { getFirestore } = require("firebase-admin/firestore");
 const { callableOptions, googleBooksKey } = require("./src/options");
 const { createSearchHandler } = require("./src/handler");
 const { createLimiter } = require("./src/limiter");
-const { RATE_LIMIT_MAX_CALLS, RATE_LIMIT_WINDOW_SECONDS } = require("./src/config");
+const { createUserDeletionHandler } = require("./src/deletion");
+const { REGION, RATE_LIMIT_MAX_CALLS, RATE_LIMIT_WINDOW_SECONDS } = require("./src/config");
 
 // Wiring only. The Admin SDK connects lazily, so requiring this module opens no connection.
 const db = getFirestore(initializeApp());
@@ -26,3 +28,8 @@ exports.searchBookMetadata = onCall(callableOptions, async (request) => {
   }
 });
 
+// 2nd gen has no Auth user-deletion trigger, so this one is 1st gen.
+exports.deleteMetadataRateLimit = functionsV1
+  .region(REGION)
+  .auth.user()
+  .onDelete(createUserDeletionHandler({ db }));

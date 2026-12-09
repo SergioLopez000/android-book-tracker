@@ -22,7 +22,7 @@ test("the secret binding names GOOGLE_BOOKS_SERVER_API_KEY", () => {
 
 test("index exports the searchBookMetadata callable with those options and no side effects", () => {
   const index = require("../../index");
-  assert.deepEqual(Object.keys(index), ["searchBookMetadata"]);
+  assert.deepEqual(Object.keys(index).sort(), ["deleteMetadataRateLimit", "searchBookMetadata"]);
   const endpoint = index.searchBookMetadata.__endpoint;
   assert.deepEqual(endpoint.region, ["europe-southwest1"]);
   assert.equal(endpoint.maxInstances, 2);
@@ -30,4 +30,20 @@ test("index exports the searchBookMetadata callable with those options and no si
   assert.equal(endpoint.availableMemoryMb, 256);
   assert.deepEqual(endpoint.secretEnvironmentVariables.map((s) => s.key), ["GOOGLE_BOOKS_SERVER_API_KEY"]);
   assert.equal(endpoint.callableTrigger !== undefined, true);
+});
+
+// The 1st-gen endpoint getter needs a project id; a demo id keeps the test offline.
+test("index exports deleteMetadataRateLimit as a 1st-gen Auth onDelete trigger in europe-southwest1", (t) => {
+  const previous = process.env.GCLOUD_PROJECT;
+  process.env.GCLOUD_PROJECT = "demo-libros";
+  t.after(() => {
+    if (previous === undefined) delete process.env.GCLOUD_PROJECT;
+    else process.env.GCLOUD_PROJECT = previous;
+  });
+  const endpoint = require("../../index").deleteMetadataRateLimit.__endpoint;
+  assert.equal(endpoint.platform, "gcfv1");
+  assert.deepEqual(endpoint.region, [config.REGION]);
+  assert.deepEqual(endpoint.region, ["europe-southwest1"]);
+  assert.equal(endpoint.eventTrigger.eventType, "providers/firebase.auth/eventTypes/user.delete");
+  assert.equal(endpoint.callableTrigger, undefined);
 });
