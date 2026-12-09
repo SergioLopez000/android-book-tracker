@@ -1,0 +1,246 @@
+#!/usr/bin/env bash
+# Static contract checks for the gating functions-tests job, the ci-gate composition, the
+# lefthook wiring of this script and the npm Dependabot entry for /functions.
+# Self-testing: every rule has a compliant fixture and a violating fixture, then the same rules
+# run against the real repository files. Needs no emulator, network or secrets.
+set -euo pipefail
+
+root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+
+has() { grep -Fq -- "$2" <<<"$1"; }
+has_re() { grep -Eq -- "$2" <<<"$1"; }
+
+# Prints the body of a top-level job (two-space indent) from a workflow file.
+job_body() {
+  awk -v job="$2" '
+    /^  [A-Za-z0-9_-]+:[[:space:]]*$/ { in_job = ($1 == job ":") }
+    in_job { print }
+  ' "$1"
+}
+
+# Prints the workflow trigger block (the top-level "on:" key up to the next top-level key).
+trigger_body() {
+  awk '/^on:/ { t = 1; print; next } /^[A-Za-z]/ { t = 0 } t { print }' "$1"
+}
+
+# Prints one Dependabot update entry selected by its package-ecosystem and directory.
+update_entry() {
+  awk -v eco="$2" -v dir="$3" '
+    function flush() { if (eco_ok && dir_ok) printf "%s", entry; entry = ""; eco_ok = 0; dir_ok = 0 }
+    /^  - package-ecosystem:/ { flush(); eco_ok = ($3 == eco) }
+    /^    directory:/ { dir_ok = ($2 == dir) }
+    { entry = entry $0 "\n" }
+    END { flush() }
+  ' "$1"
+}
+
+# Prints one line per violated rule; prints nothing when the files comply.
+evaluate() {
+  local ci="$1" dependabot="$2" lefthook="$3"
+  local fn gate gate_needs triggers entry perms
+  fn="$(job_body "$ci" functions-tests)"
+  gate="$(job_body "$ci" ci-gate)"
+  triggers="$(trigger_body "$ci")"
+  gate_needs="$(grep -E '^    needs:' <<<"$gate" || true)"
+  perms="$(awk '/^    permissions:/{p=1;next} p&&/^      /{print;next} p{exit}' <<<"$fn")"
+
+  [ -n "$fn" ] || { echo "functions-tests job exists"; return; }
+  has_re "$fn" '^    runs-on: ubuntu-24\.04$' || echo "functions-tests runs on ubuntu-24.04"
+  ! has_re "$fn" '^    needs:' || echo "functions-tests has no needs"
+  [ "$perms" = "      contents: read" ] || echo "functions-tests permissions are contents: read only"
+  ! has "$fn" 'secrets.' || echo "functions-tests uses no secrets"
+  ! has_re "$triggers" 'paths(-ignore)?:' || echo "workflow triggers have no path filters"
+  has "$fn" 'node-version-file: .nvmrc' || echo "functions-tests uses node-version-file: .nvmrc"
+  has "$fn" 'cache-dependency-path: functions/package-lock.json' || echo "functions-tests caches by the functions lockfile"
+  has "$fn" 'npm ci --ignore-scripts' || echo "functions-tests installs with npm ci --ignore-scripts"
+  has "$fn" 'npm test' || echo "functions-tests runs npm test"
+  has_re "$fn" 'working-directory: functions$' || echo "functions-tests runs from the functions directory"
+  has "$gate_needs" 'functions-tests' || echo "ci-gate needs functions-tests"
+  has "$gate_needs" 'unit-tests' || echo "ci-gate still needs unit-tests"
+  has "$gate_needs" 'secret-scan' || echo "ci-gate still needs secret-scan"
+  has "$gate_needs" 'rules-tests' || echo "ci-gate still needs rules-tests"
+  ! has "$gate_needs" 'e2e-tests' || echo "ci-gate does not need e2e-tests"
+  ! grep -Fq 'test-functions-ci-config' "$ci" || echo "ci.yml does not run the functions config script"
+
+  has "$(cat "$lefthook")" 'scripts/test-functions-ci-config.sh' || echo "lefthook runs the functions config script"
+  has "$(cat "$lefthook")" '.github/dependabot.yml' || echo "lefthook glob covers dependabot.yml"
+
+  entry="$(update_entry "$dependabot" npm /functions)"
+  [ -n "$entry" ] || { echo "dependabot npm /functions entry exists"; return; }
+  has_re "$entry" '^      interval: weekly$' || echo "dependabot npm /functions weekly"
+  has_re "$entry" '^      day: monday$' || echo "dependabot npm /functions on monday"
+  has_re "$entry" '^    target-branch: dev$' || echo "dependabot npm /functions targets dev"
+  has_re "$entry" '^      prefix: build$' || echo "dependabot npm /functions prefix build"
+  has_re "$entry" '^      include: scope$' || echo "dependabot npm /functions include scope"
+  has_re "$entry" '^    open-pull-requests-limit: 5$' || echo "dependabot npm /functions bounded limit"
+  has_re "$entry" '^      firebase:$' || echo "dependabot npm /functions group firebase"
+  { has "$entry" 'firebase-functions' && has "$entry" 'firebase-admin' && has "$entry" 'firebase-tools'; } \
+    || echo "dependabot npm /functions group covers functions, admin and tools"
+  [ -n "$(update_entry "$dependabot" gradle /)" ] || echo "dependabot gradle / still covered"
+  [ -n "$(update_entry "$dependabot" npm /e2e)" ] || echo "dependabot npm /e2e still covered"
+  [ -n "$(update_entry "$dependabot" npm /firebase)" ] || echo "dependabot npm /firebase still covered"
+}
+
+# --- Fixtures ---
+CI_PASS='name: CI
+on:
+  pull_request:
+  push:
+    branches: [dev]
+jobs:
+  functions-tests:
+    name: functions-tests
+    permissions:
+      contents: read
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: functions/package-lock.json
+      - name: Install
+        working-directory: functions
+        run: npm ci --ignore-scripts
+      - name: Test
+        working-directory: functions
+        run: npm test
+  ci-gate:
+    name: ci-gate
+    needs: [unit-tests, secret-scan, rules-tests, functions-tests]
+    runs-on: ubuntu-24.04
+    steps:
+      - run: echo gate
+'
+
+DEPENDABOT_PASS='version: 2
+updates:
+  - package-ecosystem: gradle
+    directory: /
+  - package-ecosystem: npm
+    directory: /e2e
+  - package-ecosystem: npm
+    directory: /firebase
+  - package-ecosystem: npm
+    directory: /functions
+    target-branch: dev
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: build
+      include: scope
+    groups:
+      firebase:
+        patterns: ["firebase-functions", "firebase-admin", "firebase-tools"]
+'
+
+LEFTHOOK_PASS='pre-commit:
+  jobs:
+    - name: functions-ci-config
+      glob: "{.github/workflows/ci.yml,.github/dependabot.yml,scripts/test-functions-ci-config.sh}"
+      run: bash scripts/test-functions-ci-config.sh
+'
+
+tmp="$(mktemp -d)"
+trap 'rm -rf "$tmp"' EXIT
+failures=0
+
+run_case() { # run_case NAME EXPECTED CI DEPENDABOT LEFTHOOK  (EXPECTED: pass or a rule name)
+  local name="$1" expected="$2"
+  printf '%s' "$3" >"$tmp/ci.yml"
+  printf '%s' "$4" >"$tmp/dependabot.yml"
+  printf '%s' "$5" >"$tmp/lefthook.yml"
+  local out
+  out="$(evaluate "$tmp/ci.yml" "$tmp/dependabot.yml" "$tmp/lefthook.yml")"
+  if [ "$expected" = pass ]; then
+    [ -z "$out" ] || { echo "FAIL: $name (unexpected: $out)"; failures=$((failures + 1)); }
+  else
+    grep -Fxq -- "$expected" <<<"$out" || { echo "FAIL: $name (expected violation: $expected)"; failures=$((failures + 1)); }
+  fi
+}
+
+# replace TEXT FROM TO: every occurrence (assignment context keeps bash 3.2 quoting correct).
+replace() {
+  local text="$1" from="$2" to="$3" out
+  out=${text//"$from"/$to}
+  printf '%s' "$out"
+}
+
+# violate_ci RULE FROM TO: the compliant workflow with one edit must report RULE.
+violate_ci() { run_case "fixture: $1" "$1" "$(replace "$CI_PASS" "$2" "$3")" "$DEPENDABOT_PASS" "$LEFTHOOK_PASS"; }
+violate_dependabot() { run_case "fixture: $1" "$1" "$CI_PASS" "$(replace "$DEPENDABOT_PASS" "$2" "$3")" "$LEFTHOOK_PASS"; }
+
+run_case "fixture: compliant files pass" pass "$CI_PASS" "$DEPENDABOT_PASS" "$LEFTHOOK_PASS"
+
+violate_ci "functions-tests job exists" "  functions-tests:" "  other-tests:"
+violate_ci "functions-tests runs on ubuntu-24.04" "    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/setup-node" "    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/setup-node"
+violate_ci "functions-tests has no needs" "    permissions:
+      contents: read
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/setup-node" "    needs: [unit-tests]
+    permissions:
+      contents: read
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/setup-node"
+violate_ci "functions-tests permissions are contents: read only" "      contents: read
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/setup-node" "      contents: write
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/setup-node"
+# shellcheck disable=SC2016  # the secrets expression must stay literal in the fixture
+violate_ci "functions-tests uses no secrets" "run: npm test" 'run: npm test --token ${{ secrets.X }}'
+violate_ci "workflow triggers have no path filters" "  pull_request:" "  pull_request:
+    paths: [functions/**]"
+violate_ci "functions-tests uses node-version-file: .nvmrc" "node-version-file: .nvmrc" "node-version: 20"
+violate_ci "functions-tests caches by the functions lockfile" "functions/package-lock.json" "package-lock.json"
+violate_ci "functions-tests installs with npm ci --ignore-scripts" "npm ci --ignore-scripts" "npm ci"
+violate_ci "functions-tests runs npm test" "run: npm test" "run: npm run lint"
+violate_ci "functions-tests runs from the functions directory" "working-directory: functions" "working-directory: ."
+violate_ci "ci-gate needs functions-tests" ", functions-tests]" "]"
+violate_ci "ci-gate still needs unit-tests" "[unit-tests, " "["
+violate_ci "ci-gate still needs secret-scan" "secret-scan, " ""
+violate_ci "ci-gate still needs rules-tests" "rules-tests, " ""
+violate_ci "ci-gate does not need e2e-tests" "[unit-tests," "[e2e-tests, unit-tests,"
+violate_ci "ci.yml does not run the functions config script" "run: echo gate" "run: bash scripts/test-functions-ci-config.sh"
+
+run_case "fixture: lefthook runs the functions config script" "lefthook runs the functions config script" \
+  "$CI_PASS" "$DEPENDABOT_PASS" "pre-commit:
+  jobs: []
+"
+run_case "fixture: lefthook glob covers dependabot.yml" "lefthook glob covers dependabot.yml" \
+  "$CI_PASS" "$DEPENDABOT_PASS" "$(replace "$LEFTHOOK_PASS" ".github/dependabot.yml," "")"
+
+violate_dependabot "dependabot npm /functions entry exists" "directory: /functions" "directory: /other"
+violate_dependabot "dependabot npm /functions weekly" "interval: weekly" "interval: daily"
+violate_dependabot "dependabot npm /functions on monday" "day: monday" "day: friday"
+violate_dependabot "dependabot npm /functions targets dev" "target-branch: dev" "target-branch: main"
+violate_dependabot "dependabot npm /functions prefix build" "prefix: build" "prefix: chore"
+violate_dependabot "dependabot npm /functions include scope" "include: scope" "include: none"
+violate_dependabot "dependabot npm /functions bounded limit" "limit: 5" "limit: 50"
+violate_dependabot "dependabot npm /functions group firebase" "      firebase:" "      other:"
+violate_dependabot "dependabot npm /functions group covers functions, admin and tools" '"firebase-admin", ' ""
+violate_dependabot "dependabot gradle / still covered" "package-ecosystem: gradle" "package-ecosystem: maven"
+violate_dependabot "dependabot npm /e2e still covered" "directory: /e2e" "directory: /e2e-old"
+violate_dependabot "dependabot npm /firebase still covered" "directory: /firebase" "directory: /fb"
+
+# --- Real repository ---
+real="$(evaluate "$root/.github/workflows/ci.yml" "$root/.github/dependabot.yml" "$root/lefthook.yml")"
+if [ -n "$real" ]; then
+  while IFS= read -r line; do echo "FAIL: $line"; failures=$((failures + 1)); done <<<"$real"
+fi
+
+if [ "$failures" -gt 0 ]; then
+  echo "$failures functions CI check(s) failed"
+  exit 1
+fi
+echo "functions CI config checks passed"

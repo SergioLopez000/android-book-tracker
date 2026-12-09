@@ -63,6 +63,20 @@ updates:
     groups:
       firebase:
         patterns: ["firebase", "firebase-tools", "@firebase/*"]
+  # The Cloud Functions package pins exact versions, bumped weekly in one group.
+  - package-ecosystem: npm
+    directory: /functions
+    target-branch: dev
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: build
+      include: scope
+    groups:
+      firebase:
+        patterns: ["firebase-functions", "firebase-admin", "firebase-tools"]
   - package-ecosystem: github-actions
     directory: /
     target-branch: dev
