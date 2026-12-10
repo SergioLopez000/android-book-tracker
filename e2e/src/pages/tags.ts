@@ -10,6 +10,9 @@ export const LIST_ITEM_PATTERN = /^book_list_item_([A-Za-z0-9_-]+)$/;
 /** The same pattern as a UiAutomator `resourceIdMatches` argument (UiSelector takes the regex source as is: one backslash). */
 export const LIST_ITEM_SELECTOR_REGEX = String.raw`^book_list_item_[A-Za-z0-9_-]+$`;
 
+/** The minimum-rating options, as the lowercased Kotlin `MinRatingFilter` names. */
+export type MinRatingOption = "all" | "five_plus" | "eight_plus";
+
 export const bookListTags = {
   addButton: "book_list_add_button",
   loading: "book_list_loading",
@@ -21,6 +24,7 @@ export const bookListTags = {
   item: (id: string): string => `book_list_item_${id}`,
   removeButton: (id: string): string => `book_list_remove_button_${id}`,
   ratingBadge: (id: string): string => `book_list_rating_badge_${id}`,
+  minRating: (option: MinRatingOption): string => `book_list_min_rating_${option}`,
 } as const;
 
 export const bookEditTags = {
