@@ -8,14 +8,15 @@ import java.util.UUID
 
 /**
  * Validates and persists a new or edited book (design: SaveBookUseCase).
- * Spec: "Add Book Manually", "Require Rating on Save", "Validate Half-Star
- * Rating", "Edit Existing Book", "Allow Duplicate Titles" (duplicate
- * title/author is never checked, so it never blocks a save).
+ * Spec: "Add Book Manually", book-entry "Optional Rating" and "Validate
+ * 1–10 Rating" (design D2), "Edit Existing Book", "Allow Duplicate Titles"
+ * (duplicate title/author is never checked, so it never blocks a save).
  *
  * Takes a raw [SaveBookRequest] rather than a [Book] because `Book.rating`
  * is a [Rating] — a type that cannot represent an invalid value — so this
- * use case is the one place that turns a raw, possibly-invalid `Float?`
- * rating into either a persisted [Book] or a [SaveBookRejection].
+ * use case is the one place that turns a raw, possibly-invalid `Int?`
+ * rating into either a persisted [Book] or a [SaveBookRejection]. A `null`
+ * rating is valid and saves the book unrated.
  *
  * A new book gets its id from [newId] (design D2: a UUID string generated on
  * the client, valid offline, injectable for deterministic tests); an edit
@@ -30,10 +31,8 @@ class SaveBookUseCase(
         if (request.title.isBlank()) {
             return SaveBookOutcome.Rejected(SaveBookRejection.BLANK_TITLE)
         }
-        val ratingValue = request.rating
-            ?: return SaveBookOutcome.Rejected(SaveBookRejection.MISSING_RATING)
         val rating = try {
-            Rating(ratingValue)
+            request.rating?.let(::Rating)
         } catch (invalid: IllegalArgumentException) {
             return SaveBookOutcome.Rejected(SaveBookRejection.INVALID_RATING)
         }
@@ -56,16 +55,16 @@ class SaveBookUseCase(
 }
 
 /**
- * Raw entry-form input for [SaveBookUseCase]. `rating` is nullable Float
- * (not [Rating]) because the form may legitimately have no rating yet
- * (spec: "Require Rating on Save").
+ * Raw entry-form input for [SaveBookUseCase]. `rating` is a raw `Int?`
+ * (not [Rating]): `null` means unrated (spec: book-entry "Optional Rating"),
+ * and an out-of-range value is rejected as [SaveBookRejection.INVALID_RATING].
  */
 data class SaveBookRequest(
     val id: String? = null,
     val title: String,
     val author: String,
     val coverUrl: String? = null,
-    val rating: Float?,
+    val rating: Int?,
     val review: String = "",
     val dateFinished: LocalDate
 )
@@ -77,7 +76,6 @@ sealed interface SaveBookOutcome {
 
 enum class SaveBookRejection {
     BLANK_TITLE,
-    MISSING_RATING,
     INVALID_RATING,
     FUTURE_DATE_FINISHED
 }

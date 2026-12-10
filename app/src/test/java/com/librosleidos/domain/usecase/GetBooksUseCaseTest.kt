@@ -29,17 +29,17 @@ class GetBooksUseCaseTest {
 
     @Test
     fun `delegates sort and minRating to the repository`() = runTest {
-        useCase(BookSort.RATING_DESC, minRating = 3.5f).first()
+        useCase(BookSort.RATING_DESC, minRating = 7).first()
 
         assertEquals(BookSort.RATING_DESC, repository.lastRequestedSort)
-        assertEquals(3.5f, repository.lastRequestedMinRating)
+        assertEquals(7, repository.lastRequestedMinRating)
     }
 
     @Test
     fun `ALL_TIME requests no date lower bound`() = runTest {
         useCase(
             BookSort.DATE_FINISHED_DESC,
-            minRating = 0f,
+            minRating = null,
             range = DateRangeFilter.ALL_TIME
         ).first()
 
@@ -54,7 +54,7 @@ class GetBooksUseCaseTest {
 
         useCaseWithFixedClock(
             BookSort.DATE_FINISHED_DESC,
-            minRating = 0f,
+            minRating = null,
             range = DateRangeFilter.LAST_MONTH
         ).first()
 
@@ -69,7 +69,7 @@ class GetBooksUseCaseTest {
 
         useCaseWithFixedClock(
             BookSort.DATE_FINISHED_DESC,
-            minRating = 0f,
+            minRating = null,
             range = DateRangeFilter.LAST_YEAR
         ).first()
 
@@ -84,7 +84,7 @@ class GetBooksUseCaseTest {
             title = title,
             author = "Author",
             coverUrl = null,
-            rating = Rating(4.0f),
+            rating = Rating(8),
             review = "",
             dateFinished = sameDay
         )
@@ -92,7 +92,7 @@ class GetBooksUseCaseTest {
             seed = listOf(book("b", "Dune"), book("a", "Dune"), book("c", "Alpha"))
         )
 
-        val result = GetBooksUseCase(seeded)(BookSort.DATE_FINISHED_DESC, minRating = 0f).first()
+        val result = GetBooksUseCase(seeded)(BookSort.DATE_FINISHED_DESC, minRating = null).first()
 
         assertEquals(listOf("c", "a", "b"), result.map { it.id })
     }

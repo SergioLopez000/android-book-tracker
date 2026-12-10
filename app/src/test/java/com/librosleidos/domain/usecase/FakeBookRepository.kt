@@ -19,7 +19,7 @@ class FakeBookRepository(seed: List<Book> = emptyList()) : BookRepository {
 
     var lastRequestedSort: BookSort? = null
         private set
-    var lastRequestedMinRating: Float? = null
+    var lastRequestedMinRating: Int? = null
         private set
     var lastRequestedFromEpochDay: Long? = null
         private set
@@ -28,7 +28,7 @@ class FakeBookRepository(seed: List<Book> = emptyList()) : BookRepository {
 
     override fun observeBooks(
         sort: BookSort,
-        minRating: Float,
+        minRating: Int?,
         fromEpochDay: Long?
     ): Flow<List<Book>> {
         lastRequestedSort = sort

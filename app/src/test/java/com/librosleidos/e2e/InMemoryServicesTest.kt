@@ -26,13 +26,13 @@ class InMemoryServicesTest {
         title = title,
         author = "Frank Herbert",
         coverUrl = null,
-        rating = Rating(4.5f),
+        rating = Rating(9),
         review = "",
         dateFinished = LocalDate.of(2026, 1, 15)
     )
 
     private suspend fun InMemoryBookRepository.allBooks() =
-        observeBooks(BookSort.DATE_FINISHED_DESC, 0f, null).first()
+        observeBooks(BookSort.DATE_FINISHED_DESC, null, null).first()
 
     @Test
     fun inMemoryAuth_startsSignedInAsTheTestUser() = runTest {

@@ -18,7 +18,7 @@ class GetBookByIdUseCaseTest {
         title = "Dune",
         author = "Frank Herbert",
         coverUrl = null,
-        rating = Rating(4.5f),
+        rating = Rating(9),
         review = "Great book",
         dateFinished = LocalDate.now()
     )

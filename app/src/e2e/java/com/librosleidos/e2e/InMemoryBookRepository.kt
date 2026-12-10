@@ -19,7 +19,7 @@ class InMemoryBookRepository : BookRepository {
 
     override fun observeBooks(
         sort: BookSort,
-        minRating: Float,
+        minRating: Int?,
         fromEpochDay: Long?
     ): Flow<List<Book>> =
         books.map { current -> filterAndSort(current, sort, minRating, fromEpochDay) }

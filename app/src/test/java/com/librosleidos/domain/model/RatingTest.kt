@@ -5,51 +5,32 @@ import org.junit.Assert.assertThrows
 import org.junit.Test
 
 /**
- * Task 2.1 (design D4): [Rating] enforces the half-star invariant at
- * construction — 0.5..5.0 inclusive, in exact 0.5 increments.
- * Spec: "Validate Half-Star Rating".
+ * Task 2.1.1 (design D1): [Rating] enforces the 1..10 integer invariant at
+ * construction; fractions are not representable (`Int` parameter).
+ * Spec: book-entry "Validate 1–10 Rating" (Boundary values accepted,
+ * Out-of-range value rejected).
  */
 class RatingTest {
 
     @Test
-    fun `accepts a valid half-star value`() {
-        val rating = Rating(3.5f)
-
-        assertEquals(3.5f, rating.value)
+    fun `accepts the boundaries and a value inside the range`() {
+        assertEquals(1, Rating(1).value)
+        assertEquals(7, Rating(7).value)
+        assertEquals(10, Rating(10).value)
     }
 
     @Test
-    fun `accepts the lower boundary value`() {
-        val rating = Rating(0.5f)
-
-        assertEquals(0.5f, rating.value)
+    fun `rejects zero`() {
+        assertThrows(IllegalArgumentException::class.java) { Rating(0) }
     }
 
     @Test
-    fun `accepts the upper boundary value`() {
-        val rating = Rating(5.0f)
-
-        assertEquals(5.0f, rating.value)
+    fun `rejects eleven`() {
+        assertThrows(IllegalArgumentException::class.java) { Rating(11) }
     }
 
     @Test
-    fun `rejects a value below the lower boundary`() {
-        assertThrows(IllegalArgumentException::class.java) {
-            Rating(0.0f)
-        }
-    }
-
-    @Test
-    fun `rejects a value above the upper boundary`() {
-        assertThrows(IllegalArgumentException::class.java) {
-            Rating(5.5f)
-        }
-    }
-
-    @Test
-    fun `rejects a non 0point5-step value within range`() {
-        assertThrows(IllegalArgumentException::class.java) {
-            Rating(3.7f)
-        }
+    fun `rejects a negative value`() {
+        assertThrows(IllegalArgumentException::class.java) { Rating(-1) }
     }
 }
