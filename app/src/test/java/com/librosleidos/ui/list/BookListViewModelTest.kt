@@ -84,6 +84,71 @@ class BookListViewModelTest {
     }
 
     @Test
+    fun `rating sort orders highest first, unrated last, ties most recent first, date restores`() =
+        runTest {
+            val repository = FakeBookRepository(
+                seed = listOf(
+                    book(1, "Unrated new", null, 1),
+                    book(2, "Seven old", 7, 9),
+                    book(3, "Nine", 9, 6),
+                    book(4, "Seven new", 7, 3),
+                    book(5, "Unrated old", null, 12)
+                )
+            )
+            val vm = viewModel(repository)
+
+            vm.uiState.test {
+                val initial = awaitItem()
+                assertEquals(BookSort.DATE_FINISHED_DESC, initial.sort)
+                val byDate = listOf("Unrated new", "Seven new", "Nine", "Seven old", "Unrated old")
+                assertEquals(byDate, initial.books.map { it.title })
+
+                vm.onSortSelected(BookSort.RATING_DESC)
+                val byRating = awaitItem()
+                assertEquals(BookSort.RATING_DESC, byRating.sort)
+                assertEquals(
+                    listOf("Nine", "Seven new", "Seven old", "Unrated new", "Unrated old"),
+                    byRating.books.map { it.title }
+                )
+                assertEquals(5, byRating.totalCount)
+
+                vm.onSortSelected(BookSort.DATE_FINISHED_DESC)
+                val back = awaitItem()
+                assertEquals(BookSort.DATE_FINISHED_DESC, back.sort)
+                assertEquals(byDate, back.books.map { it.title })
+            }
+        }
+
+    @Test
+    fun `rating sort combines with FIVE_PLUS and last month and keeps the total count`() = runTest {
+        val repository = FakeBookRepository(
+            seed = listOf(
+                book(1, "Six recent", 6, 1),
+                book(2, "Nine", 9, 5),
+                book(3, "Unrated", null, 2),
+                book(4, "Low", 3, 3),
+                book(5, "Ten old", 10, 400)
+            )
+        )
+        val vm = viewModel(repository)
+
+        vm.uiState.test {
+            awaitItem()
+            vm.onMinRatingSelected(MinRatingFilter.FIVE_PLUS)
+            expectMostRecentItem()
+            vm.onDateRangeSelected(DateRangeFilter.LAST_MONTH)
+            expectMostRecentItem()
+            vm.onSortSelected(BookSort.RATING_DESC)
+            val state = expectMostRecentItem()
+            assertEquals(BookSort.RATING_DESC, state.sort)
+            assertEquals(MinRatingFilter.FIVE_PLUS, state.minRating)
+            assertEquals(DateRangeFilter.LAST_MONTH, state.dateRange)
+            assertEquals(listOf("Nine", "Six recent"), state.books.map { it.title })
+            assertEquals(4, state.totalCount)
+        }
+    }
+
+    @Test
     fun `the minimum rating starts at ALL, EIGHT_PLUS re-queries and ALL shows unrated again`() =
         runTest {
             val repository = FakeBookRepository(

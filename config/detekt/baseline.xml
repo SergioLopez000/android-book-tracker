@@ -12,6 +12,5 @@
     <ID>TopLevelPropertyNaming:MainActivity.kt$private const val ARG_BOOK_ID = "bookId"</ID>
     <ID>TopLevelPropertyNaming:MainActivity.kt$private const val ROUTE_EDIT = "edit"</ID>
     <ID>TopLevelPropertyNaming:MainActivity.kt$private const val ROUTE_LIST = "list"</ID>
-    <ID>UnusedParameter:BookListScreen.kt$onSortSelected: (BookSort) -&gt; Unit</ID>
   </CurrentIssues>
 </SmellBaseline>
