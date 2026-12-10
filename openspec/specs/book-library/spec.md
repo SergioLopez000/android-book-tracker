@@ -29,7 +29,7 @@ The system MUST display all books of the signed-in user (from cloud storage or i
 - THEN the cached books are shown and no indefinite loading spinner occurs
 
 ### Requirement: Sort Book List
-The system MUST allow sorting the list by date finished and by rating. Sorting by rating MUST order rated books from highest to lowest, MUST place unrated books last (L7), and MUST order books with equal rating (or both unrated) by date finished, most recent first.
+The system MUST allow sorting the list by date finished and by rating. Sorting by date finished MUST order books most recent first. Sorting by rating MUST order rated books from highest to lowest, MUST place unrated books last (L7), and MUST order books with equal rating (or both unrated) by date finished, most recent first. The list screen MUST show a "Sort by" control with exactly two single-select options, "Date" (date finished, the default) and "Rating"; each option MUST announce its selected state. The sort MUST combine with the date-range and minimum-rating filters without changing the count line. Only descending orders are offered (#16).
 
 #### Scenario: Sort by date finished
 - GIVEN multiple books with different `dateFinished` values
@@ -50,6 +50,13 @@ The system MUST allow sorting the list by date finished and by rating. Sorting b
 - GIVEN two books rated 7, finished on 2025-01-10 and 2025-03-02
 - WHEN the list is sorted by rating
 - THEN the book finished on 2025-03-02 appears first
+
+#### Scenario: Choose the rating sort
+- GIVEN the library screen is open with "Date" selected by default
+- WHEN the user selects "Rating" in the "Sort by" control
+- THEN "Rating" is announced as selected and "Date" as not selected
+- AND the books are ordered highest rating first, unrated last
+- AND the active date-range and minimum-rating filters and the count line are unchanged
 
 ### Requirement: Filter by Minimum Rating
 The list screen MUST show a "Minimum rating" control with exactly three single-select options, "All", "5+" and "8+", on the 1–10 scale (S3: "when I set a minimum rating, then it uses the 1–10 scale"), with "All" selected by default. "5+" MUST keep books rated 5 or more and "8+" books rated 8 or more; both MUST hide unrated books. "All" MUST show every book, rated or not (L7). Each option MUST announce its selected state. When a date-range filter is also active, both constraints MUST apply simultaneously (AND). When the minimum-rating filter leaves no book, the screen MUST show "No books match this minimum rating. Choose All to see your whole library." instead of the empty-library message. While a minimum-rating option other than "All" is selected, the screen MUST show a count line "N of M books rated 5+" (or "8+"), where M is the number of books after the date-range filter and N the number shown, exposed as a polite live region so TalkBack announces it when it changes; with "All" it MUST show "M books". When M is 1 the noun MUST be singular ("1 book", "1 of 1 book rated 5+").

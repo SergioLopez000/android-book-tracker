@@ -1,5 +1,6 @@
 package com.librosleidos.ui.list
 
+import com.librosleidos.domain.model.BookSort
 import com.librosleidos.domain.model.DateRangeFilter
 import com.librosleidos.domain.model.MinRatingFilter
 
@@ -24,6 +25,8 @@ object BookListTags {
 
     fun minRating(filter: MinRatingFilter): String =
         "book_list_min_rating_${filter.name.lowercase()}"
+
+    fun sort(sort: BookSort): String = "book_list_sort_${sort.name.lowercase()}"
 
     fun item(id: String): String = "book_list_item_$id"
 

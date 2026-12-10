@@ -39,6 +39,11 @@ test("each minimum-rating option mirrors the Kotlin tag", () => {
   assert.equal(bookListTags.minRating("eight_plus"), "book_list_min_rating_eight_plus");
 });
 
+test("each sort option mirrors the Kotlin tag", () => {
+  assert.equal(bookListTags.sort("date_finished_desc"), "book_list_sort_date_finished_desc");
+  assert.equal(bookListTags.sort("rating_desc"), "book_list_sort_rating_desc");
+});
+
 test("the half-star rating tags are gone", () => {
   assert.equal("ratingTagSuffix" in tags, false);
   assert.equal("rating" in bookEditTags, false);

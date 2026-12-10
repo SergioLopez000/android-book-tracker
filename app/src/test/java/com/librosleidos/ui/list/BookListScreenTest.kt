@@ -2,6 +2,7 @@ package com.librosleidos.ui.list
 
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertContentDescriptionEquals
@@ -14,9 +15,13 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.librosleidos.domain.model.Book
+import com.librosleidos.domain.model.BookSort
 import com.librosleidos.domain.model.DateRangeFilter
 import com.librosleidos.domain.model.MinRatingFilter
 import com.librosleidos.domain.model.Rating
+import com.librosleidos.domain.usecase.DeleteBookUseCase
+import com.librosleidos.domain.usecase.FakeBookRepository
+import com.librosleidos.domain.usecase.GetBooksUseCase
 import java.time.LocalDate
 import org.junit.Rule
 import org.junit.Test
@@ -519,5 +524,164 @@ class BookListScreenTest {
             )
         )
         composeTestRule.onNodeWithTag("book_list_count").assertTextEquals("1 of 1 book rated 5+")
+    }
+
+    // --- Sort control (spec: Sort Book List; issue #181) ---
+
+    private val sortTagPrefix = "book_list_sort_"
+
+    private fun tagsStartingWith(prefix: String): List<String> = composeTestRule
+        .onAllNodes(
+            SemanticsMatcher("test tag starts with $prefix") {
+                it.config.getOrNull(SemanticsProperties.TestTag)?.startsWith(prefix) == true
+            }
+        )
+        .fetchSemanticsNodes()
+        .map { it.config[SemanticsProperties.TestTag] }
+
+    private fun setListWithSort(state: BookListUiState, onSortSelected: (BookSort) -> Unit) {
+        composeTestRule.setContent {
+            BookListScreen(
+                state = state,
+                onSortSelected = onSortSelected,
+                onMinRatingSelected = {},
+                onDeleteRequested = {},
+                onDeleteConfirmed = {},
+                onDeleteCancelled = {}
+            )
+        }
+    }
+
+    @Test
+    fun sortChips_offerExactlyDateAndRating_withDateSelectedByDefault() {
+        setList(BookListUiState(books = listOf(dune), totalCount = 1, isLoading = false))
+
+        composeTestRule.onNodeWithText("Sort by").assertExists()
+        composeTestRule.onNodeWithTag("book_list_sort_date_finished_desc")
+            .assertTextEquals("Date")
+            .assertIsSelected()
+        composeTestRule.onNodeWithTag("book_list_sort_rating_desc")
+            .assertTextEquals("Rating")
+            .assertIsNotSelected()
+        val options = tagsStartingWith(sortTagPrefix)
+        assert(
+            options == listOf("book_list_sort_date_finished_desc", "book_list_sort_rating_desc")
+        ) { "expected exactly the Date and Rating options but was $options" }
+    }
+
+    @Test
+    fun sortChips_selectedStateFollowsTheState() {
+        setList(
+            BookListUiState(
+                books = listOf(dune),
+                totalCount = 1,
+                sort = BookSort.RATING_DESC,
+                isLoading = false
+            )
+        )
+
+        composeTestRule.onNodeWithTag("book_list_sort_rating_desc").assertIsSelected()
+        composeTestRule.onNodeWithTag("book_list_sort_date_finished_desc").assertIsNotSelected()
+    }
+
+    @Test
+    fun clickingRating_callsBackWithRatingDesc() {
+        val selected = mutableListOf<BookSort>()
+        setListWithSort(
+            BookListUiState(books = listOf(dune), totalCount = 1, isLoading = false)
+        ) { selected += it }
+
+        composeTestRule.onNodeWithTag("book_list_sort_rating_desc").performClick()
+
+        assert(selected == listOf(BookSort.RATING_DESC)) {
+            "expected one RATING_DESC selection but was $selected"
+        }
+    }
+
+    @Test
+    fun clickingDate_withRatingSelected_callsBackWithDateFinishedDesc() {
+        val selected = mutableListOf<BookSort>()
+        setListWithSort(
+            BookListUiState(
+                books = listOf(dune),
+                totalCount = 1,
+                sort = BookSort.RATING_DESC,
+                isLoading = false
+            )
+        ) { selected += it }
+
+        composeTestRule.onNodeWithTag("book_list_sort_date_finished_desc").performClick()
+
+        assert(selected == listOf(BookSort.DATE_FINISHED_DESC)) {
+            "expected one DATE_FINISHED_DESC selection but was $selected"
+        }
+    }
+
+    @Test
+    fun ratingSort_keepsTheMinRatingChipsAndTheCountLineUnchanged() {
+        setList(
+            BookListUiState(
+                books = fiveBooks().take(3),
+                totalCount = 5,
+                sort = BookSort.RATING_DESC,
+                minRating = MinRatingFilter.FIVE_PLUS,
+                isLoading = false
+            )
+        )
+
+        composeTestRule.onNodeWithTag("book_list_count").assertTextEquals("3 of 5 books rated 5+")
+        composeTestRule.onNodeWithTag("book_list_min_rating_five_plus").assertIsSelected()
+        composeTestRule.onNodeWithTag("book_list_min_rating_all").assertIsNotSelected()
+        composeTestRule.onNodeWithTag("book_list_sort_rating_desc").assertIsSelected()
+    }
+
+    @Test
+    fun sortTagBuilder_producesExpectedNames() {
+        assert(
+            BookListTags.sort(BookSort.DATE_FINISHED_DESC) == "book_list_sort_date_finished_desc"
+        )
+        assert(BookListTags.sort(BookSort.RATING_DESC) == "book_list_sort_rating_desc")
+    }
+
+    /** Two rows: a third would sit below the fold of the phone viewport and stay uncomposed. */
+    @Test
+    fun choosingRating_reordersTheRows_highestFirstUnratedLast_andDateRestoresIt() {
+        val today = LocalDate.now()
+        val repository = FakeBookRepository(
+            seed = listOf(
+                dune.copy(id = "u", title = "Unrated", rating = null, dateFinished = today),
+                dune.copy(
+                    id = "nine",
+                    title = "Nine",
+                    rating = Rating(9),
+                    dateFinished = today.minusDays(2)
+                )
+            )
+        )
+        val viewModel =
+            BookListViewModel(GetBooksUseCase(repository), DeleteBookUseCase(repository))
+        composeTestRule.setContent { BookListRoute(viewModel = viewModel) }
+        val itemPrefix = "book_list_item_"
+
+        composeTestRule.waitForIdle()
+        assert(tagsStartingWith(itemPrefix) == listOf("u", "nine").map { itemPrefix + it }) {
+            "expected date order but was ${tagsStartingWith(itemPrefix)}"
+        }
+
+        composeTestRule.onNodeWithTag("book_list_sort_rating_desc").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("book_list_sort_rating_desc").assertIsSelected()
+        composeTestRule.onNodeWithTag("book_list_sort_date_finished_desc").assertIsNotSelected()
+        assert(tagsStartingWith(itemPrefix) == listOf("nine", "u").map { itemPrefix + it }) {
+            "expected rating order but was ${tagsStartingWith(itemPrefix)}"
+        }
+        composeTestRule.onNodeWithTag("book_list_count").assertTextEquals("2 books")
+
+        composeTestRule.onNodeWithTag("book_list_sort_date_finished_desc").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("book_list_sort_date_finished_desc").assertIsSelected()
+        assert(tagsStartingWith(itemPrefix) == listOf("u", "nine").map { itemPrefix + it }) {
+            "expected date order again but was ${tagsStartingWith(itemPrefix)}"
+        }
     }
 }

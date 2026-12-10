@@ -13,6 +13,9 @@ export const LIST_ITEM_SELECTOR_REGEX = String.raw`^book_list_item_[A-Za-z0-9_-]
 /** The minimum-rating options, as the lowercased Kotlin `MinRatingFilter` names. */
 export type MinRatingOption = "all" | "five_plus" | "eight_plus";
 
+/** The sort options ("Date", "Rating"), as the lowercased Kotlin `BookSort` names. */
+export type SortOption = "date_finished_desc" | "rating_desc";
+
 export const bookListTags = {
   addButton: "book_list_add_button",
   loading: "book_list_loading",
@@ -25,6 +28,7 @@ export const bookListTags = {
   removeButton: (id: string): string => `book_list_remove_button_${id}`,
   ratingBadge: (id: string): string => `book_list_rating_badge_${id}`,
   minRating: (option: MinRatingOption): string => `book_list_min_rating_${option}`,
+  sort: (option: SortOption): string => `book_list_sort_${option}`,
 } as const;
 
 export const bookEditTags = {

@@ -57,6 +57,9 @@ import com.librosleidos.ui.theme.LocalRatingColors
  * date-range row, a count line announced as a polite live region, and a
  * filter-empty message when a minimum leaves no book. Spec: "Filter by
  * Minimum Rating".
+ *
+ * Issue #181: a compact "Sort by" chip row (Date, Rating) above the
+ * minimum-rating row drives [onSortSelected]. Spec: "Sort Book List".
  */
 @Composable
 fun BookListScreen(
@@ -98,6 +101,8 @@ fun BookListScreen(
                 }
             }
         }
+
+        SortChips(selected = state.sort, onSelected = onSortSelected)
 
         MinRatingChips(selected = state.minRating, onSelected = onMinRatingSelected)
 
@@ -244,6 +249,41 @@ private fun MinRatingChip(filter: MinRatingFilter, isSelected: Boolean, onClick:
         },
         modifier = Modifier.testTag(BookListTags.minRating(filter))
     )
+}
+
+private fun BookSort.label(): String = when (this) {
+    BookSort.DATE_FINISHED_DESC -> "Date"
+    BookSort.RATING_DESC -> "Rating"
+}
+
+/**
+ * Single-select "Sort by" row, label inline to stay compact. Neutral chip
+ * colors; like the rating chips, the selected chip gains a check icon and
+ * `FilterChip` announces its selected state.
+ */
+@Composable
+private fun SortChips(selected: BookSort, onSelected: (BookSort) -> Unit) {
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(text = "Sort by", style = MaterialTheme.typography.labelLarge)
+        BookSort.entries.forEach { sort ->
+            val isSelected = sort == selected
+            FilterChip(
+                selected = isSelected,
+                onClick = { onSelected(sort) },
+                label = { Text(sort.label()) },
+                leadingIcon = if (isSelected) {
+                    { Icon(imageVector = CheckIcon, contentDescription = null) }
+                } else {
+                    null
+                },
+                modifier = Modifier.testTag(BookListTags.sort(sort))
+            )
+        }
+    }
 }
 
 /** "book" for exactly one, "books" otherwise (including zero). */
