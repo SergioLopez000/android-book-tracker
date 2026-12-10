@@ -9,6 +9,7 @@ import com.librosleidos.domain.port.BookRepository
 import com.librosleidos.domain.usecase.FakeBookRepository
 import com.librosleidos.domain.usecase.LeaveOrRemoveMemberUseCase
 import com.librosleidos.ui.MainDispatcherRule
+import com.librosleidos.ui.list.SearchUiState
 import java.time.LocalDate
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
@@ -174,6 +175,135 @@ class ListDetailViewModelTest {
         vm.onCopyBook("b1")
 
         assertEquals(ListsMessages.GENERIC_ERROR, vm.uiState.value.message)
+    }
+
+    private val cien = Book(
+        "c",
+        "Cien años de soledad",
+        "Gabriel García Márquez",
+        null,
+        Rating(9),
+        "",
+        LocalDate.of(2025, 3, 2)
+    )
+    private val rayuela =
+        Book("r", "Rayuela", "Julio Cortázar", null, null, "", LocalDate.of(2025, 2, 1))
+    private val casa = Book(
+        "k",
+        "La casa de los espíritus",
+        "Isabel Allende",
+        null,
+        Rating(6),
+        "",
+        LocalDate.of(2025, 1, 10)
+    )
+
+    /** Task 3.1.1. Spec shared-book-lists "Search a List's Books" (Search narrows the list's books). */
+    @Test
+    fun `searching narrows only the list's books and keeps members and name`() = runTest {
+        listBooks.save(cien)
+        listBooks.save(rayuela)
+        val vm = viewModel()
+        assertEquals(SearchUiState(), vm.searchState.value)
+
+        vm.onSearchOpened()
+        vm.onSearchQueryChanged("garcia")
+
+        assertEquals(SearchUiState(isOpen = true, query = "garcia"), vm.searchState.value)
+        val state = vm.uiState.value
+        assertEquals(listOf(cien), state.books)
+        assertTrue(state.isSearchActive)
+        assertEquals("Club", state.name)
+        assertEquals(listOf(me, ana), state.members)
+    }
+
+    /** Spec shared-book-lists (Accent- and case-insensitive on the list). */
+    @Test
+    fun `an upper-case unaccented query finds the accented author`() = runTest {
+        listBooks.save(cien)
+        listBooks.save(rayuela)
+        val vm = viewModel()
+
+        vm.onSearchQueryChanged("CORTAZAR")
+
+        assertEquals(listOf(rayuela), vm.uiState.value.books)
+    }
+
+    /** Spec shared-book-lists (Order kept on the list). */
+    @Test
+    fun `matching books stay newest first`() = runTest {
+        listBooks.save(casa)
+        listBooks.save(cien)
+        listBooks.save(rayuela)
+        val vm = viewModel()
+
+        vm.onSearchQueryChanged("a")
+
+        assertEquals(listOf(cien, rayuela, casa), vm.uiState.value.books)
+    }
+
+    /** Spec shared-book-lists (No matches on the list): an empty result, not an error. */
+    @Test
+    fun `a query nothing matches leaves no books and no message`() = runTest {
+        listBooks.save(cien)
+        val vm = viewModel()
+
+        vm.onSearchQueryChanged("zzz")
+
+        assertEquals(emptyList<Book>(), vm.uiState.value.books)
+        assertTrue(vm.uiState.value.isSearchActive)
+        assertEquals(null, vm.uiState.value.message)
+    }
+
+    @Test
+    fun `a blank query is not a search`() = runTest {
+        listBooks.save(cien)
+        listBooks.save(rayuela)
+        val vm = viewModel()
+
+        vm.onSearchQueryChanged("   ")
+
+        assertEquals(listOf(cien, rayuela), vm.uiState.value.books)
+        assertFalse(vm.uiState.value.isSearchActive)
+    }
+
+    @Test
+    fun `a later list emission is searched too`() = runTest {
+        listBooks.save(cien)
+        val vm = viewModel()
+        vm.onSearchQueryChanged("cortazar")
+        assertEquals(emptyList<Book>(), vm.uiState.value.books)
+
+        listBooks.save(rayuela)
+
+        assertEquals(listOf(rayuela), vm.uiState.value.books)
+    }
+
+    /** Task 3.2.2 TRIANGULATE: the copy picker always lists every personal book. */
+    @Test
+    fun `the copy picker is never searched`() = runTest {
+        val vm = viewModel()
+
+        vm.onSearchQueryChanged("zzz")
+        vm.onCopyRequested()
+
+        assertEquals(listOf(dune), vm.uiState.value.personalBooks)
+    }
+
+    /** Spec shared-book-lists (Close restores the list's books). */
+    @Test
+    fun `closing the search clears it and restores every list book`() = runTest {
+        listBooks.save(cien)
+        listBooks.save(rayuela)
+        val vm = viewModel()
+        vm.onSearchOpened()
+        vm.onSearchQueryChanged("garcia")
+
+        vm.onSearchClosed()
+
+        assertEquals(SearchUiState(), vm.searchState.value)
+        assertEquals(listOf(cien, rayuela), vm.uiState.value.books)
+        assertFalse(vm.uiState.value.isSearchActive)
     }
 
     private class FailingBooks : BookRepository {

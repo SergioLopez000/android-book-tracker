@@ -208,6 +208,7 @@ private fun LibrosLeidosNavHost(
                 onAddBook = { navController.navigate(listEditRoute(listId, null)) },
                 onBookClicked = { id -> navController.navigate(listEditRoute(listId, id)) },
                 onLeft = { navController.popBackStack(ListRoutes.LISTS, inclusive = false) },
+                searchHost = searchHost,
                 onInviteRequested = {
                     navController.navigate("${ListRoutes.LISTS}/$listId/${ListRoutes.INVITE}")
                 }
