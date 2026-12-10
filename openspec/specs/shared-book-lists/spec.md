@@ -41,7 +41,7 @@ Every member, including the creator, MUST be able to add, edit and delete the li
 
 ### Requirement: Books Are Copies
 
-Adding a book to a list MUST copy it; the copy MUST be independent of the source book in the user's personal library, and the copy's `review` MUST be visible to all members. A copy MUST NOT carry data that identifies the user who added it.
+Adding a book to a list MUST copy it; the copy MUST be independent of the source book in the user's personal library, and the copy's `review` MUST be visible to all members. The copy MUST carry the source book's 1–10 rating, or no rating when the source is unrated (S8). A copy MUST NOT carry data that identifies the user who added it.
 
 #### Scenario: Copy independence
 - GIVEN a personal book was copied into a list
@@ -62,6 +62,11 @@ Adding a book to a list MUST copy it; the copy MUST be independent of the source
 - GIVEN a book copied into a list by user A
 - WHEN the stored copy is inspected
 - THEN it contains no field identifying A
+
+#### Scenario: Unrated copy
+- GIVEN an unrated personal book
+- WHEN it is copied into a list
+- THEN the copy is unrated and the list detail shows the unrated badge
 
 ### Requirement: Invite Codes
 

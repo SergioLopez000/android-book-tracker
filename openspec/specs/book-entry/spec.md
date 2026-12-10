@@ -27,32 +27,6 @@ The system MUST allow saving a new book with only manually entered fields, witho
 - WHEN it completes
 - THEN the book has a non-empty String id
 
-### Requirement: Validate Half-Star Rating
-The system MUST accept only `Float` ratings between 0.5 and 5.0 inclusive, in 0.5 increments, set via the graphical star-rating input component.
-
-#### Scenario: Valid half-star value
-- GIVEN the user sets rating to 3.5 via the star input
-- WHEN the form is saved
-- THEN the book is persisted with `rating == 3.5f`
-
-#### Scenario: Boundary values accepted
-- GIVEN the user sets rating to 0.5 or 5.0 via the star input
-- WHEN the form is saved
-- THEN the save succeeds
-
-#### Scenario: Non-step value rejected
-- GIVEN an attempt to set a non-0.5-multiple value
-- WHEN the user attempts to save
-- THEN validation MUST reject it and the book is not persisted
-
-### Requirement: Require Rating on Save
-The system MUST NOT persist a book without a rating.
-
-#### Scenario: Missing rating blocks save
-- GIVEN the rating field is empty
-- WHEN the user attempts to save
-- THEN save is blocked and a validation message is shown
-
 ### Requirement: Edit Existing Book
 
 The system MUST allow updating rating, comment and other details of a book identified by its String id, replacing the stored entry (last write wins on concurrent edits).
@@ -90,3 +64,34 @@ The system MUST render the book's cover in the edit screen via the shared cover-
 - GIVEN a persisted book with `coverUrl == null`
 - WHEN the user opens the edit screen
 - THEN the placeholder/fallback cover is shown instead of blank space
+
+### Requirement: Validate 1–10 Rating
+The system MUST accept only an integer rating from 1 to 10 inclusive (S1: "rate from 1 to 10 so that all ratings share one scale"), or no rating. A rating of 0, 11 or any value outside 1..10 MUST be rejected and the book MUST NOT be persisted. A fractional rating MUST NOT be representable by the domain rating type.
+
+#### Scenario: Valid value
+- GIVEN the user sets rating 7 with the slider
+- WHEN the form is saved
+- THEN the book is persisted with rating 7
+
+#### Scenario: Boundary values accepted
+- GIVEN a save request with rating 1 or rating 10
+- WHEN it is saved
+- THEN the save succeeds
+
+#### Scenario: Out-of-range value rejected
+- GIVEN a save request with rating 0 or rating 11
+- WHEN it is saved
+- THEN it is rejected as an invalid rating and the book is not persisted
+
+### Requirement: Optional Rating
+The system MUST allow saving a new or edited book without a rating (S8: "que arranque vacia y se pueda guardar vacia"). A missing rating MUST NOT be a validation error. Editing a book and clearing its rating MUST store the book without a rating.
+
+#### Scenario: Save unrated new book
+- GIVEN a new book with a title and no rating
+- WHEN the user saves
+- THEN the book is persisted without a rating and no validation message is shown
+
+#### Scenario: Clear on edit
+- GIVEN a stored book rated 7
+- WHEN the user clears the rating and saves
+- THEN the stored book has no rating on next load
