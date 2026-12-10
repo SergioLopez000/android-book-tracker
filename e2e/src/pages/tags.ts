@@ -1,5 +1,5 @@
 /**
- * Mirror of the Kotlin test tags (`BookListTags.kt`, `BookEditTags.kt`).
+ * Mirror of the Kotlin test tags (`BookListTags.kt`, `BookEditTags.kt`, and the search tags of `ListsTags.kt`).
  * Robolectric pins the Kotlin side; the e2e run pins this side. Renaming a tag
  * in the app is a breaking change for this suite.
  */
@@ -24,11 +24,24 @@ export const bookListTags = {
   deleteDialog: "book_list_delete_dialog",
   deleteConfirmButton: "book_list_delete_confirm_button",
   deleteCancelButton: "book_list_delete_cancel_button",
+  count: "book_list_count",
+  searchButton: "book_list_search_button",
+  searchField: "book_list_search_field",
+  searchCloseButton: "book_list_search_close_button",
+  searchEmpty: "book_list_search_empty",
   item: (id: string): string => `book_list_item_${id}`,
   removeButton: (id: string): string => `book_list_remove_button_${id}`,
   ratingBadge: (id: string): string => `book_list_rating_badge_${id}`,
   minRating: (option: MinRatingOption): string => `book_list_min_rating_${option}`,
   sort: (option: SortOption): string => `book_list_sort_${option}`,
+} as const;
+
+/** The search tags of the shared-list detail. No flow drives that screen (Robolectric covers it); this pins the names. */
+export const listDetailTags = {
+  searchButton: "list_detail_search_button",
+  searchField: "list_detail_search_field",
+  searchCloseButton: "list_detail_search_close_button",
+  searchEmpty: "list_detail_search_empty",
 } as const;
 
 export const bookEditTags = {

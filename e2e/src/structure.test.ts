@@ -14,7 +14,7 @@ function listTsFiles(dir: string): string[] {
   });
 }
 
-const SELECTOR_MARKERS = ["UiSelector", "resourceId(", "book_list_", "book_edit_"];
+const SELECTOR_MARKERS = ["UiSelector", "resourceId(", "book_list_", "book_edit_", "list_detail_"];
 const ALLOWED_DIRS = [join(srcDir, "pages"), join(srcDir, "support")];
 
 test("both Page Objects exist", () => {
@@ -43,4 +43,12 @@ test("selector strings appear only under src/pages and src/support", () => {
 test("e2e test files exist and are scanned", () => {
   const specs = listTsFiles(join(srcDir, "tests"));
   assert.ok(specs.length > 0, "no e2e spec files found under src/tests");
+});
+
+test("the library search flow is one of the scanned specs", () => {
+  const specs = listTsFiles(join(srcDir, "tests"));
+  assert.ok(
+    specs.includes(join(srcDir, "tests", "librarySearch.e2e.ts")),
+    "src/tests/librarySearch.e2e.ts is missing",
+  );
 });

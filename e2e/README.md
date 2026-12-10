@@ -13,7 +13,7 @@ Appium (UiAutomator2) and WebdriverIO tests that drive the e2e APK on an Android
 
 ```
 cd e2e
-npm run e2e          # happy path and cancel flow
+npm run e2e          # happy path, cancel flow and library search flow
 npm run test:unit    # fast node:test suites (pins, config, tags, structure, evidence)
 npm run typecheck    # tsc --noEmit
 ```

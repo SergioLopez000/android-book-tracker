@@ -14,6 +14,14 @@ export const clockworkTeapot: BookFixture = {
   review: "Entirely fictional test note.",
 };
 
+/** The second book of the search flow: only its title contains "lighthouse". */
+export const velvetLighthouse: BookFixture = {
+  title: "The Velvet Lighthouse",
+  author: "B. Sample",
+  rating: 9,
+  review: "Entirely fictional search note.",
+};
+
 export const clockworkTeapotRevised: BookFixture = {
   title: "The Clockwork Teapot Revised",
   author: "A. N. Example",
