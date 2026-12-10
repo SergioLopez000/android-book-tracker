@@ -14,7 +14,7 @@ El proyecto destaca por estar construido bajo la rigurosa metodología de **Desa
 ## ✨ Características Principales
 
 *   **🎨 Interfaz Branded Dark**: Tema oscuro personalizado basado en Material Design 3 (`RinconDeLecturaTheme`), con colores y tipografía unificados y un fondo de ventana oscuro nativo desde el arranque.
-*   **⭐ Calificación Gráfica Interactiva (`StarRating`)**: Visualización y entrada de calificaciones con precisión de media estrella (0.5 a 5.0) mediante un componente interactivo nativo en Compose.
+*   **🔟 Calificación de 1 a 10 (`RatingBadge`, `RatingSlider`)**: Nota entera opcional de 1 a 10. En la lista y en las listas compartidas se muestra con una insignia coloreada por tramo (1–4 contorno rojo, 5–7 relleno azul, 8–10 píldora verde, siempre con el número; "—" punteado si no tiene nota). En la edición se fija con un deslizador escalonado con lectura grande y acción "Clear"; un libro nuevo empieza sin nota y se puede guardar sin nota.
 *   **🖼️ Portadas Automáticas (`BookCoverImage`)**: Renderizado inteligente de portadas de libros a través de **Coil 3**, con placeholders/fallbacks locales seguros para URLs rotas o conexiones offline.
 *   **📅 Filtros de Fecha y Calificación Combinados (AND)**: Filtra tu biblioteca con tres selectores mutuamente excluyentes (Último Mes, Último Año, Histórico) combinados de forma lógica (AND) con tu filtro de calificación mínima.
 *   **🔍 Autocompletado de Metadatos Online**: Busca libros por título al agregarlos; la app consulta **Open Library API** y usa **Google Books API** como respaldo automático, prellenando el formulario de forma editable.
@@ -36,7 +36,7 @@ com.librosleidos/
 │   ├── firebase/      <-- Firestore, FirebaseAuth, FirestoreBookRepository (Adapter)
 │   └── remote/        <-- Clientes HTTP, OpenLibrary, GoogleBooks, ChainedMetadataSource
 ├── ui/                <-- Adaptador de Presentación (Jetpack Compose)
-│   ├── components/    <-- Componentes Reusables Libres de Estado (StarRating, BookCoverImage)
+│   ├── components/    <-- Componentes Reusables Libres de Estado (RatingBadge, RatingSlider, BookCoverImage)
 │   ├── list/          <-- Lista de Libros (Route Container + Stateless Screen + ViewModel)
 │   ├── edit/          <-- Edición/Adición (Route Container + Stateless Screen + ViewModel)
 │   └── theme/         <-- Estilos Visuales, Colores (DarkColorScheme), Tipografía
@@ -46,7 +46,7 @@ com.librosleidos/
 ### Decisiones de Diseño Críticas
 
 1.  **Inyección de Dependencias Manual (`AppContainer`)**: Sin frameworks pesados como Hilt para mantener los tests de Robolectric instantáneos y libres de runners complejos.
-2.  **Encapsulamiento del Dominio (`Rating`)**: Las calificaciones se validan en el constructor de la clase inline `@JvmInline value class Rating`, asegurando que ningún libro se cree con un valor fuera del rango 0.5-5.0 o que no sea múltiplo de 0.5.
+2.  **Encapsulamiento del Dominio (`Rating`)**: Las calificaciones se validan en el constructor de la clase inline `@JvmInline value class Rating(val value: Int)`, asegurando que ningún libro se cree con una nota fuera del rango entero 1-10. La nota es opcional (`Book.rating: Rating?`): en Firestore se guarda como entero o se omite el campo si el libro no tiene nota, y las reglas de seguridad aceptan solo un entero de 1 a 10 o la ausencia del campo.
 3.  **Búsqueda Encadenada Resiliente (`ChainedMetadataSource`)**: El caso de uso de búsqueda no sabe qué APIs existen; consulta el puerto y el adaptador ejecuta un patrón compuesto que avanza al segundo proveedor (Google Books) si el primero (Open Library) falla o no tiene coincidencias.
 
 ---
@@ -61,7 +61,7 @@ Cada caso de uso, consulta SQL, mapeo de datos, lógica de ViewModel y comportam
 |---|---|---|---|
 | **Domain (Unit)** | Reglas de negocio, validaciones, calculador de rangos de fecha. | JUnit 4 | Pruebas de JVM instantáneas libres de Android. |
 | **ViewModel (Unit)** | Transiciones de estado de interfaz (`UiState`), re-consultas reactivas. | Kotlin Coroutines Test + Turbine | Evaluación de flujos asíncronos (`StateFlow`). |
-| **Compose UI (Integration)** | Renderizado del tema oscuro, interacciones táctiles en estrellas, flujos de diálogo. | Robolectric + `createComposeRule` + `CoilTestRule` | Pruebas visuales y de interacción sobre la JVM sin emulador. |
+| **Compose UI (Integration)** | Renderizado del tema oscuro, interacciones táctiles con el deslizador de nota y la insignia, flujos de diálogo. | Robolectric + `createComposeRule` + `CoilTestRule` | Pruebas visuales y de interacción sobre la JVM sin emulador. |
 
 Actualmente la suite cuenta con **102 tests unitarios y de integración con 100% de éxito**.
 

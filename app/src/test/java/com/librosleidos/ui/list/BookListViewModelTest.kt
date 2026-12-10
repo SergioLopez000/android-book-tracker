@@ -28,12 +28,12 @@ class BookListViewModelTest {
     @get:Rule
     val mainDispatcherRule = MainDispatcherRule()
 
-    private fun book(id: Int, title: String, rating: Float, daysAgo: Long) = Book(
+    private fun book(id: Int, title: String, rating: Int?, daysAgo: Long) = Book(
         id = id.toString(),
         title = title,
         author = "Author $id",
         coverUrl = null,
-        rating = Rating(rating),
+        rating = rating?.let(::Rating),
         review = "",
         dateFinished = LocalDate.now().minusDays(daysAgo)
     )
@@ -44,7 +44,7 @@ class BookListViewModelTest {
     @Test
     fun `books present are exposed and isEmpty is false`() = runTest {
         val repository = FakeBookRepository(
-            seed = listOf(book(1, "Dune", 4.5f, 1), book(2, "Neuromancer", 3.5f, 2))
+            seed = listOf(book(1, "Dune", 9, 1), book(2, "Neuromancer", 7, 2))
         )
         val vm = viewModel(repository)
 
@@ -69,7 +69,7 @@ class BookListViewModelTest {
 
     @Test
     fun `selecting a sort re-queries the repository with the new sort`() = runTest {
-        val repository = FakeBookRepository(seed = listOf(book(1, "Dune", 4.5f, 1)))
+        val repository = FakeBookRepository(seed = listOf(book(1, "Dune", 9, 1)))
         val vm = viewModel(repository)
 
         vm.uiState.test {
@@ -85,25 +85,25 @@ class BookListViewModelTest {
     fun `setting a minimum rating filters the list`() = runTest {
         val repository = FakeBookRepository(
             seed = listOf(
-                book(1, "Low", 2.0f, 1),
-                book(2, "Mid", 3.5f, 2),
-                book(3, "High", 5.0f, 3)
+                book(1, "Low", 4, 1),
+                book(2, "Mid", 7, 2),
+                book(3, "High", 10, 3)
             )
         )
         val vm = viewModel(repository)
 
         vm.uiState.test {
             awaitItem()
-            vm.onMinRatingSelected(3.5f)
+            vm.onMinRatingSelected(7)
             val state = awaitItem()
-            assertEquals(3.5f, state.minRating)
+            assertEquals(7, state.minRating)
             assertEquals(setOf("Mid", "High"), state.books.map { it.title }.toSet())
         }
     }
 
     @Test
     fun `delete request sets pendingDeleteId without deleting yet`() = runTest {
-        val repository = FakeBookRepository(seed = listOf(book(1, "Dune", 4.5f, 1)))
+        val repository = FakeBookRepository(seed = listOf(book(1, "Dune", 9, 1)))
         val vm = viewModel(repository)
 
         vm.uiState.test {
@@ -118,7 +118,7 @@ class BookListViewModelTest {
 
     @Test
     fun `confirming delete removes the book and clears the pending id`() = runTest {
-        val repository = FakeBookRepository(seed = listOf(book(1, "Dune", 4.5f, 1)))
+        val repository = FakeBookRepository(seed = listOf(book(1, "Dune", 9, 1)))
         val vm = viewModel(repository)
 
         vm.uiState.test {
@@ -138,7 +138,7 @@ class BookListViewModelTest {
 
     @Test
     fun `cancelling delete clears the pending id and leaves the book untouched`() = runTest {
-        val repository = FakeBookRepository(seed = listOf(book(1, "Dune", 4.5f, 1)))
+        val repository = FakeBookRepository(seed = listOf(book(1, "Dune", 9, 1)))
         val vm = viewModel(repository)
 
         vm.uiState.test {
@@ -154,12 +154,44 @@ class BookListViewModelTest {
     }
 
     @Test
+    fun `minimum rating 5 and last month combine with AND and hide unrated books`() = runTest {
+        val repository = FakeBookRepository(
+            seed = listOf(
+                book(1, "Recent high", 8, 2),
+                book(2, "Recent low", 4, 3),
+                book(3, "Recent unrated", null, 1),
+                book(4, "Old high", 10, 400)
+            )
+        )
+        val vm = viewModel(repository)
+
+        vm.uiState.test {
+            assertEquals(null, awaitItem().minRating)
+            vm.onMinRatingSelected(5)
+            awaitItem()
+            vm.onDateRangeSelected(com.librosleidos.domain.model.DateRangeFilter.LAST_MONTH)
+            val state = awaitItem()
+            assertEquals(5, state.minRating)
+            assertEquals(listOf("Recent high"), state.books.map { it.title })
+            assertEquals(5, repository.lastRequestedMinRating)
+
+            vm.onMinRatingSelected(null)
+            val all = awaitItem()
+            assertEquals(null, all.minRating)
+            assertEquals(
+                setOf("Recent high", "Recent low", "Recent unrated"),
+                all.books.map { it.title }.toSet()
+            )
+        }
+    }
+
+    @Test
     fun `setting a date range filter filters the list`() = runTest {
         val repository = FakeBookRepository(
             seed = listOf(
-                book(1, "Recent", 5.0f, 2),
-                book(2, "Last Month", 5.0f, 40),
-                book(3, "Older", 5.0f, 400)
+                book(1, "Recent", 10, 2),
+                book(2, "Last Month", 10, 40),
+                book(3, "Older", 10, 400)
             )
         )
         val vm = viewModel(repository)
@@ -190,7 +222,7 @@ class BookListViewModelTest {
     @Test
     fun `deleting a book passes its full string id to the repository`() = runTest {
         val uuid = "3f2b8c1e-9a4d-4f6b-8e21-5c7d0a9b1234"
-        val repository = FakeBookRepository(seed = listOf(book(1, "Dune", 4.5f, 1).copy(id = uuid)))
+        val repository = FakeBookRepository(seed = listOf(book(1, "Dune", 9, 1).copy(id = uuid)))
         val vm = viewModel(repository)
 
         vm.uiState.test {

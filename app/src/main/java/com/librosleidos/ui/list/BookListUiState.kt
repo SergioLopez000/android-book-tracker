@@ -15,7 +15,7 @@ import com.librosleidos.domain.model.DateRangeFilter
 data class BookListUiState(
     val books: List<Book> = emptyList(),
     val sort: BookSort = BookSort.DATE_FINISHED_DESC,
-    val minRating: Float = 0f,
+    val minRating: Int? = null,
     val dateRange: DateRangeFilter = DateRangeFilter.ALL_TIME,
     val isLoading: Boolean = true,
     val isEmpty: Boolean = false,

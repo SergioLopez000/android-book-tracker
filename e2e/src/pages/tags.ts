@@ -4,11 +4,6 @@
  * in the app is a breaking change for this suite.
  */
 
-/** Locale-free rating suffix: 4.5 -> "4_5", 5 -> "5_0" (mirror of `ratingTagSuffix`). */
-export function ratingTagSuffix(value: number): string {
-  return value.toFixed(1).replace(".", "_");
-}
-
 /** Matches a list item tag and captures its string id (letters, digits, `-` and `_`, as in a UUID or a Firestore id). */
 export const LIST_ITEM_PATTERN = /^book_list_item_([A-Za-z0-9_-]+)$/;
 
@@ -25,6 +20,7 @@ export const bookListTags = {
   deleteCancelButton: "book_list_delete_cancel_button",
   item: (id: string): string => `book_list_item_${id}`,
   removeButton: (id: string): string => `book_list_remove_button_${id}`,
+  ratingBadge: (id: string): string => `book_list_rating_badge_${id}`,
 } as const;
 
 export const bookEditTags = {
@@ -35,5 +31,7 @@ export const bookEditTags = {
   reviewField: "book_edit_review_field",
   cancelButton: "book_edit_cancel_button",
   saveButton: "book_edit_save_button",
-  rating: (value: number): string => `book_edit_rating_${ratingTagSuffix(value)}`,
+  ratingSlider: "book_edit_rating_slider",
+  ratingReadout: "book_edit_rating_readout",
+  ratingClearButton: "book_edit_rating_clear_button",
 } as const;

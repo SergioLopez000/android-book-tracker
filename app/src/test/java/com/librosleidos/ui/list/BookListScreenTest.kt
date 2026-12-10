@@ -1,5 +1,6 @@
 package com.librosleidos.ui.list
 
+import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -17,7 +18,8 @@ import org.robolectric.annotation.Config
 /**
  * Task 5.3 (design: container/presentational split — stateless
  * `*Screen(state, onEvent)` directly testable). Spec: "Books present",
- * "Empty library", "Delete confirmed", "Delete cancelled".
+ * "Empty library", "Delete confirmed", "Delete cancelled"; book-library "List
+ * Read Books" (rating badge per row) and rating-scale "Unrated Display".
  */
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [34])
@@ -31,7 +33,7 @@ class BookListScreenTest {
         title = "Dune",
         author = "Frank Herbert",
         coverUrl = null,
-        rating = Rating(4.5f),
+        rating = Rating(9),
         review = "Excellent.",
         dateFinished = LocalDate.of(2026, 1, 15)
     )
@@ -288,7 +290,22 @@ class BookListScreenTest {
     }
 
     @Test
+    fun rows_showATaggedRatingBadge_ratedAndUnrated() {
+        val rated = dune.copy(id = "r", rating = Rating(7))
+        val unrated = emma.copy(id = "u", rating = null)
+        setList(BookListUiState(books = listOf(rated, unrated), isLoading = false, isEmpty = false))
+
+        composeTestRule.onNodeWithTag("book_list_rating_badge_r", useUnmergedTree = true)
+            .assertContentDescriptionEquals("Rating 7 of 10")
+        composeTestRule.onNodeWithTag("book_list_rating_badge_u", useUnmergedTree = true)
+            .assertContentDescriptionEquals("Not rated")
+        composeTestRule.onNodeWithTag("book_list_rating_badge_1", useUnmergedTree = true)
+            .assertDoesNotExist()
+    }
+
+    @Test
     fun tagBuilders_produceExpectedNames() {
+        assert(BookListTags.ratingBadge("7") == "book_list_rating_badge_7")
         assert(BookListTags.item("7") == "book_list_item_7")
         assert(BookListTags.removeButton("7") == "book_list_remove_button_7")
         assert(BookListTags.filter(DateRangeFilter.LAST_YEAR) == "book_list_filter_last_year")

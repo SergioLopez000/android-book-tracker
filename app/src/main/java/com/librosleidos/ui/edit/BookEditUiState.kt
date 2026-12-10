@@ -18,7 +18,7 @@ data class BookEditUiState(
     val title: String = "",
     val author: String = "",
     val coverUrl: String? = null,
-    val rating: Float? = null,
+    val rating: Int? = null,
     val review: String = "",
     val dateFinished: LocalDate = LocalDate.now(),
     val searchQuery: String = "",

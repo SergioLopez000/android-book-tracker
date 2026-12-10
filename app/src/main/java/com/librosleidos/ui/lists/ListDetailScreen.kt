@@ -18,7 +18,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
-import com.librosleidos.ui.components.StarRating
+import com.librosleidos.ui.components.RatingBadge
 import com.librosleidos.ui.e2eRoot
 
 /** Stateless list detail (container/presentational split); [ListDetailRoute] binds [ListDetailViewModel]. */
@@ -99,7 +99,10 @@ fun ListDetailScreen(
             ) {
                 Text(text = book.title)
                 Text(text = book.author)
-                StarRating(rating = book.rating.value)
+                RatingBadge(
+                    rating = book.rating?.value,
+                    modifier = Modifier.testTag(ListsTags.bookRating(book.id))
+                )
             }
         }
     }

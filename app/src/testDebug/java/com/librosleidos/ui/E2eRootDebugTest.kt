@@ -89,7 +89,7 @@ class E2eRootDebugDialogTest {
         title = "Dune",
         author = "Frank Herbert",
         coverUrl = null,
-        rating = Rating(4.5f),
+        rating = Rating(9),
         review = "",
         dateFinished = LocalDate.of(2026, 1, 15)
     )

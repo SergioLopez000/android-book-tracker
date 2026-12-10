@@ -34,8 +34,9 @@ sealed interface BookEditEffect {
  * Task 6.2 (design: Data Flow — `BookEditRoute → BookEditViewModel →
  * SearchBookMetadataUseCase → BookMetadataSource`, `pick result → fields
  * prefill (still editable) → SaveBookUseCase → BookRepository`). Spec:
- * "Autofill Editable Fields", "Add Book via Metadata Lookup", "Validate
- * Half-Star Rating", "Edit Existing Book".
+ * "Autofill Editable Fields", "Add Book via Metadata Lookup", book-entry
+ * "Validate 1–10 Rating" and "Optional Rating" (design D2), "Edit Existing
+ * Book".
  *
  * [SearchState.Unavailable] is part of the design's literal type shape but
  * is not reachable through this ViewModel today:
@@ -75,7 +76,7 @@ class BookEditViewModel(
                         title = book.title,
                         author = book.author,
                         coverUrl = book.coverUrl,
-                        rating = book.rating.value,
+                        rating = book.rating?.value,
                         review = book.review,
                         dateFinished = book.dateFinished
                     )
@@ -92,7 +93,7 @@ class BookEditViewModel(
         _uiState.update { it.copy(author = author) }
     }
 
-    fun onRatingChanged(rating: Float?) {
+    fun onRatingChanged(rating: Int?) {
         _uiState.update { it.copy(rating = rating) }
     }
 
@@ -162,14 +163,13 @@ class BookEditViewModel(
 
     private fun fieldFor(reason: SaveBookRejection): BookEditField = when (reason) {
         SaveBookRejection.BLANK_TITLE -> BookEditField.TITLE
-        SaveBookRejection.MISSING_RATING, SaveBookRejection.INVALID_RATING -> BookEditField.RATING
+        SaveBookRejection.INVALID_RATING -> BookEditField.RATING
         SaveBookRejection.FUTURE_DATE_FINISHED -> BookEditField.DATE_FINISHED
     }
 
     private fun messageFor(reason: SaveBookRejection): String = when (reason) {
         SaveBookRejection.BLANK_TITLE -> "Title is required."
-        SaveBookRejection.MISSING_RATING -> "Rating is required."
-        SaveBookRejection.INVALID_RATING -> "Rating must be a half-star value between 0.5 and 5.0."
+        SaveBookRejection.INVALID_RATING -> "Rating must be a whole number from 1 to 10."
         SaveBookRejection.FUTURE_DATE_FINISHED -> "Date finished cannot be in the future."
     }
 }

@@ -3,6 +3,7 @@ package com.librosleidos.ui.edit
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -18,21 +19,23 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.librosleidos.domain.model.BookMetadata
 import com.librosleidos.ui.components.BookCoverImage
-import com.librosleidos.ui.components.StarRating
+import com.librosleidos.ui.components.RatingSlider
+import com.librosleidos.ui.components.RatingSliderTestTags
 
 /**
  * Task 6.3 (design: container/presentational split). Stateless — the
  * container [BookEditRoute] binds [BookEditViewModel] to this composable.
- * Spec: "Add Book via Metadata Lookup", "Add Book Manually", "Validate
- * Half-Star Rating", "Require Rating on Save", "Edit Existing Book",
- * "Autofill Editable Fields".
+ * Spec: "Add Book via Metadata Lookup", "Add Book Manually", book-entry
+ * "Optional Rating", rating-scale "Stepped Slider Input" and "Empty Rating and
+ * Clear" (the rating is set with [RatingSlider], design D7, D10), "Edit
+ * Existing Book", "Autofill Editable Fields".
  */
 @Composable
 fun BookEditScreen(
     state: BookEditUiState,
     onTitleChanged: (String) -> Unit,
     onAuthorChanged: (String) -> Unit,
-    onRatingChanged: (Float) -> Unit,
+    onRatingChanged: (Int?) -> Unit,
     onReviewChanged: (String) -> Unit,
     onSearchQueryChanged: (String) -> Unit,
     onSearchRequested: () -> Unit,
@@ -85,10 +88,11 @@ fun BookEditScreen(
             label = { Text("Author") }
         )
 
-        StarRating(
-            rating = state.rating,
-            onRatingChange = onRatingChanged,
-            tapTargetTagPrefix = BookEditTags.RATING_PREFIX
+        RatingSlider(
+            value = state.rating,
+            onValueChange = onRatingChanged,
+            modifier = Modifier.fillMaxWidth(),
+            testTags = EditRatingTags
         )
         state.fieldErrors[BookEditField.RATING]?.let { ErrorText(BookEditField.RATING, it) }
 
@@ -116,6 +120,12 @@ fun BookEditScreen(
         }
     }
 }
+
+private val EditRatingTags = RatingSliderTestTags(
+    slider = BookEditTags.RATING_SLIDER,
+    readout = BookEditTags.RATING_READOUT,
+    clear = BookEditTags.RATING_CLEAR_BUTTON
+)
 
 @Composable
 private fun NotFoundContent(onBackRequested: () -> Unit, modifier: Modifier = Modifier) {

@@ -35,6 +35,10 @@ class FakeBooksRemote : BooksRemote {
     fun idsIn(collection: String): List<String> =
         collections.value[collection].orEmpty().keys.toList()
 
+    /** The field map the real remote would write for [id], to assert on the stored shape. */
+    fun storedFields(collection: String, id: String): Map<String, Any?>? =
+        collections.value[collection]?.get(id)?.toFields(updatedAt = "server-time")
+
     /** Rejects every pending write, as the server would after an offline period. */
     fun failPendingWrites(error: Throwable) {
         val listeners = failureListeners.toList()

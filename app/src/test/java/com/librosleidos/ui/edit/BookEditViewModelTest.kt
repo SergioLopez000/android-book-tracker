@@ -3,6 +3,7 @@ package com.librosleidos.ui.edit
 import app.cash.turbine.test
 import com.librosleidos.domain.model.Book
 import com.librosleidos.domain.model.BookMetadata
+import com.librosleidos.domain.model.BookSort
 import com.librosleidos.domain.model.Rating
 import com.librosleidos.domain.port.BookMetadataSource
 import com.librosleidos.domain.usecase.FakeBookRepository
@@ -12,6 +13,7 @@ import com.librosleidos.domain.usecase.SearchBookMetadataUseCase
 import com.librosleidos.ui.MainDispatcherRule
 import java.time.LocalDate
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -23,8 +25,9 @@ import org.junit.Test
  * Task 6.2 (design: Data Flow — `BookEditRoute → BookEditViewModel →
  * SearchBookMetadataUseCase → BookMetadataSource`, `pick result → fields
  * prefill (still editable) → SaveBookUseCase`). Spec: "Autofill Editable
- * Fields", "Add Book via Metadata Lookup", "Validate Half-Star Rating",
- * "Edit Existing Book".
+ * Fields", "Add Book via Metadata Lookup", book-entry "Validate 1–10 Rating"
+ * and "Optional Rating" (design D2), rating-scale "Unrated book opens
+ * empty", "Edit Existing Book".
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class BookEditViewModelTest {
@@ -45,7 +48,7 @@ class BookEditViewModelTest {
         title = "Neuromancer",
         author = "William Gibson",
         coverUrl = null,
-        rating = Rating(4.0f),
+        rating = Rating(8),
         review = "Classic cyberpunk.",
         dateFinished = LocalDate.of(2026, 1, 10)
     )
@@ -86,7 +89,7 @@ class BookEditViewModelTest {
             assertEquals("7", loaded.id)
             assertEquals("Neuromancer", loaded.title)
             assertEquals("William Gibson", loaded.author)
-            assertEquals(4.0f, loaded.rating)
+            assertEquals(8, loaded.rating)
             assertEquals("Classic cyberpunk.", loaded.review)
             assertEquals(LocalDate.of(2026, 1, 10), loaded.dateFinished)
         }
@@ -133,7 +136,7 @@ class BookEditViewModelTest {
         vm.effects.test {
             vm.onTitleChanged("Dune")
             vm.onAuthorChanged("Frank Herbert")
-            vm.onRatingChanged(4.5f)
+            vm.onRatingChanged(9)
             vm.onSaveRequested()
 
             assertEquals(BookEditEffect.SaveCompleted, awaitItem())
@@ -141,12 +144,68 @@ class BookEditViewModelTest {
     }
 
     @Test
-    fun `missing rating blocks save and surfaces a field error`() = runTest {
-        val vm = viewModel()
+    fun `a stored unrated book opens with an empty rating`() = runTest {
+        val repository = FakeBookRepository(seed = listOf(existingBook.copy(rating = null)))
+        val vm = viewModel(repository = repository, bookId = "7")
+
+        vm.uiState.test {
+            val loaded = awaitItem()
+            assertEquals("Neuromancer", loaded.title)
+            assertNull(loaded.rating)
+        }
+    }
+
+    @Test
+    fun `a stored book rated 7 opens with rating 7`() = runTest {
+        val repository = FakeBookRepository(seed = listOf(existingBook.copy(rating = Rating(7))))
+        val vm = viewModel(repository = repository, bookId = "7")
+
+        vm.uiState.test { assertEquals(7, awaitItem().rating) }
+    }
+
+    @Test
+    fun `saving without a rating stores the book unrated and shows no error`() = runTest {
+        val repository = FakeBookRepository()
+        val vm = viewModel(repository = repository)
+
+        vm.effects.test {
+            vm.onTitleChanged("Dune")
+            vm.onSaveRequested()
+            assertEquals(BookEditEffect.SaveCompleted, awaitItem())
+        }
+
+        val state = vm.uiState.value
+        assertEquals(emptyMap<BookEditField, String>(), state.fieldErrors)
+        assertEquals(false, state.isSaving)
+        val stored = repository.findById(state.id!!)
+        assertEquals("Dune", stored?.title)
+        assertNull(stored?.rating)
+    }
+
+    @Test
+    fun `clearing the rating of a rated book and saving stores it unrated`() = runTest {
+        val repository = FakeBookRepository(seed = listOf(existingBook))
+        val vm = viewModel(repository = repository, bookId = "7")
+
+        vm.effects.test {
+            vm.onRatingChanged(null)
+            vm.onSaveRequested()
+            assertEquals(BookEditEffect.SaveCompleted, awaitItem())
+        }
+
+        assertNull(repository.findById("7")?.rating)
+    }
+
+    @Test
+    fun `an out-of-range rating blocks save with the whole-number message`() = runTest {
+        val repository = FakeBookRepository()
+        val vm = viewModel(repository = repository)
 
         vm.uiState.test {
             awaitItem()
             vm.onTitleChanged("Dune")
+            awaitItem()
+            vm.onRatingChanged(11)
             awaitItem()
             vm.onSaveRequested()
             // onSaveRequested emits twice: isSaving=true first, then the
@@ -154,26 +213,14 @@ class BookEditViewModelTest {
             // documented two-step emission through a launched coroutine).
             awaitItem()
             val state = awaitItem()
-            assertTrue(state.fieldErrors.containsKey(BookEditField.RATING))
+            assertEquals(
+                mapOf(BookEditField.RATING to "Rating must be a whole number from 1 to 10."),
+                state.fieldErrors
+            )
             assertEquals(false, state.isSaving)
         }
-    }
-
-    @Test
-    fun `invalid half-star rating blocks save and surfaces a field error`() = runTest {
-        val vm = viewModel()
-
-        vm.uiState.test {
-            awaitItem()
-            vm.onTitleChanged("Dune")
-            awaitItem()
-            vm.onRatingChanged(3.7f)
-            awaitItem()
-            vm.onSaveRequested()
-            awaitItem() // isSaving=true, see the note above
-            val state = awaitItem()
-            assertTrue(state.fieldErrors.containsKey(BookEditField.RATING))
-        }
+        val stored = repository.observeBooks(BookSort.DATE_FINISHED_DESC, null, null).first()
+        assertEquals(emptyList<Book>(), stored)
     }
 
     @Test
@@ -200,7 +247,7 @@ class BookEditViewModelTest {
         val vm = viewModel(repository = repository, bookId = "missing")
 
         vm.onTitleChanged("Ghost")
-        vm.onRatingChanged(4.0f)
+        vm.onRatingChanged(8)
         vm.onSaveRequested()
 
         assertNull(repository.findById("missing"))
@@ -250,7 +297,7 @@ class BookEditViewModelTest {
 
         vm.effects.test {
             vm.onTitleChanged("Dune")
-            vm.onRatingChanged(4.5f)
+            vm.onRatingChanged(9)
             vm.onSaveRequested()
             assertEquals(BookEditEffect.SaveCompleted, awaitItem())
         }

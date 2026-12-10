@@ -5,8 +5,8 @@ import {
   bookListTags,
   LIST_ITEM_PATTERN,
   LIST_ITEM_SELECTOR_REGEX,
-  ratingTagSuffix,
 } from "./tags.ts";
+import * as tags from "./tags.ts";
 
 const UUID = "3f2b8c1e-9a4d-4e6f-b1c2-0d9e8f7a6b5c";
 
@@ -21,12 +21,21 @@ test("distinct ids build distinct tags", () => {
   assert.equal(bookListTags.removeButton("a_b-1"), "book_list_remove_button_a_b-1");
 });
 
-test("rating tags use the locale-free suffix", () => {
-  assert.equal(ratingTagSuffix(4.5), "4_5");
-  assert.equal(ratingTagSuffix(5), "5_0");
-  assert.equal(ratingTagSuffix(0.5), "0_5");
-  assert.equal(bookEditTags.rating(4.5), "book_edit_rating_4_5");
-  assert.equal(bookEditTags.rating(5), "book_edit_rating_5_0");
+test("the rating slider, readout and clear action mirror the Kotlin tags", () => {
+  assert.equal(bookEditTags.ratingSlider, "book_edit_rating_slider");
+  assert.equal(bookEditTags.ratingReadout, "book_edit_rating_readout");
+  assert.equal(bookEditTags.ratingClearButton, "book_edit_rating_clear_button");
+});
+
+test("each list row has its own rating badge tag", () => {
+  assert.equal(bookListTags.ratingBadge("x"), "book_list_rating_badge_x");
+  assert.equal(bookListTags.ratingBadge(UUID), `book_list_rating_badge_${UUID}`);
+  assert.notEqual(bookListTags.ratingBadge("a"), bookListTags.ratingBadge("b"));
+});
+
+test("the half-star rating tags are gone", () => {
+  assert.equal("ratingTagSuffix" in tags, false);
+  assert.equal("rating" in bookEditTags, false);
 });
 
 test("static tags mirror the Kotlin constants", () => {

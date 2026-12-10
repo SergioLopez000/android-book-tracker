@@ -12,9 +12,11 @@ import kotlinx.coroutines.flow.Flow
  *
  * Task 4.3 (design D8): `fromEpochDay` is a nullable lower bound over
  * `dateFinished` — `null` means no date-range constraint ("histórico").
+ * `minRating` is a minimum on the 1–10 scale (design D3): `null` keeps every
+ * book, and any minimum hides unrated books.
  */
 interface BookRepository {
-    fun observeBooks(sort: BookSort, minRating: Float, fromEpochDay: Long?): Flow<List<Book>>
+    fun observeBooks(sort: BookSort, minRating: Int?, fromEpochDay: Long?): Flow<List<Book>>
     suspend fun findById(id: String): Book?
     suspend fun save(book: Book)
     suspend fun delete(id: String)

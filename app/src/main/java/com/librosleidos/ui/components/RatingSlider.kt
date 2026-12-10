@@ -51,6 +51,15 @@ internal object RatingSliderTags {
     const val THUMB = "rating_slider_thumb"
 }
 
+/**
+ * Optional test tags for the slider node, the readout and the "Clear" action
+ * (design D10), so a screen can expose them as `<screen>_<element>` tags.
+ */
+data class RatingSliderTestTags(val slider: String, val readout: String, val clear: String)
+
+private fun Modifier.optionalTestTag(tag: String?): Modifier =
+    if (tag == null) this else testTag(tag)
+
 private object SliderScale {
     const val STOPS = RatingScale.MAX - RatingScale.MIN
     const val HALF_STEP = 0.5f
@@ -73,10 +82,16 @@ private val RangeLabelSize = 12.sp
  * "Not rated" or a "Clear" action; under it, the decorative range labels
  * "1–4", "5–7", "8–10" in their band colors. The readout and the labels are
  * hidden from accessibility: only the slider speaks ("7 of 10" / "Not
- * rated"). When empty, no thumb and no fill are drawn.
+ * rated"). When empty, no thumb and no fill are drawn. [testTags], when
+ * given, tags the slider node, the readout and "Clear".
  */
 @Composable
-fun RatingSlider(value: Int?, onValueChange: (Int?) -> Unit, modifier: Modifier = Modifier) {
+fun RatingSlider(
+    value: Int?,
+    onValueChange: (Int?) -> Unit,
+    modifier: Modifier = Modifier,
+    testTags: RatingSliderTestTags? = null
+) {
     val colors = LocalRatingColors.current
     val focusRequester = remember { FocusRequester() }
     val emissions = remember { EmissionTracker() }
@@ -98,6 +113,7 @@ fun RatingSlider(value: Int?, onValueChange: (Int?) -> Unit, modifier: Modifier 
             Row(
                 modifier = Modifier
                     .weight(1f)
+                    .optionalTestTag(testTags?.readout)
                     .clearAndSetSemantics {},
                 horizontalArrangement = Arrangement.spacedBy(ReadoutSpacing),
                 verticalAlignment = Alignment.CenterVertically
@@ -119,6 +135,7 @@ fun RatingSlider(value: Int?, onValueChange: (Int?) -> Unit, modifier: Modifier 
                     },
                     modifier = Modifier
                         .heightIn(min = MinTouchTarget)
+                        .optionalTestTag(testTags?.clear)
                         .semantics { contentDescription = "Clear rating" }
                 ) {
                     Text("Clear")
@@ -141,6 +158,7 @@ fun RatingSlider(value: Int?, onValueChange: (Int?) -> Unit, modifier: Modifier 
             },
             modifier = Modifier
                 .fillMaxWidth()
+                .optionalTestTag(testTags?.slider)
                 .pointerInput(emissions) { setTappedValueWhenEmpty(emissions, emit) }
                 .focusRequester(focusRequester)
                 .semantics {

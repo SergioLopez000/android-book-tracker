@@ -26,7 +26,7 @@ class GetBooksUseCase(
 ) {
     operator fun invoke(
         sort: BookSort,
-        minRating: Float,
+        minRating: Int?,
         range: DateRangeFilter = DateRangeFilter.ALL_TIME
     ): Flow<List<Book>> {
         val today = LocalDate.now(clock)

@@ -2,20 +2,21 @@
 export type BookFixture = {
   readonly title: string;
   readonly author: string;
-  readonly rating: number;
+  /** Integer 1..10, or `null` for an unrated book. */
+  readonly rating: number | null;
   readonly review: string;
 };
 
 export const clockworkTeapot: BookFixture = {
   title: "The Clockwork Teapot",
   author: "A. N. Example",
-  rating: 3.5,
+  rating: 7,
   review: "Entirely fictional test note.",
 };
 
 export const clockworkTeapotRevised: BookFixture = {
   title: "The Clockwork Teapot Revised",
   author: "A. N. Example",
-  rating: 4.5,
+  rating: null,
   review: "Entirely fictional revised note.",
 };

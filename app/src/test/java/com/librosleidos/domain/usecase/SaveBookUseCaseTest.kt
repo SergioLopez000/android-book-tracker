@@ -1,7 +1,10 @@
 package com.librosleidos.domain.usecase
 
+import com.librosleidos.domain.model.BookSort
+import com.librosleidos.domain.model.Rating
 import java.time.LocalDate
 import java.util.UUID
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
@@ -10,15 +13,15 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * Task 2.4 (design: SaveBookUseCase — non-blank title, valid Rating,
- * `dateFinished` not future). Spec: "Add Book Manually", "Require Rating on
- * Save", "Validate Half-Star Rating", "Allow Duplicate Titles".
+ * Design D2 (SaveBookUseCase — non-blank title, optional Rating 1..10,
+ * `dateFinished` not future). Spec: "Add Book Manually", book-entry
+ * "Optional Rating", "Validate 1–10 Rating", "Allow Duplicate Titles".
  *
  * [SaveBookUseCase] accepts a raw [SaveBookRequest] rather than a [Book][
  * com.librosleidos.domain.model.Book] directly: `Book.rating` is a
  * validated [Rating][com.librosleidos.domain.model.Rating] that cannot
  * represent an invalid value, so the use case itself must own turning a raw
- * `Float?` rating into either a persisted book or a rejection reason.
+ * `Int?` rating into either a persisted book or a rejection reason.
  */
 class SaveBookUseCaseTest {
 
@@ -30,7 +33,7 @@ class SaveBookUseCaseTest {
     private fun validRequest(
         title: String = "Dune",
         author: String = "Frank Herbert",
-        rating: Float? = 4.5f,
+        rating: Int? = 9,
         dateFinished: LocalDate = today
     ) = SaveBookRequest(
         title = title,
@@ -85,18 +88,66 @@ class SaveBookUseCaseTest {
     }
 
     @Test
-    fun `rejects a missing rating`() = runTest {
+    fun `saves a new book without a rating as unrated`() = runTest {
         val outcome = useCase(validRequest(rating = null))
 
-        assertEquals(SaveBookOutcome.Rejected(SaveBookRejection.MISSING_RATING), outcome)
+        assertEquals(SaveBookOutcome.Saved("generated-1"), outcome)
+        val stored = repository.findById("generated-1")
+        assertEquals("Dune", stored?.title)
+        assertNull(stored?.rating)
     }
 
     @Test
-    fun `rejects an invalid rating`() = runTest {
-        val outcome = useCase(validRequest(rating = 3.7f))
+    fun `saves rating 7 as Rating 7`() = runTest {
+        val outcome = useCase(validRequest(rating = 7))
 
-        assertEquals(SaveBookOutcome.Rejected(SaveBookRejection.INVALID_RATING), outcome)
+        assertEquals(SaveBookOutcome.Saved("generated-1"), outcome)
+        assertEquals(Rating(7), repository.findById("generated-1")?.rating)
     }
+
+    @Test
+    fun `accepts the boundary ratings 1 and 10`() = runTest {
+        assertEquals(SaveBookOutcome.Saved("generated-1"), useCase(validRequest(rating = 1)))
+        assertEquals(SaveBookOutcome.Saved("generated-2"), useCase(validRequest(rating = 10)))
+
+        assertEquals(Rating(1), repository.findById("generated-1")?.rating)
+        assertEquals(Rating(10), repository.findById("generated-2")?.rating)
+    }
+
+    @Test
+    fun `rejects rating 0 and 11 and persists nothing`() = runTest {
+        val zero = useCase(validRequest(rating = 0))
+        val eleven = useCase(validRequest(rating = 11))
+
+        assertEquals(SaveBookOutcome.Rejected(SaveBookRejection.INVALID_RATING), zero)
+        assertEquals(SaveBookOutcome.Rejected(SaveBookRejection.INVALID_RATING), eleven)
+        val stored = repository.observeBooks(BookSort.DATE_FINISHED_DESC, null, null).first()
+        assertEquals(emptyList<Any>(), stored)
+    }
+
+    @Test
+    fun `clearing the rating of a rated book on edit stores it unrated`() = runTest {
+        useCase(validRequest(rating = 7))
+
+        val outcome = useCase(validRequest(rating = null).copy(id = "generated-1"))
+
+        assertEquals(SaveBookOutcome.Saved("generated-1"), outcome)
+        assertNull(repository.findById("generated-1")?.rating)
+    }
+
+    @Test
+    fun `a blank title wins over an invalid rating and an invalid rating over a future date`() =
+        runTest {
+            val blankAndInvalid = useCase(validRequest(title = " ", rating = 0))
+            val invalidAndFuture =
+                useCase(validRequest(rating = 11, dateFinished = today.plusDays(1)))
+
+            assertEquals(SaveBookOutcome.Rejected(SaveBookRejection.BLANK_TITLE), blankAndInvalid)
+            assertEquals(
+                SaveBookOutcome.Rejected(SaveBookRejection.INVALID_RATING),
+                invalidAndFuture
+            )
+        }
 
     @Test
     fun `rejects a future date finished`() = runTest {

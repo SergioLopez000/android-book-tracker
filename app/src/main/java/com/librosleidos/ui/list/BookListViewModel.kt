@@ -18,7 +18,7 @@ import kotlinx.coroutines.launch
 
 private data class ListQuery(
     val sort: BookSort,
-    val minRating: Float,
+    val minRating: Int?,
     val dateRange: DateRangeFilter
 )
 
@@ -42,7 +42,7 @@ class BookListViewModel(
     private val query = MutableStateFlow(
         ListQuery(
             sort = BookSort.DATE_FINISHED_DESC,
-            minRating = 0f,
+            minRating = null,
             dateRange = DateRangeFilter.ALL_TIME
         )
     )
@@ -72,7 +72,7 @@ class BookListViewModel(
         query.value = query.value.copy(sort = sort)
     }
 
-    fun onMinRatingSelected(minRating: Float) {
+    fun onMinRatingSelected(minRating: Int?) {
         query.value = query.value.copy(minRating = minRating)
     }
 
