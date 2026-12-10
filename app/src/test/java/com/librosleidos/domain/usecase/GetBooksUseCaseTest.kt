@@ -3,6 +3,7 @@ package com.librosleidos.domain.usecase
 import com.librosleidos.domain.model.Book
 import com.librosleidos.domain.model.BookSort
 import com.librosleidos.domain.model.DateRangeFilter
+import com.librosleidos.domain.model.MinRatingFilter
 import com.librosleidos.domain.model.Rating
 import java.time.Clock
 import java.time.LocalDate
@@ -28,18 +29,119 @@ class GetBooksUseCaseTest {
     private val useCase = GetBooksUseCase(repository)
 
     @Test
-    fun `delegates sort and minRating to the repository`() = runTest {
-        useCase(BookSort.RATING_DESC, minRating = 7).first()
+    fun `delegates sort and the minimum of the rating filter to the repository`() = runTest {
+        useCase(BookSort.RATING_DESC, minRating = MinRatingFilter.FIVE_PLUS).first()
 
         assertEquals(BookSort.RATING_DESC, repository.lastRequestedSort)
-        assertEquals(7, repository.lastRequestedMinRating)
+        assertEquals(5, repository.lastRequestedMinRating)
+    }
+
+    @Test
+    fun `ALL requests no minimum rating`() = runTest {
+        useCase(BookSort.DATE_FINISHED_DESC, minRating = MinRatingFilter.EIGHT_PLUS).first()
+        useCase(BookSort.DATE_FINISHED_DESC, minRating = MinRatingFilter.ALL).first()
+
+        assertNull(repository.lastRequestedMinRating)
+    }
+
+    @Test
+    fun `EIGHT_PLUS requests a minimum of 8`() = runTest {
+        useCase(BookSort.DATE_FINISHED_DESC, minRating = MinRatingFilter.EIGHT_PLUS).first()
+
+        assertEquals(8, repository.lastRequestedMinRating)
+    }
+
+    @Test
+    fun `the minimum rating defaults to ALL and keeps unrated books`() = runTest {
+        val seeded = FakeBookRepository(
+            seed = listOf(rated("r", 3, daysAgo = 1), rated("u", null, daysAgo = 2))
+        )
+
+        val result = GetBooksUseCase(seeded)(BookSort.DATE_FINISHED_DESC).first()
+
+        assertNull(seeded.lastRequestedMinRating)
+        assertEquals(listOf("r", "u"), result.map { it.id })
+    }
+
+    @Test
+    fun `FIVE_PLUS keeps books rated 5 or more and hides unrated ones`() = runTest {
+        val seeded = FakeBookRepository(
+            seed = listOf(
+                rated("3", 3, daysAgo = 1),
+                rated("6", 6, daysAgo = 2),
+                rated("9", 9, daysAgo = 3),
+                rated("u", null, daysAgo = 4)
+            )
+        )
+
+        val result = GetBooksUseCase(seeded)(
+            BookSort.DATE_FINISHED_DESC,
+            minRating = MinRatingFilter.FIVE_PLUS
+        ).first()
+
+        assertEquals(listOf("6", "9"), result.map { it.id })
+    }
+
+    @Test
+    fun `EIGHT_PLUS keeps books rated 8 or more and hides unrated ones`() = runTest {
+        val seeded = FakeBookRepository(
+            seed = listOf(
+                rated("7", 7, daysAgo = 1),
+                rated("8", 8, daysAgo = 2),
+                rated("10", 10, daysAgo = 3),
+                rated("u", null, daysAgo = 4)
+            )
+        )
+
+        val result = GetBooksUseCase(seeded)(
+            BookSort.DATE_FINISHED_DESC,
+            minRating = MinRatingFilter.EIGHT_PLUS
+        ).first()
+
+        assertEquals(listOf("8", "10"), result.map { it.id })
+    }
+
+    @Test
+    fun `EIGHT_PLUS and LAST_MONTH narrow the results together`() = runTest {
+        val seeded = FakeBookRepository(
+            seed = listOf(
+                rated("recent-high", 9, daysAgo = 5),
+                rated("recent-low", 6, daysAgo = 6),
+                rated("recent-unrated", null, daysAgo = 7),
+                rated("old-high", 10, daysAgo = 45)
+            )
+        )
+
+        val result = GetBooksUseCase(seeded, fixedClock)(
+            BookSort.DATE_FINISHED_DESC,
+            minRating = MinRatingFilter.EIGHT_PLUS,
+            range = DateRangeFilter.LAST_MONTH
+        ).first()
+
+        assertEquals(listOf("recent-high"), result.map { it.id })
+        assertEquals(8, seeded.lastRequestedMinRating)
+        assertEquals(TODAY.minusDays(30).toEpochDay(), seeded.lastRequestedFromEpochDay)
+    }
+
+    @Test
+    fun `a combination no book satisfies yields an empty list, not an error`() = runTest {
+        val seeded = FakeBookRepository(
+            seed = listOf(rated("recent-low", 6, daysAgo = 5), rated("old-high", 10, daysAgo = 45))
+        )
+
+        val result = GetBooksUseCase(seeded, fixedClock)(
+            BookSort.DATE_FINISHED_DESC,
+            minRating = MinRatingFilter.EIGHT_PLUS,
+            range = DateRangeFilter.LAST_MONTH
+        ).first()
+
+        assertEquals(emptyList<Book>(), result)
     }
 
     @Test
     fun `ALL_TIME requests no date lower bound`() = runTest {
         useCase(
             BookSort.DATE_FINISHED_DESC,
-            minRating = null,
             range = DateRangeFilter.ALL_TIME
         ).first()
 
@@ -54,7 +156,6 @@ class GetBooksUseCaseTest {
 
         useCaseWithFixedClock(
             BookSort.DATE_FINISHED_DESC,
-            minRating = null,
             range = DateRangeFilter.LAST_MONTH
         ).first()
 
@@ -69,7 +170,6 @@ class GetBooksUseCaseTest {
 
         useCaseWithFixedClock(
             BookSort.DATE_FINISHED_DESC,
-            minRating = null,
             range = DateRangeFilter.LAST_YEAR
         ).first()
 
@@ -92,8 +192,25 @@ class GetBooksUseCaseTest {
             seed = listOf(book("b", "Dune"), book("a", "Dune"), book("c", "Alpha"))
         )
 
-        val result = GetBooksUseCase(seeded)(BookSort.DATE_FINISHED_DESC, minRating = null).first()
+        val result = GetBooksUseCase(seeded)(BookSort.DATE_FINISHED_DESC).first()
 
         assertEquals(listOf("c", "a", "b"), result.map { it.id })
+    }
+
+    private val fixedClock: Clock =
+        Clock.fixed(TODAY.atStartOfDay(ZoneOffset.UTC).toInstant(), ZoneOffset.UTC)
+
+    private fun rated(id: String, rating: Int?, daysAgo: Long) = Book(
+        id = id,
+        title = "Book $id",
+        author = "Author",
+        coverUrl = null,
+        rating = rating?.let(::Rating),
+        review = "",
+        dateFinished = TODAY.minusDays(daysAgo)
+    )
+
+    private companion object {
+        val TODAY: LocalDate = LocalDate.of(2026, 3, 31)
     }
 }

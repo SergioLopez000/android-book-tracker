@@ -1,6 +1,7 @@
 package com.librosleidos.ui.list
 
 import com.librosleidos.domain.model.DateRangeFilter
+import com.librosleidos.domain.model.MinRatingFilter
 
 /**
  * Stable test tags for the book list screen and its delete dialog
@@ -16,8 +17,13 @@ object BookListTags {
     const val DELETE_DIALOG = "book_list_delete_dialog"
     const val DELETE_CONFIRM_BUTTON = "book_list_delete_confirm_button"
     const val DELETE_CANCEL_BUTTON = "book_list_delete_cancel_button"
+    const val FILTER_EMPTY = "book_list_filter_empty"
+    const val COUNT = "book_list_count"
 
     fun filter(filter: DateRangeFilter): String = "book_list_filter_${filter.name.lowercase()}"
+
+    fun minRating(filter: MinRatingFilter): String =
+        "book_list_min_rating_${filter.name.lowercase()}"
 
     fun item(id: String): String = "book_list_item_$id"
 

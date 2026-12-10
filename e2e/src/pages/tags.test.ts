@@ -33,6 +33,12 @@ test("each list row has its own rating badge tag", () => {
   assert.notEqual(bookListTags.ratingBadge("a"), bookListTags.ratingBadge("b"));
 });
 
+test("each minimum-rating option mirrors the Kotlin tag", () => {
+  assert.equal(bookListTags.minRating("all"), "book_list_min_rating_all");
+  assert.equal(bookListTags.minRating("five_plus"), "book_list_min_rating_five_plus");
+  assert.equal(bookListTags.minRating("eight_plus"), "book_list_min_rating_eight_plus");
+});
+
 test("the half-star rating tags are gone", () => {
   assert.equal("ratingTagSuffix" in tags, false);
   assert.equal("rating" in bookEditTags, false);

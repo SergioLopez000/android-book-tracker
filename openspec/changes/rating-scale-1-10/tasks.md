@@ -124,21 +124,21 @@ Start: the filter exists only in the ViewModel (`minRating: Int?`), no control i
 
 ### 3.1 Domain filter (D3)
 
-- [ ] 3.1.1 RED: `MinRatingFilterTest`/`GetBooksUseCaseTest`: `ALL` → repository receives `null`; `FIVE_PLUS` → 5; `EIGHT_PLUS` → 8; default argument is `ALL`. Spec: BL Filter by Minimum Rating (Default is All, Filter narrows results, Eight plus).
-- [ ] 3.1.2 GREEN: `enum class MinRatingFilter(val minimum: Int?)`; `GetBooksUseCase(sort, minRating: MinRatingFilter = ALL, range)`. TRIANGULATE: AND with `LAST_MONTH` (BL Combine Date-Range and Minimum-Rating Filters: Both filters narrow results together, Combination yields zero results).
+- [x] 3.1.1 RED: `MinRatingFilterTest`/`GetBooksUseCaseTest`: `ALL` → repository receives `null`; `FIVE_PLUS` → 5; `EIGHT_PLUS` → 8; default argument is `ALL`. Spec: BL Filter by Minimum Rating (Default is All, Filter narrows results, Eight plus).
+- [x] 3.1.2 GREEN: `enum class MinRatingFilter(val minimum: Int?)`; `GetBooksUseCase(sort, minRating: MinRatingFilter = ALL, range)`. TRIANGULATE: AND with `LAST_MONTH` (BL Combine Date-Range and Minimum-Rating Filters: Both filters narrow results together, Combination yields zero results).
 
 ### 3.2 ViewModel and screen (D11, D12)
 
-- [ ] 3.2.1 RED: `BookListViewModelTest`: initial `minRating == ALL`; `onMinRatingSelected(EIGHT_PLUS)` re-queries; back to `ALL` shows unrated again (BL Back to All). `BookListScreenTest`: label "Minimum rating" and chips tagged `book_list_min_rating_all|five_plus|eight_plus` with texts "All", "5+", "8+"; "All" is selected by default and announces selected state; clicking "5+" calls back with `FIVE_PLUS`; with `minRating = EIGHT_PLUS` and no books the text "No books match this minimum rating. Choose All to see your whole library." (tag `book_list_filter_empty`) is shown and the empty-library text is not (BL Filter yields no matches); with `ALL` and no books the empty-library text stays (BL Empty library, PRESERVE). Count line (user decision, proposal Q2): with 5 books and `FIVE_PLUS` showing 3, the text "3 of 5 books rated 5+" (tag `book_list_count`) is shown with `liveRegion = Polite`; with `ALL` it shows "5 books" (BL Count line).
-- [ ] 3.2.2 GREEN: `BookListUiState.minRating: MinRatingFilter`, `onMinRatingSelected(MinRatingFilter)`, route wiring, chip row under the date-range row with a check icon when selected and band borders for 5+/8+. TRIANGULATE: date-range buttons and delete dialog behave as before (existing tests green).
+- [x] 3.2.1 RED: `BookListViewModelTest`: initial `minRating == ALL`; `onMinRatingSelected(EIGHT_PLUS)` re-queries; back to `ALL` shows unrated again (BL Back to All). `BookListScreenTest`: label "Minimum rating" and chips tagged `book_list_min_rating_all|five_plus|eight_plus` with texts "All", "5+", "8+"; "All" is selected by default and announces selected state; clicking "5+" calls back with `FIVE_PLUS`; with `minRating = EIGHT_PLUS` and no books the text "No books match this minimum rating. Choose All to see your whole library." (tag `book_list_filter_empty`) is shown and the empty-library text is not (BL Filter yields no matches); with `ALL` and no books the empty-library text stays (BL Empty library, PRESERVE). Count line (user decision, proposal Q2): with 5 books and `FIVE_PLUS` showing 3, the text "3 of 5 books rated 5+" (tag `book_list_count`) is shown with `liveRegion = Polite`; with `ALL` it shows "5 books" (BL Count line).
+- [x] 3.2.2 GREEN: `BookListUiState.minRating: MinRatingFilter`, `onMinRatingSelected(MinRatingFilter)`, route wiring, chip row under the date-range row with a check icon when selected and band borders for 5+/8+. TRIANGULATE: date-range buttons and delete dialog behave as before (existing tests green).
 
 ### 3.3 E2e tag mirror
 
-- [ ] 3.3.1 RED then GREEN: `tags.test.ts` asserts `bookListTags.minRating("five_plus") === "book_list_min_rating_five_plus"`; add it to `tags.ts` (no new e2e flow); run `cd e2e && npm run test:unit` and `npm run typecheck`. Spec: E2E Test Tag Naming (List screen tagged).
+- [x] 3.3.1 RED then GREEN: `tags.test.ts` asserts `bookListTags.minRating("five_plus") === "book_list_min_rating_five_plus"`; add it to `tags.ts` (no new e2e flow); run `cd e2e && npm run test:unit` and `npm run typecheck`. Spec: E2E Test Tag Naming (List screen tagged).
 
 ### 3.4 Verify, commit and manual check
 
-- [ ] 3.4.1 Run `./gradlew :app:testDebugUnitTest`; `./gradlew spotlessCheck :app:lintDebug koverHtmlReportDebug`; detekt; `bash scripts/test-release-no-test-tags.sh`; `bash scripts/test-e2e-ci-config.sh`. Commits: (1) `feat(library): filter the list by minimum rating All, 5+ or 8+` + `Refs #9`; (2) `test(e2e): mirror the minimum-rating filter tags` + `Refs #9`.
+- [x] 3.4.1 Run `./gradlew :app:testDebugUnitTest`; `./gradlew spotlessCheck :app:lintDebug koverHtmlReportDebug`; detekt; `bash scripts/test-release-no-test-tags.sh`; `bash scripts/test-e2e-ci-config.sh`. Commits: (1) `feat(library): filter the list by minimum rating All, 5+ or 8+` + `Refs #9`; (2) `test(e2e): mirror the minimum-rating filter tags` + `Refs #9`.
 - [ ] 3.4.2 **[USER]** Manual/exploratory test in dev: with books rated 3, 6, 9 and one unrated, "All" shows four, "5+" shows 6 and 9, "8+" shows 9; combine "8+" with "Last Month"; with no match, the filter-empty message appears; TalkBack announces chip selection.
 
 ---
