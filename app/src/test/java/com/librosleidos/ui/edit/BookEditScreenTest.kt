@@ -1,14 +1,19 @@
 package com.librosleidos.ui.edit
 
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.librosleidos.domain.model.BookMetadata
+import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -17,7 +22,8 @@ import org.robolectric.annotation.Config
 /**
  * Task 6.3 (design: container/presentational split — stateless
  * `*Screen(state, onEvent)` directly testable). Spec: "Add Book Manually",
- * "Require Rating on Save", "Edit Existing Book", "Selection prefills form".
+ * "Edit Existing Book", "Selection prefills form"; rating-scale "Stepped Slider
+ * Input" and "Empty Rating and Clear" (design D7, D10, D12).
  */
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [34])
@@ -32,12 +38,13 @@ class BookEditScreenTest {
     fun manualEntry_fillingFieldsAndSaving_invokesOnSaveRequestedWithoutLookup() {
         var savedInvoked = false
         var searchRequested = false
+        val ratings = mutableListOf<Int?>()
         composeTestRule.setContent {
             BookEditScreen(
                 state = noOpState,
                 onTitleChanged = {},
                 onAuthorChanged = {},
-                onRatingChanged = {},
+                onRatingChanged = { ratings += it },
                 onReviewChanged = {},
                 onSearchQueryChanged = {},
                 onSearchRequested = { searchRequested = true },
@@ -48,11 +55,11 @@ class BookEditScreenTest {
         }
 
         composeTestRule.onNodeWithText("Title").performTextInput("Dune")
-        composeTestRule.onNodeWithContentDescription(
-            "Set rating 4.5"
-        ).performScrollTo().performClick()
+        composeTestRule.onNodeWithTag(BookEditTags.RATING_SLIDER)
+            .performSemanticsAction(SemanticsActions.SetProgress) { it(7f) }
         composeTestRule.onNodeWithText("Save").performScrollTo().performClick()
 
+        assertEquals(listOf<Int?>(7), ratings)
         assert(savedInvoked) { "expected onSaveRequested to be invoked" }
         assert(!searchRequested) { "manual entry must not trigger a lookup" }
     }
@@ -62,7 +69,9 @@ class BookEditScreenTest {
         composeTestRule.setContent {
             BookEditScreen(
                 state = noOpState.copy(
-                    fieldErrors = mapOf(BookEditField.RATING to "Rating is required.")
+                    fieldErrors = mapOf(
+                        BookEditField.RATING to "Rating must be a whole number from 1 to 10."
+                    )
                 ),
                 onTitleChanged = {},
                 onAuthorChanged = {},
@@ -76,7 +85,8 @@ class BookEditScreenTest {
             )
         }
 
-        composeTestRule.onNodeWithText("Rating is required.").assertExists()
+        composeTestRule.onNodeWithText("Rating must be a whole number from 1 to 10.")
+            .assertExists()
     }
 
     @Test
@@ -188,12 +198,43 @@ class BookEditScreenTest {
     }
 
     @Test
-    fun tags_ratingTapTargets_useUnderscoreSuffix() {
+    fun newBook_ratingSliderStartsEmpty_withTagsAndNoHalfStarTargets() {
         setEdit(noOpState)
 
-        composeTestRule.onNodeWithTag("book_edit_rating_4_5").assertExists()
-        composeTestRule.onNodeWithTag("book_edit_rating_0_5").assertExists()
-        composeTestRule.onNodeWithTag("book_edit_rating_5_0").assertExists()
+        composeTestRule.onNodeWithTag("book_edit_rating_slider")
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Not rated"))
+        composeTestRule.onNodeWithTag("book_edit_rating_readout").assertExists()
+        composeTestRule.onNodeWithTag("book_edit_rating_clear_button").assertDoesNotExist()
+        composeTestRule.onNodeWithTag("book_edit_rating_4_5").assertDoesNotExist()
+        composeTestRule.onNodeWithTag("book_edit_rating_0_5").assertDoesNotExist()
+        composeTestRule.onNodeWithTag("book_edit_rating_5_0").assertDoesNotExist()
+    }
+
+    @Test
+    fun ratedBook_clearButtonIsTagged_andEmptiesTheRating() {
+        val ratings = mutableListOf<Int?>()
+        composeTestRule.setContent {
+            BookEditScreen(
+                state = noOpState.copy(rating = 7),
+                onTitleChanged = {},
+                onAuthorChanged = {},
+                onRatingChanged = { ratings += it },
+                onReviewChanged = {},
+                onSearchQueryChanged = {},
+                onSearchRequested = {},
+                onResultSelected = {},
+                onSaveRequested = {},
+                onCancelRequested = {}
+            )
+        }
+
+        composeTestRule.onNodeWithTag("book_edit_rating_slider")
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "7 of 10"))
+        composeTestRule.onNodeWithTag("book_edit_rating_clear_button")
+            .performScrollTo()
+            .performClick()
+
+        assertEquals(listOf<Int?>(null), ratings)
     }
 
     @Test
@@ -202,7 +243,7 @@ class BookEditScreenTest {
             noOpState.copy(
                 fieldErrors = mapOf(
                     BookEditField.TITLE to "Title is required.",
-                    BookEditField.RATING to "Rating is required.",
+                    BookEditField.RATING to "Rating must be a whole number from 1 to 10.",
                     BookEditField.DATE_FINISHED to "Date is required."
                 )
             )

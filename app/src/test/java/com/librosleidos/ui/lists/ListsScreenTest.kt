@@ -1,5 +1,6 @@
 package com.librosleidos.ui.lists
 
+import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -101,7 +102,7 @@ class ListsScreenTest {
     fun detail_showsMembersBooksAndRemovesAMember() {
         val ana = Member("u2", "Ana")
         val dune =
-            Book("b1", "Dune", "Frank Herbert", null, Rating(4.5f), "", LocalDate.of(2026, 1, 15))
+            Book("b1", "Dune", "Frank Herbert", null, Rating(9), "", LocalDate.of(2026, 1, 15))
         var removed: String? = null
         composeTestRule.setContent {
             ListDetailScreen(
@@ -128,9 +129,33 @@ class ListsScreenTest {
     }
 
     @Test
+    fun detail_rowsShowTheSameRatingBadgeAsTheBookList() {
+        val rated =
+            Book("b1", "Dune", "Frank Herbert", null, Rating(6), "", LocalDate.of(2026, 1, 15))
+        val unrated = rated.copy(id = "b2", title = "Emma", rating = null)
+        composeTestRule.setContent {
+            ListDetailScreen(
+                state = ListDetailUiState(name = "Club", books = listOf(rated, unrated)),
+                onAddBook = {},
+                onBookClicked = {},
+                onRemoveMember = {},
+                onCopyRequested = {},
+                onCopyDismissed = {},
+                onCopyBook = {}
+            )
+        }
+
+        composeTestRule.onNodeWithTag("list_detail_book_rating_b1", useUnmergedTree = true)
+            .assertContentDescriptionEquals("Rating 6 of 10")
+        composeTestRule.onNodeWithTag("list_detail_book_rating_b2", useUnmergedTree = true)
+            .assertContentDescriptionEquals("Not rated")
+        assertEquals("list_detail_book_rating_x", ListsTags.bookRating("x"))
+    }
+
+    @Test
     fun detail_copyPickerCopiesAPersonalBook() {
         val dune =
-            Book("b1", "Dune", "Frank Herbert", null, Rating(4.5f), "", LocalDate.of(2026, 1, 15))
+            Book("b1", "Dune", "Frank Herbert", null, Rating(9), "", LocalDate.of(2026, 1, 15))
         var copied: String? = null
         composeTestRule.setContent {
             ListDetailScreen(

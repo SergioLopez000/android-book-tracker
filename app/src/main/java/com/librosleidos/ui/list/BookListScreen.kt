@@ -24,7 +24,7 @@ import com.librosleidos.domain.model.Book
 import com.librosleidos.domain.model.BookSort
 import com.librosleidos.domain.model.DateRangeFilter
 import com.librosleidos.ui.components.BookCoverImage
-import com.librosleidos.ui.components.StarRating
+import com.librosleidos.ui.components.RatingBadge
 import com.librosleidos.ui.e2eRoot
 
 /**
@@ -42,14 +42,14 @@ import com.librosleidos.ui.e2eRoot
 fun BookListScreen(
     state: BookListUiState,
     onSortSelected: (BookSort) -> Unit,
-    onMinRatingSelected: (Float) -> Unit,
+    onMinRatingSelected: (Int?) -> Unit,
     onDeleteRequested: (String) -> Unit,
     onDeleteConfirmed: () -> Unit,
     onDeleteCancelled: () -> Unit,
+    modifier: Modifier = Modifier,
     onDateRangeSelected: (DateRangeFilter) -> Unit = {},
     onAddRequested: () -> Unit = {},
-    onBookClicked: (String) -> Unit = {},
-    modifier: Modifier = Modifier
+    onBookClicked: (String) -> Unit = {}
 ) {
     Column(modifier = modifier.fillMaxSize()) {
         TextButton(
@@ -158,7 +158,10 @@ private fun BookListItem(
         )
         Text(text = book.title)
         Text(text = book.author)
-        StarRating(rating = book.rating.value)
+        RatingBadge(
+            rating = book.rating?.value,
+            modifier = Modifier.testTag(BookListTags.ratingBadge(book.id))
+        )
         Text(text = "${book.dateFinished}")
         if (book.review.isNotBlank()) {
             Text(text = book.review)

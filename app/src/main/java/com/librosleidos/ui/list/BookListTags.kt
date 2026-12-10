@@ -22,4 +22,6 @@ object BookListTags {
     fun item(id: String): String = "book_list_item_$id"
 
     fun removeButton(id: String): String = "book_list_remove_button_$id"
+
+    fun ratingBadge(id: String): String = "book_list_rating_badge_$id"
 }

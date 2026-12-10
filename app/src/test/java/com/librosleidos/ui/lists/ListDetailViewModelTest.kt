@@ -28,7 +28,7 @@ class ListDetailViewModelTest {
     private val me = Member("u1", "Reader u1")
     private val ana = Member("u2", "Ana")
     private val dune =
-        Book("b1", "Dune", "Frank Herbert", null, Rating(4.5f), "Great.", LocalDate.of(2026, 1, 15))
+        Book("b1", "Dune", "Frank Herbert", null, Rating(9), "Great.", LocalDate.of(2026, 1, 15))
 
     private val repository =
         FakeLists(lists = listOf(SharedList("l1", "Club")), members = listOf(me, ana))
@@ -179,7 +179,7 @@ class ListDetailViewModelTest {
     private class FailingBooks : BookRepository {
         override fun observeBooks(
             sort: BookSort,
-            minRating: Float,
+            minRating: Int?,
             fromEpochDay: Long?
         ): Flow<List<Book>> = flow { error("stream") }
 

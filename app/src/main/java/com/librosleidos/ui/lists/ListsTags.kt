@@ -54,5 +54,7 @@ object ListsTags {
 
     fun book(id: String): String = "list_detail_book_$id"
 
+    fun bookRating(id: String): String = "list_detail_book_rating_$id"
+
     fun copyItem(id: String): String = "list_detail_copy_item_$id"
 }
