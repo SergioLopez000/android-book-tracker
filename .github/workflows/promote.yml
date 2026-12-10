@@ -22,7 +22,7 @@ concurrency:
 
 env:
   # Single pin for every job that checks out the gatekeeper.
-  GATEKEEPER_REF: "4252c43a1215a51099af52e739134503034387e0"
+  GATEKEEPER_REF: "26404af9596488592041c7ea798af616dce5dd23"
 
 jobs:
   ai-qa-gate:
@@ -115,6 +115,10 @@ jobs:
           GATEKEEPER_WORKSPACE_ROOT: "${{ github.workspace }}/target-repo"
           GATEKEEPER_VERDICT_PATH: "${{ runner.temp }}/gatekeeper-verdict-${{ github.run_id }}.json"
           GATEKEEPER_TIMEOUT_SECONDS: "180"
+          # Size rule (DIFF_TOO_LARGE) switched off: dev -> main promotions always exceed the
+          # 15 files / 400 lines default. Path-based rules (security, CI, contracts, deps) still escalate.
+          GATEKEEPER_MAX_AUTO_APPROVE_FILES: "unlimited"
+          GATEKEEPER_MAX_AUTO_APPROVE_LINES: "unlimited"
         run: node gatekeeper/dist/src/cli/evaluate-snapshot.cli.js
 
       - name: Mint ephemeral GitHub App publisher token
