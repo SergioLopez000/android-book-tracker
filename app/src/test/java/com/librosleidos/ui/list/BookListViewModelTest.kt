@@ -3,6 +3,8 @@ package com.librosleidos.ui.list
 import app.cash.turbine.test
 import com.librosleidos.domain.model.Book
 import com.librosleidos.domain.model.BookSort
+import com.librosleidos.domain.model.DateRangeFilter
+import com.librosleidos.domain.model.MinRatingFilter
 import com.librosleidos.domain.model.Rating
 import com.librosleidos.domain.usecase.DeleteBookUseCase
 import com.librosleidos.domain.usecase.FakeBookRepository
@@ -82,22 +84,83 @@ class BookListViewModelTest {
     }
 
     @Test
-    fun `setting a minimum rating filters the list`() = runTest {
+    fun `the minimum rating starts at ALL, EIGHT_PLUS re-queries and ALL shows unrated again`() =
+        runTest {
+            val repository = FakeBookRepository(
+                seed = listOf(
+                    book(1, "Seven", 7, 1),
+                    book(2, "Eight", 8, 2),
+                    book(3, "Ten", 10, 3),
+                    book(4, "Unrated", null, 4)
+                )
+            )
+            val vm = viewModel(repository)
+
+            vm.uiState.test {
+                val initial = awaitItem()
+                assertEquals(MinRatingFilter.ALL, initial.minRating)
+                assertEquals(4, initial.books.size)
+                assertEquals(4, initial.totalCount)
+                assertNull(repository.lastRequestedMinRating)
+
+                vm.onMinRatingSelected(MinRatingFilter.EIGHT_PLUS)
+                val eightPlus = expectMostRecentItem()
+                assertEquals(MinRatingFilter.EIGHT_PLUS, eightPlus.minRating)
+                assertEquals(listOf("Eight", "Ten"), eightPlus.books.map { it.title })
+                assertEquals(4, eightPlus.totalCount)
+                assertEquals(false, eightPlus.isEmpty)
+                assertEquals(8, repository.lastRequestedMinRating)
+
+                vm.onMinRatingSelected(MinRatingFilter.ALL)
+                val all = awaitItem()
+                assertEquals(MinRatingFilter.ALL, all.minRating)
+                assertEquals(
+                    listOf("Seven", "Eight", "Ten", "Unrated"),
+                    all.books.map { it.title }
+                )
+                assertEquals(4, all.totalCount)
+                assertNull(repository.lastRequestedMinRating)
+            }
+        }
+
+    @Test
+    fun `the total count is the books in the date range while FIVE_PLUS shows fewer`() = runTest {
         val repository = FakeBookRepository(
             seed = listOf(
-                book(1, "Low", 4, 1),
-                book(2, "Mid", 7, 2),
-                book(3, "High", 10, 3)
+                book(1, "A", 3, 1),
+                book(2, "B", 5, 2),
+                book(3, "C", 6, 3),
+                book(4, "D", null, 4),
+                book(5, "E", 9, 5)
             )
         )
         val vm = viewModel(repository)
 
         vm.uiState.test {
             awaitItem()
-            vm.onMinRatingSelected(7)
-            val state = awaitItem()
-            assertEquals(7, state.minRating)
-            assertEquals(setOf("Mid", "High"), state.books.map { it.title }.toSet())
+            vm.onMinRatingSelected(MinRatingFilter.FIVE_PLUS)
+            val state = expectMostRecentItem()
+            assertEquals(MinRatingFilter.FIVE_PLUS, state.minRating)
+            assertEquals(listOf("B", "C", "E"), state.books.map { it.title })
+            assertEquals(5, state.totalCount)
+        }
+    }
+
+    @Test
+    fun `EIGHT_PLUS with no match yields an empty list keeping the total count`() = runTest {
+        val repository = FakeBookRepository(
+            seed = listOf(book(1, "Low", 4, 1), book(2, "Mid", 7, 2))
+        )
+        val vm = viewModel(repository)
+
+        vm.uiState.test {
+            awaitItem()
+            vm.onMinRatingSelected(MinRatingFilter.EIGHT_PLUS)
+            val state = expectMostRecentItem()
+            assertEquals(MinRatingFilter.EIGHT_PLUS, state.minRating)
+            assertEquals(true, state.isEmpty)
+            assertEquals(2, state.totalCount)
+            assertEquals(false, state.isLoading)
         }
     }
 
@@ -166,22 +229,24 @@ class BookListViewModelTest {
         val vm = viewModel(repository)
 
         vm.uiState.test {
-            assertEquals(null, awaitItem().minRating)
-            vm.onMinRatingSelected(5)
-            awaitItem()
-            vm.onDateRangeSelected(com.librosleidos.domain.model.DateRangeFilter.LAST_MONTH)
-            val state = awaitItem()
-            assertEquals(5, state.minRating)
+            assertEquals(MinRatingFilter.ALL, awaitItem().minRating)
+            vm.onMinRatingSelected(MinRatingFilter.FIVE_PLUS)
+            expectMostRecentItem()
+            vm.onDateRangeSelected(DateRangeFilter.LAST_MONTH)
+            val state = expectMostRecentItem()
+            assertEquals(MinRatingFilter.FIVE_PLUS, state.minRating)
             assertEquals(listOf("Recent high"), state.books.map { it.title })
+            assertEquals(3, state.totalCount)
             assertEquals(5, repository.lastRequestedMinRating)
 
-            vm.onMinRatingSelected(null)
+            vm.onMinRatingSelected(MinRatingFilter.ALL)
             val all = awaitItem()
-            assertEquals(null, all.minRating)
+            assertEquals(MinRatingFilter.ALL, all.minRating)
             assertEquals(
                 setOf("Recent high", "Recent low", "Recent unrated"),
                 all.books.map { it.title }.toSet()
             )
+            assertEquals(3, all.totalCount)
         }
     }
 

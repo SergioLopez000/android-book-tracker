@@ -1,6 +1,13 @@
 package com.librosleidos.ui.list
 
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertContentDescriptionEquals
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -8,6 +15,7 @@ import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.librosleidos.domain.model.Book
 import com.librosleidos.domain.model.DateRangeFilter
+import com.librosleidos.domain.model.MinRatingFilter
 import com.librosleidos.domain.model.Rating
 import java.time.LocalDate
 import org.junit.Rule
@@ -20,9 +28,13 @@ import org.robolectric.annotation.Config
  * `*Screen(state, onEvent)` directly testable). Spec: "Books present",
  * "Empty library", "Delete confirmed", "Delete cancelled"; book-library "List
  * Read Books" (rating badge per row) and rating-scale "Unrated Display".
+ *
+ * A typical phone viewport (411x891dp): the rating filter rows sit above the
+ * lazy list, so Robolectric's small default screen would leave later rows
+ * uncomposed below the fold.
  */
 @RunWith(AndroidJUnit4::class)
-@Config(sdk = [34])
+@Config(sdk = [34], qualifiers = "w411dp-h891dp")
 class BookListScreenTest {
 
     @get:Rule
@@ -309,6 +321,11 @@ class BookListScreenTest {
         assert(BookListTags.item("7") == "book_list_item_7")
         assert(BookListTags.removeButton("7") == "book_list_remove_button_7")
         assert(BookListTags.filter(DateRangeFilter.LAST_YEAR) == "book_list_filter_last_year")
+        assert(
+            BookListTags.minRating(MinRatingFilter.FIVE_PLUS) == "book_list_min_rating_five_plus"
+        )
+        assert(BookListTags.COUNT == "book_list_count")
+        assert(BookListTags.FILTER_EMPTY == "book_list_filter_empty")
     }
 
     @Test
@@ -351,5 +368,156 @@ class BookListScreenTest {
         composeTestRule.onNodeWithTag("book_list_remove_button_$uuid").performClick()
 
         assert(requested == uuid) { "expected delete request for $uuid but was $requested" }
+    }
+
+    // --- Minimum-rating filter (spec: Filter by Minimum Rating; design D11, D12) ---
+
+    private fun fiveBooks(): List<Book> = (1..5).map { dune.copy(id = "b$it", title = "Book $it") }
+
+    private val filterEmptyText =
+        "No books match this minimum rating. Choose All to see your whole library."
+    private val emptyLibraryText = "No books yet. Add one to get started."
+
+    @Test
+    fun minRatingChips_areLabelledTaggedAndAllIsSelectedByDefault() {
+        setList(BookListUiState(books = listOf(dune), totalCount = 1, isLoading = false))
+
+        composeTestRule.onNodeWithText("Minimum rating").assertExists()
+        composeTestRule.onNodeWithTag("book_list_min_rating_all")
+            .assertTextEquals("All")
+            .assertIsSelected()
+        composeTestRule.onNodeWithTag("book_list_min_rating_five_plus")
+            .assertTextEquals("5+")
+            .assertIsNotSelected()
+        composeTestRule.onNodeWithTag("book_list_min_rating_eight_plus")
+            .assertTextEquals("8+")
+            .assertIsNotSelected()
+    }
+
+    @Test
+    fun minRatingChips_selectedStateFollowsTheState() {
+        setList(
+            BookListUiState(
+                books = listOf(dune),
+                totalCount = 1,
+                minRating = MinRatingFilter.EIGHT_PLUS,
+                isLoading = false
+            )
+        )
+
+        composeTestRule.onNodeWithTag("book_list_min_rating_eight_plus").assertIsSelected()
+        composeTestRule.onNodeWithTag("book_list_min_rating_all").assertIsNotSelected()
+        composeTestRule.onNodeWithTag("book_list_min_rating_five_plus").assertIsNotSelected()
+    }
+
+    @Test
+    fun clickingFivePlus_callsBackWithFivePlus() {
+        val selected = mutableListOf<MinRatingFilter>()
+        composeTestRule.setContent {
+            BookListScreen(
+                state = BookListUiState(books = listOf(dune), totalCount = 1, isLoading = false),
+                onSortSelected = {},
+                onMinRatingSelected = { selected += it },
+                onDeleteRequested = {},
+                onDeleteConfirmed = {},
+                onDeleteCancelled = {}
+            )
+        }
+
+        composeTestRule.onNodeWithTag("book_list_min_rating_five_plus").performClick()
+
+        assert(selected == listOf(MinRatingFilter.FIVE_PLUS)) {
+            "expected one FIVE_PLUS selection but was $selected"
+        }
+    }
+
+    @Test
+    fun filterYieldsNoMatches_showsFilterEmptyMessageNotTheEmptyLibrary() {
+        setList(
+            BookListUiState(
+                books = emptyList(),
+                totalCount = 2,
+                minRating = MinRatingFilter.EIGHT_PLUS,
+                isLoading = false,
+                isEmpty = true
+            )
+        )
+
+        composeTestRule.onNodeWithTag("book_list_filter_empty").assertTextEquals(filterEmptyText)
+        composeTestRule.onNodeWithText(emptyLibraryText).assertDoesNotExist()
+        composeTestRule.onNodeWithTag("book_list_empty_state").assertDoesNotExist()
+        composeTestRule.onNodeWithTag("book_list").assertDoesNotExist()
+    }
+
+    @Test
+    fun emptyLibraryWithAll_keepsTheEmptyLibraryMessage() {
+        setList(BookListUiState(books = emptyList(), isLoading = false, isEmpty = true))
+
+        composeTestRule.onNodeWithTag("book_list_empty_state").assertTextEquals(emptyLibraryText)
+        composeTestRule.onNodeWithText(filterEmptyText).assertDoesNotExist()
+        composeTestRule.onNodeWithTag("book_list_filter_empty").assertDoesNotExist()
+    }
+
+    @Test
+    fun countLine_withFivePlus_readsNOfMRatedFivePlusAsAPoliteLiveRegion() {
+        setList(
+            BookListUiState(
+                books = fiveBooks().take(3),
+                totalCount = 5,
+                minRating = MinRatingFilter.FIVE_PLUS,
+                isLoading = false
+            )
+        )
+
+        composeTestRule.onNodeWithTag("book_list_count")
+            .assertTextEquals("3 of 5 books rated 5+")
+            .assert(
+                SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite)
+            )
+    }
+
+    @Test
+    fun countLine_withEightPlus_readsNOfMRatedEightPlus() {
+        setList(
+            BookListUiState(
+                books = fiveBooks().take(1),
+                totalCount = 5,
+                minRating = MinRatingFilter.EIGHT_PLUS,
+                isLoading = false
+            )
+        )
+
+        composeTestRule.onNodeWithTag("book_list_count").assertTextEquals("1 of 5 books rated 8+")
+    }
+
+    @Test
+    fun countLine_withAll_readsMBooksAsAPoliteLiveRegion() {
+        setList(BookListUiState(books = fiveBooks(), totalCount = 5, isLoading = false))
+
+        composeTestRule.onNodeWithTag("book_list_count")
+            .assertTextEquals("5 books")
+            .assert(
+                SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite)
+            )
+    }
+
+    @Test
+    fun countLine_withOneBook_usesTheSingular() {
+        val one = fiveBooks().take(1)
+        setList(BookListUiState(books = one, totalCount = 1, isLoading = false))
+        composeTestRule.onNodeWithTag("book_list_count").assertTextEquals("1 book")
+    }
+
+    @Test
+    fun countLine_withOneBookInRangeAndFivePlus_usesTheSingular() {
+        setList(
+            BookListUiState(
+                books = fiveBooks().take(1),
+                totalCount = 1,
+                minRating = MinRatingFilter.FIVE_PLUS,
+                isLoading = false
+            )
+        )
+        composeTestRule.onNodeWithTag("book_list_count").assertTextEquals("1 of 1 book rated 5+")
     }
 }

@@ -3,6 +3,7 @@ package com.librosleidos.domain.usecase
 import com.librosleidos.domain.model.Book
 import com.librosleidos.domain.model.BookSort
 import com.librosleidos.domain.model.DateRangeFilter
+import com.librosleidos.domain.model.MinRatingFilter
 import com.librosleidos.domain.port.BookRepository
 import java.time.Clock
 import java.time.LocalDate
@@ -19,6 +20,10 @@ import kotlinx.coroutines.flow.Flow
  * "histórico" is the default bucket) so existing callers that do not yet
  * pass a bucket — `BookListViewModel`/`AppContainer`, wired to the date
  * filter in PR5 — keep compiling unchanged in this domain-only PR.
+ *
+ * Design D3 (rating scale): [MinRatingFilter] (default [MinRatingFilter.ALL])
+ * resolves to its nullable 1–10 [MinRatingFilter.minimum] for the repository;
+ * both filters apply together (AND).
  */
 class GetBooksUseCase(
     private val repository: BookRepository,
@@ -26,7 +31,7 @@ class GetBooksUseCase(
 ) {
     operator fun invoke(
         sort: BookSort,
-        minRating: Int?,
+        minRating: MinRatingFilter = MinRatingFilter.ALL,
         range: DateRangeFilter = DateRangeFilter.ALL_TIME
     ): Flow<List<Book>> {
         val today = LocalDate.now(clock)
@@ -35,7 +40,7 @@ class GetBooksUseCase(
             DateRangeFilter.LAST_YEAR -> today.minusDays(LAST_YEAR_DAYS).toEpochDay()
             DateRangeFilter.ALL_TIME -> null
         }
-        return repository.observeBooks(sort, minRating, fromEpochDay)
+        return repository.observeBooks(sort, minRating.minimum, fromEpochDay)
     }
 
     private companion object {
