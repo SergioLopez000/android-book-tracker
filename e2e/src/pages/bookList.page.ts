@@ -85,14 +85,14 @@ class BookListPage extends BasePage {
     await this.itemTitle(title).waitForExist({ timeout: ITEM_TIMEOUT_MS, reverse: true });
   }
 
-  /** The list shows the saved rating through the content description "Rating <value> out of 5". */
-  async assertBookRating(title: string, rating: number): Promise<void> {
+  /** The row's rating badge describes the rating as "Rating <n> of 10", or "Not rated" when `rating` is null. */
+  async assertBookRating(title: string, rating: number | null): Promise<void> {
     const id = await this.itemIdByTitle(title);
-    const description = `Rating ${rating.toFixed(1)} out of 5`;
-    const shown = this.byTag(bookListTags.item(id)).$(
-      `android=new UiSelector().description("${description}")`,
+    const description = rating === null ? "Not rated" : `Rating ${rating} of 10`;
+    const badge = $(
+      `android=new UiSelector().resourceId("${bookListTags.ratingBadge(id)}").description("${description}")`,
     );
-    await expect(shown).toExist();
+    await expect(badge).toExist();
   }
 
   async assertDeleteDialogOpen(): Promise<void> {

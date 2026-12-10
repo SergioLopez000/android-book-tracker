@@ -24,11 +24,13 @@ describe("book library", () => {
     await bookList.tapAdd();
     await bookEdit.fillAndSave(clockworkTeapot);
     await bookList.assertBookShown(clockworkTeapot.title);
+    // "Rating 7 of 10" after the add.
     await bookList.assertBookRating(clockworkTeapot.title, clockworkTeapot.rating);
 
     await bookList.openBook(clockworkTeapot.title);
     await bookEdit.fillAndSave(clockworkTeapotRevised);
     await bookList.assertBookShown(clockworkTeapotRevised.title);
+    // The edit cleared the rating: "Not rated".
     await bookList.assertBookRating(clockworkTeapotRevised.title, clockworkTeapotRevised.rating);
     await bookList.assertBookAbsent(clockworkTeapot.title);
 
