@@ -16,6 +16,10 @@ import com.librosleidos.domain.model.MinRatingFilter
  * [totalCount] is the number of books in the current date range before the
  * minimum-rating filter (the "M" of the count line "N of M books rated 5+",
  * spec: "Filter by Minimum Rating"); `books.size` is the "N".
+ *
+ * [isSearchActive] is true while the search query is not blank (design D8,
+ * spec: "Search the Library"): [books] then holds only the matches and
+ * [totalCount] keeps the in-range "M".
  */
 data class BookListUiState(
     val books: List<Book> = emptyList(),
@@ -25,5 +29,9 @@ data class BookListUiState(
     val dateRange: DateRangeFilter = DateRangeFilter.ALL_TIME,
     val isLoading: Boolean = true,
     val isEmpty: Boolean = false,
-    val pendingDeleteId: String? = null
+    val pendingDeleteId: String? = null,
+    val isSearchActive: Boolean = false
 )
+
+/** The top-bar search of a screen (design D8): open or not, and the typed query. */
+data class SearchUiState(val isOpen: Boolean = false, val query: String = "")

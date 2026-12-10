@@ -3,6 +3,7 @@ package com.librosleidos.ui.list
 import com.librosleidos.domain.model.BookSort
 import com.librosleidos.domain.model.DateRangeFilter
 import com.librosleidos.domain.model.MinRatingFilter
+import com.librosleidos.ui.components.SearchTags
 
 /**
  * Stable test tags for the book list screen and its delete dialog
@@ -20,6 +21,17 @@ object BookListTags {
     const val DELETE_CANCEL_BUTTON = "book_list_delete_cancel_button"
     const val FILTER_EMPTY = "book_list_filter_empty"
     const val COUNT = "book_list_count"
+    const val SEARCH_BUTTON = "book_list_search_button"
+    const val SEARCH_FIELD = "book_list_search_field"
+    const val SEARCH_CLOSE_BUTTON = "book_list_search_close_button"
+    const val SEARCH_EMPTY = "book_list_search_empty"
+
+    /** The top-bar search tags of My books (design D11). */
+    val SEARCH = SearchTags(
+        button = SEARCH_BUTTON,
+        field = SEARCH_FIELD,
+        closeButton = SEARCH_CLOSE_BUTTON
+    )
 
     fun filter(filter: DateRangeFilter): String = "book_list_filter_${filter.name.lowercase()}"
 

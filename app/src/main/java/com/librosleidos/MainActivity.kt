@@ -5,13 +5,12 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -29,6 +28,8 @@ import com.librosleidos.ui.account.SignOutRoute
 import com.librosleidos.ui.auth.AuthGate
 import com.librosleidos.ui.auth.PasswordResetRoute
 import com.librosleidos.ui.auth.SignInRoute
+import com.librosleidos.ui.components.SearchTopBar
+import com.librosleidos.ui.components.TopBarSearchHost
 import com.librosleidos.ui.e2eRoot
 import com.librosleidos.ui.edit.BookEditRoute
 import com.librosleidos.ui.edit.BookEditViewModel
@@ -50,10 +51,12 @@ import com.librosleidos.ui.theme.RinconDeLecturaTheme
  * lookups, navigation callback forwarding) with no branching logic —
  * TDD-exempt scaffold, same rule as Phase 1; covered end to end by the
  * runtime-harness smoke test (task 7.3, [MainActivitySmokeTest]).
+ *
+ * List search D5: one [TopBarSearchHost] is passed to the routes that offer
+ * search; the bar shows the resumed destination's search, or only the title.
  */
 class MainActivity : ComponentActivity() {
 
-    @OptIn(ExperimentalMaterial3Api::class)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val app = application as LibrosLeidosApp
@@ -61,16 +64,27 @@ class MainActivity : ComponentActivity() {
         val appContainer = app.container
         setContent {
             RinconDeLecturaTheme {
+                val searchHost = remember { TopBarSearchHost() }
                 Scaffold(
                     modifier = Modifier.e2eRoot(),
-                    topBar = { TopAppBar(title = { Text(stringResource(R.string.app_name)) }) }
+                    topBar = {
+                        SearchTopBar(
+                            title = stringResource(R.string.app_name),
+                            spec = searchHost.current
+                        )
+                    }
                 ) { contentPadding ->
                     Surface(modifier = Modifier.padding(contentPadding)) {
                         AuthGate(
                             authState = appContainer.authGateway.authState,
                             signedOut = { SignedOutNavHost(appContainer = appContainer) },
                             signedIn = { uid ->
-                                LibrosLeidosNavHost(appContainer, uid, app.reauthPrompt)
+                                LibrosLeidosNavHost(
+                                    appContainer,
+                                    uid,
+                                    app.reauthPrompt,
+                                    searchHost
+                                )
                             }
                         )
                     }
@@ -120,7 +134,8 @@ private fun listEditRoute(listId: String, bookId: String?): String =
 private fun LibrosLeidosNavHost(
     appContainer: AppContainer,
     uid: String,
-    reauthPrompt: ReauthPasswordPrompt
+    reauthPrompt: ReauthPasswordPrompt,
+    searchHost: TopBarSearchHost
 ) {
     val navController = rememberNavController()
     NavHost(navController = navController, startDestination = ROUTE_LIST) {
@@ -143,6 +158,7 @@ private fun LibrosLeidosNavHost(
                 }
                 BookListRoute(
                     viewModel = viewModel,
+                    searchHost = searchHost,
                     onAddRequested = { navController.navigate(editRoute(null)) },
                     onBookClicked = { id -> navController.navigate(editRoute(id)) },
                     modifier = Modifier.weight(1f)

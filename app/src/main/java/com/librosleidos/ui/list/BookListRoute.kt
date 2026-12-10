@@ -1,9 +1,13 @@
 package com.librosleidos.ui.list
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import com.librosleidos.ui.components.RegisterTopBarSearch
+import com.librosleidos.ui.components.TopBarSearchHost
+import com.librosleidos.ui.components.TopBarSearchSpec
 
 /**
  * Task 5.3 (design: container/presentational split) — the container that
@@ -15,15 +19,35 @@ import androidx.compose.ui.Modifier
  * `AppContainer`: real DI wiring is Phase 7. [onAddRequested] and
  * [onBookClicked] are navigation callbacks (task 7.2) — this route has no
  * NavHost to call back into on its own.
+ *
+ * List search (design D5, D6, D8): registers the My books search in the
+ * activity's top bar through [searchHost] (the field reads the query
+ * straight from the ViewModel's `searchState`), closes it on system Back while open, and closes and clears it
+ * before [onBookClicked] navigates. Covered by [BookListRouteTest].
  */
 @Composable
 fun BookListRoute(
     viewModel: BookListViewModel,
+    modifier: Modifier = Modifier,
+    searchHost: TopBarSearchHost? = null,
     onAddRequested: () -> Unit = {},
-    onBookClicked: (String) -> Unit = {},
-    modifier: Modifier = Modifier
+    onBookClicked: (String) -> Unit = {}
 ) {
     val state by viewModel.uiState.collectAsState()
+    val search by viewModel.searchState.collectAsState()
+    RegisterTopBarSearch(
+        host = searchHost,
+        spec = TopBarSearchSpec(
+            owner = viewModel,
+            onOpen = viewModel::onSearchOpened,
+            onQueryChange = viewModel::onSearchQueryChanged,
+            onClose = viewModel::onSearchClosed,
+            tags = BookListTags.SEARCH,
+            isOpen = search.isOpen,
+            query = search.query
+        )
+    )
+    BackHandler(enabled = search.isOpen, onBack = viewModel::onSearchClosed)
     BookListScreen(
         state = state,
         onSortSelected = viewModel::onSortSelected,
@@ -33,7 +57,10 @@ fun BookListRoute(
         onDeleteCancelled = viewModel::onDeleteCancelled,
         onDateRangeSelected = viewModel::onDateRangeSelected,
         onAddRequested = onAddRequested,
-        onBookClicked = onBookClicked,
+        onBookClicked = { id ->
+            viewModel.onSearchClosed()
+            onBookClicked(id)
+        },
         modifier = modifier
     )
 }
