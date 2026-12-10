@@ -30,5 +30,5 @@ Results go to `e2e/allure-results` (JSON). A screenshot is attached only to fail
 
 ## Notes
 
-- The rating is set with a coordinate tap computed from the control geometry, never `click()` on a `book_edit_rating_*` tag: uiautomator reports half-star bounds out of line with where they receive touches.
+- The rating is set with one coordinate tap on the single `book_edit_rating_slider` node, at the stop computed from its bounds (`left + inset + (width - 2 * inset) * (n - 1) / 9`, inset = half the 24 dp thumb). The readout is hidden from accessibility (the slider announces "n of 10"), so the page object checks that `book_edit_rating_clear_button` appeared and the exact value is asserted on the list badge ("Rating n of 10" / "Not rated", tag `book_list_rating_badge_<id>`). `clearRating()` taps the clear action.
 - Pre-commit: lefthook runs `tsc --noEmit` when staged files match `e2e/**/*.ts`. If it reports missing dependencies, run `cd e2e && npm ci`.
