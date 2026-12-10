@@ -119,6 +119,47 @@ class MainActivitySmokeTest {
         assert(!composeTestRule.activity.isFinishing) { "Back must not leave the screen" }
     }
 
+    /**
+     * Task 3.2.1 (design D5, D10). Spec shared-book-lists "Search a List's Books" and book-search
+     * "Top-Bar Search Field" (Other screens unchanged, System Back closes the search): among the lists
+     * screens only the list detail shows the magnifier; Back closes its search without leaving, and the
+     * lists overview and My books keep their own bars.
+     */
+    @Test
+    fun topBar_showsTheListSearchOnTheListDetailOnly() {
+        val dispatcher = composeTestRule.activity.onBackPressedDispatcher
+        fun back() {
+            composeTestRule.activityRule.scenario.onActivity { dispatcher.onBackPressed() }
+            composeTestRule.waitForIdle()
+        }
+        composeTestRule.onNodeWithTag(ListsTags.OPEN_BUTTON).performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithContentDescription("Search books").assertDoesNotExist()
+        composeTestRule.onNodeWithTag(ListsTags.CREATE_BUTTON).performClick()
+        composeTestRule.onNodeWithTag(ListsTags.CREATE_NAME_FIELD).performTextInput("Club")
+        composeTestRule.onNodeWithTag(ListsTags.CREATE_CONFIRM_BUTTON).performClick()
+        composeTestRule.waitUntil(timeoutMillis = 5_000) {
+            composeTestRule.onAllNodesWithText("Club").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeTestRule.onNodeWithText("Club").performClick()
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithTag(ListsTags.SEARCH_BUTTON).performClick()
+        composeTestRule.onNodeWithTag(ListsTags.SEARCH_FIELD).performTextInput("zzz")
+        composeTestRule.onNodeWithTag(ListsTags.SEARCH_EMPTY).assertExists()
+        back()
+        composeTestRule.onNodeWithTag(ListsTags.SEARCH_FIELD).assertDoesNotExist()
+        composeTestRule.onNodeWithTag(ListsTags.SEARCH_BUTTON).assertExists()
+        composeTestRule.onNodeWithTag(ListsTags.ADD_BOOK_BUTTON).assertExists()
+
+        back()
+        composeTestRule.onNodeWithTag(ListsTags.CREATE_BUTTON).assertExists()
+        composeTestRule.onNodeWithContentDescription("Search books").assertDoesNotExist()
+        back()
+        composeTestRule.onNodeWithTag(BookListTags.SEARCH_BUTTON).assertExists()
+        composeTestRule.onNodeWithTag(ListsTags.SEARCH_BUTTON).assertDoesNotExist()
+    }
+
     @Test
     fun deletingTheAccountFromTheEntryPointReturnsToSignIn() {
         composeTestRule.onNodeWithTag(DeleteAccountTags.ENTRY_BUTTON).performClick()

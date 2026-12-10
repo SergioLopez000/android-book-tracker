@@ -1,6 +1,7 @@
 package com.librosleidos.ui.lists
 
 import androidx.compose.ui.test.assertContentDescriptionEquals
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -11,6 +12,7 @@ import com.librosleidos.domain.model.Book
 import com.librosleidos.domain.model.Member
 import com.librosleidos.domain.model.Rating
 import com.librosleidos.domain.model.SharedList
+import com.librosleidos.ui.components.SearchTags
 import java.time.LocalDate
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -150,6 +152,76 @@ class ListsScreenTest {
         composeTestRule.onNodeWithTag("list_detail_book_rating_b2", useUnmergedTree = true)
             .assertContentDescriptionEquals("Not rated")
         assertEquals("list_detail_book_rating_x", ListsTags.bookRating("x"))
+    }
+
+    private fun detail(state: ListDetailUiState) = composeTestRule.setContent {
+        ListDetailScreen(
+            state = state,
+            onAddBook = {},
+            onBookClicked = {},
+            onRemoveMember = {},
+            onCopyRequested = {},
+            onCopyDismissed = {},
+            onCopyBook = {}
+        )
+    }
+
+    /** Task 3.2.1. Spec shared-book-lists "Search a List's Books" (No matches on the list). */
+    @Test
+    fun detail_searchWithNoMatches_showsTheMessageAndKeepsMembersAndActions() {
+        detail(
+            ListDetailUiState(
+                name = "Club",
+                members = listOf(Member("u2", "Ana")),
+                isSearchActive = true
+            )
+        )
+
+        composeTestRule.onNodeWithTag(ListsTags.SEARCH_EMPTY)
+            .assertTextEquals("No books match your search.")
+        composeTestRule.onNodeWithText("Club").assertExists()
+        composeTestRule.onNodeWithText("Ana").assertExists()
+        composeTestRule.onNodeWithTag(ListsTags.ADD_BOOK_BUTTON).assertExists()
+        composeTestRule.onNodeWithTag(ListsTags.COPY_BUTTON).assertExists()
+        composeTestRule.onNodeWithTag(ListsTags.INVITE_BUTTON).assertExists()
+        composeTestRule.onNodeWithTag(ListsTags.MESSAGE).assertDoesNotExist()
+    }
+
+    /** PRESERVE: an empty list without a search shows no no-matches message. */
+    @Test
+    fun detail_noBooksWithoutASearch_showsNoMessage() {
+        detail(ListDetailUiState(name = "Club"))
+
+        composeTestRule.onNodeWithTag(ListsTags.SEARCH_EMPTY).assertDoesNotExist()
+        composeTestRule.onNodeWithText("No books match your search.").assertDoesNotExist()
+    }
+
+    /** Spec book-search "No-Matches Message": only an empty result shows it. */
+    @Test
+    fun detail_searchWithMatches_showsTheRowsAndNoMessage() {
+        val dune =
+            Book("b1", "Dune", "Frank Herbert", null, Rating(9), "", LocalDate.of(2026, 1, 15))
+        detail(ListDetailUiState(name = "Club", books = listOf(dune), isSearchActive = true))
+
+        composeTestRule.onNodeWithTag(ListsTags.book("b1")).assertExists()
+        composeTestRule.onNodeWithTag(ListsTags.SEARCH_EMPTY).assertDoesNotExist()
+    }
+
+    /** Design D11: stable list-detail search tags, mirrored in e2e. */
+    @Test
+    fun searchTags_followTheListDetailNaming() {
+        assertEquals("list_detail_search_button", ListsTags.SEARCH_BUTTON)
+        assertEquals("list_detail_search_field", ListsTags.SEARCH_FIELD)
+        assertEquals("list_detail_search_close_button", ListsTags.SEARCH_CLOSE_BUTTON)
+        assertEquals("list_detail_search_empty", ListsTags.SEARCH_EMPTY)
+        assertEquals(
+            SearchTags(
+                button = "list_detail_search_button",
+                field = "list_detail_search_field",
+                closeButton = "list_detail_search_close_button"
+            ),
+            ListsTags.SEARCH
+        )
     }
 
     @Test

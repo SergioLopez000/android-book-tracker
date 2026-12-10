@@ -15,7 +15,10 @@ data class ListsUiState(
     val message: String? = null
 )
 
-/** State of one list: [selfUid] marks the signed-in member, [left] is set once the user left the list. */
+/**
+ * State of one list: [selfUid] marks the signed-in member, [left] is set once the user left the list.
+ * [isSearchActive] is true while the search query is not blank; [books] then holds only the matches.
+ */
 data class ListDetailUiState(
     val name: String = "",
     val members: List<Member> = emptyList(),
@@ -24,7 +27,8 @@ data class ListDetailUiState(
     val showCopyPicker: Boolean = false,
     val selfUid: String? = null,
     val message: String? = null,
-    val left: Boolean = false
+    val left: Boolean = false,
+    val isSearchActive: Boolean = false
 )
 
 /** State of the invite screen: the freshly issued [code] and when it [expiresAt], or a [message] on failure. */

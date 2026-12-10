@@ -2,6 +2,7 @@ package com.librosleidos.ui.lists
 
 import android.content.ClipData
 import android.content.Intent
+import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -11,6 +12,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.ClipEntry
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalContext
+import com.librosleidos.ui.components.RegisterTopBarSearch
+import com.librosleidos.ui.components.TopBarSearchHost
+import com.librosleidos.ui.components.TopBarSearchSpec
 import kotlinx.coroutines.launch
 
 /**
@@ -39,7 +43,13 @@ fun ListsRoute(
     )
 }
 
-/** Binds [ListDetailViewModel] to the stateless [ListDetailScreen]; [onLeft] fires once the user left the list. */
+/**
+ * Binds [ListDetailViewModel] to the stateless [ListDetailScreen]; [onLeft] fires once the user left the list.
+ *
+ * List search (design D6, D10): registers the list's search in the activity's top bar through [searchHost],
+ * closes it on system Back while open, and closes and clears it before [onBookClicked] navigates.
+ * Covered by [ListDetailRouteTest].
+ */
 @Composable
 fun ListDetailRoute(
     viewModel: ListDetailViewModel,
@@ -47,14 +57,32 @@ fun ListDetailRoute(
     onBookClicked: (String) -> Unit,
     onLeft: () -> Unit,
     modifier: Modifier = Modifier,
+    searchHost: TopBarSearchHost? = null,
     onInviteRequested: () -> Unit = {}
 ) {
     val state by viewModel.uiState.collectAsState()
+    val search by viewModel.searchState.collectAsState()
     LaunchedEffect(state.left) { if (state.left) onLeft() }
+    RegisterTopBarSearch(
+        host = searchHost,
+        spec = TopBarSearchSpec(
+            owner = viewModel,
+            onOpen = viewModel::onSearchOpened,
+            onQueryChange = viewModel::onSearchQueryChanged,
+            onClose = viewModel::onSearchClosed,
+            tags = ListsTags.SEARCH,
+            isOpen = search.isOpen,
+            query = search.query
+        )
+    )
+    BackHandler(enabled = search.isOpen, onBack = viewModel::onSearchClosed)
     ListDetailScreen(
         state = state,
         onAddBook = onAddBook,
-        onBookClicked = onBookClicked,
+        onBookClicked = { id ->
+            viewModel.onSearchClosed()
+            onBookClicked(id)
+        },
         onRemoveMember = viewModel::onRemoveMember,
         onCopyRequested = viewModel::onCopyRequested,
         onCopyDismissed = viewModel::onCopyDismissed,

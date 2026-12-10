@@ -21,7 +21,11 @@ import androidx.compose.ui.unit.dp
 import com.librosleidos.ui.components.RatingBadge
 import com.librosleidos.ui.e2eRoot
 
-/** Stateless list detail (container/presentational split); [ListDetailRoute] binds [ListDetailViewModel]. */
+/**
+ * Stateless list detail (container/presentational split); [ListDetailRoute] binds [ListDetailViewModel].
+ * While [ListDetailUiState.isSearchActive] and nothing matches, "No books match your search." replaces the
+ * book rows; the name, members and actions stay (spec "Search a List's Books", design D10).
+ */
 @Composable
 fun ListDetailScreen(
     state: ListDetailUiState,
@@ -87,6 +91,14 @@ fun ListDetailScreen(
                 ) {
                     Text("Invite")
                 }
+            }
+        }
+        if (state.isSearchActive && state.books.isEmpty()) {
+            item {
+                Text(
+                    text = "No books match your search.",
+                    modifier = Modifier.testTag(ListsTags.SEARCH_EMPTY).padding(vertical = 8.dp)
+                )
             }
         }
         items(items = state.books, key = { "book_${it.id}" }) { book ->

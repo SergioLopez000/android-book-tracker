@@ -1,5 +1,7 @@
 package com.librosleidos.ui.lists
 
+import com.librosleidos.ui.components.SearchTags
+
 /** User-facing notices of the lists screens. */
 object ListsMessages {
     /** Shown when a list operation fails because the device is offline (spec "Offline Behavior of Lists"). */
@@ -45,6 +47,17 @@ object ListsTags {
     const val JOIN_CODE_FIELD = "join_code_field"
     const val JOIN_CONFIRM_BUTTON = "join_confirm_button"
     const val JOIN_MESSAGE = "join_message"
+    const val SEARCH_BUTTON = "list_detail_search_button"
+    const val SEARCH_FIELD = "list_detail_search_field"
+    const val SEARCH_CLOSE_BUTTON = "list_detail_search_close_button"
+    const val SEARCH_EMPTY = "list_detail_search_empty"
+
+    /** The top-bar search tags of the list detail (design D11). */
+    val SEARCH = SearchTags(
+        button = SEARCH_BUTTON,
+        field = SEARCH_FIELD,
+        closeButton = SEARCH_CLOSE_BUTTON
+    )
 
     fun item(id: String): String = "lists_item_$id"
 
