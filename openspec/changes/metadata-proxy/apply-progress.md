@@ -85,3 +85,7 @@ Why: deploying Cloud Functions needs the Firebase Blaze (pay-as-you-go) plan, an
 Across 45 books the fallback would add one result. Inventaire's median search latency was ~4.9 s against ~0.65 s for Open Library. Keyed Google Books quality was not measured (no key exists).
 
 Resume when: the fallback is shown to matter on real user searches, or a $0 host is chosen (Cloudflare Workers Free was the best option found: hard caps instead of bills; `handler.js` is reusable, but token verification and the limiter would need porting). A cheaper first improvement is in the Open Library path itself: present editions whose title comes back in another language or with a " / <translation>" suffix.
+
+### TTL override removed while paused (2026-12-10)
+
+The TTL field override on `metadataRateLimits.expiresAt` (task 2.5.1) was removed from `firebase/firestore.indexes.json`. Creating a TTL policy needs billing, so on the Spark plan every `firebase deploy --only firestore:indexes` failed with `HTTP 403 ... billing disabled` (seen while deploying the #9 rules). **When #29 resumes on Blaze, restore the override** (`{"collectionGroup": "metadataRateLimits", "fieldPath": "expiresAt", "ttl": true, "indexes": []}`) before the first functions deploy, then re-check it in task 2.7.5.
