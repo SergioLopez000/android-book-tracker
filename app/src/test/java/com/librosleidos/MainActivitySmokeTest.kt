@@ -3,6 +3,7 @@ package com.librosleidos
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -11,6 +12,8 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.librosleidos.ui.account.DeleteAccountMessages
 import com.librosleidos.ui.account.DeleteAccountTags
 import com.librosleidos.ui.auth.SignInTags
+import com.librosleidos.ui.list.BookListTags
+import com.librosleidos.ui.lists.ListsTags
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -55,6 +58,65 @@ class MainActivitySmokeTest {
         }
 
         composeTestRule.onNodeWithText("No books yet. Add one to get started.").assertExists()
+    }
+
+    /**
+     * Task 2.1.2 (design D5). Spec: book-search "Top-Bar Search Field" (Open the
+     * search, Other screens unchanged). My books shows the app title and the
+     * magnifier; the edit screen and the shared lists screen show the title
+     * only; coming back to My books brings the magnifier back, so the leaving
+     * screen did not clear it.
+     */
+    @Test
+    fun topBar_showsTheMagnifierOnMyBooksOnly() {
+        val appTitle = composeTestRule.activity.getString(R.string.app_name)
+        composeTestRule.waitUntil(timeoutMillis = 5_000) {
+            composeTestRule.onAllNodesWithTag(BookListTags.SEARCH_BUTTON)
+                .fetchSemanticsNodes().isNotEmpty()
+        }
+        composeTestRule.onNodeWithText(appTitle).assertExists()
+        composeTestRule.onNodeWithContentDescription("Search books").assertExists()
+
+        composeTestRule.onNodeWithTag(BookListTags.ADD_BUTTON).performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithText(appTitle).assertExists()
+        composeTestRule.onNodeWithContentDescription("Search books").assertDoesNotExist()
+
+        composeTestRule.activityRule.scenario.onActivity {
+            it.onBackPressedDispatcher.onBackPressed()
+        }
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithContentDescription("Search books").assertExists()
+
+        composeTestRule.onNodeWithTag(ListsTags.OPEN_BUTTON).performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithText(appTitle).assertExists()
+        composeTestRule.onNodeWithContentDescription("Search books").assertDoesNotExist()
+    }
+
+    /**
+     * Spec: book-search "Top-Bar Search Field" (Open the search, System Back
+     * closes the search) through the real activity bar.
+     */
+    @Test
+    fun myBooks_magnifierOpensTheField_andBackClosesItWithoutLeaving() {
+        composeTestRule.waitUntil(timeoutMillis = 5_000) {
+            composeTestRule.onAllNodesWithTag(BookListTags.SEARCH_BUTTON)
+                .fetchSemanticsNodes().isNotEmpty()
+        }
+        composeTestRule.onNodeWithTag(BookListTags.SEARCH_BUTTON).performClick()
+        composeTestRule.onNodeWithTag(BookListTags.SEARCH_FIELD).performTextInput("zzz")
+        composeTestRule.onNodeWithText("No books match your search.").assertExists()
+
+        composeTestRule.activityRule.scenario.onActivity {
+            it.onBackPressedDispatcher.onBackPressed()
+        }
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithTag(BookListTags.SEARCH_FIELD).assertDoesNotExist()
+        composeTestRule.onNodeWithTag(BookListTags.SEARCH_BUTTON).assertExists()
+        composeTestRule.onNodeWithText("No books yet. Add one to get started.").assertExists()
+        assert(!composeTestRule.activity.isFinishing) { "Back must not leave the screen" }
     }
 
     @Test

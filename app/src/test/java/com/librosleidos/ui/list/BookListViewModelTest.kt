@@ -6,6 +6,7 @@ import com.librosleidos.domain.model.BookSort
 import com.librosleidos.domain.model.DateRangeFilter
 import com.librosleidos.domain.model.MinRatingFilter
 import com.librosleidos.domain.model.Rating
+import com.librosleidos.domain.port.BookRepository
 import com.librosleidos.domain.usecase.DeleteBookUseCase
 import com.librosleidos.domain.usecase.FakeBookRepository
 import com.librosleidos.domain.usecase.GetBooksUseCase
@@ -346,6 +347,210 @@ class BookListViewModelTest {
                 stateYear.dateRange
             )
             assertEquals(setOf("Recent", "Last Month"), stateYear.books.map { it.title }.toSet())
+        }
+    }
+
+    // --- Search (tasks 2.2.1 / 2.2.2, design D3, D8; spec: book-library "Search the Library") ---
+
+    private fun authored(id: Int, title: String, author: String, rating: Int?, daysAgo: Long) =
+        book(id, title, rating, daysAgo).copy(author = author)
+
+    /** Counts `observeBooks` calls, so typing can be shown not to re-query. */
+    private class CountingRepository(private val delegate: FakeBookRepository) :
+        BookRepository by delegate {
+        var observeCalls = 0
+            private set
+
+        override fun observeBooks(sort: BookSort, minRating: Int?, fromEpochDay: Long?) =
+            delegate.observeBooks(sort, minRating, fromEpochDay).also { observeCalls++ }
+    }
+
+    private val authors = listOf(
+        authored(1, "Cien años de soledad", "Gabriel García Márquez", 9, 1),
+        authored(2, "Rayuela", "Julio Cortázar", 10, 2),
+        authored(3, "La casa de los espíritus", "Isabel Allende", 7, 3)
+    )
+
+    @Test
+    fun `the search starts closed and empty, opens and narrows the library live`() = runTest {
+        val vm = viewModel(FakeBookRepository(seed = authors))
+        assertEquals(SearchUiState(isOpen = false, query = ""), vm.searchState.value)
+
+        vm.uiState.test {
+            assertEquals(false, awaitItem().isSearchActive)
+            vm.onSearchOpened()
+            assertEquals(SearchUiState(isOpen = true, query = ""), vm.searchState.value)
+
+            vm.onSearchQueryChanged("garcia")
+            assertEquals("garcia", vm.searchState.value.query)
+            val state = expectMostRecentItem()
+            assertEquals(listOf("Cien años de soledad"), state.books.map { it.title })
+            assertEquals(true, state.isSearchActive)
+            assertEquals(false, state.isEmpty)
+            assertEquals(3, state.totalCount)
+        }
+    }
+
+    @Test
+    fun `soledad ANDs with last month and eight plus`() = runTest {
+        val repository = FakeBookRepository(
+            seed = listOf(
+                book(1, "Cien años de soledad", 9, 3),
+                book(2, "Soledad compartida", 6, 5),
+                book(3, "Rayuela", 10, 7),
+                book(4, "Soledad lejana", 10, 400)
+            )
+        )
+        val vm = viewModel(repository)
+
+        vm.uiState.test {
+            awaitItem()
+            vm.onDateRangeSelected(DateRangeFilter.LAST_MONTH)
+            vm.onMinRatingSelected(MinRatingFilter.EIGHT_PLUS)
+            vm.onSearchOpened()
+            vm.onSearchQueryChanged("soledad")
+            val state = expectMostRecentItem()
+            assertEquals(listOf("Cien años de soledad"), state.books.map { it.title })
+            assertEquals(DateRangeFilter.LAST_MONTH, state.dateRange)
+            assertEquals(MinRatingFilter.EIGHT_PLUS, state.minRating)
+            assertEquals(3, state.totalCount)
+        }
+    }
+
+    @Test
+    fun `the rating sort is kept for the matches`() = runTest {
+        val repository = FakeBookRepository(
+            seed = listOf(
+                book(1, "Saga four", 4, 1),
+                book(2, "Saga unrated", null, 2),
+                book(3, "Saga nine", 9, 3),
+                book(4, "Other", 10, 4)
+            )
+        )
+        val vm = viewModel(repository)
+
+        vm.uiState.test {
+            awaitItem()
+            vm.onSortSelected(BookSort.RATING_DESC)
+            vm.onSearchQueryChanged("saga")
+            val state = expectMostRecentItem()
+            assertEquals(BookSort.RATING_DESC, state.sort)
+            assertEquals(
+                listOf("Saga nine", "Saga four", "Saga unrated"),
+                state.books.map { it.title }
+            )
+        }
+    }
+
+    @Test
+    fun `the total count is the date range size while the search shows fewer`() = runTest {
+        val repository = FakeBookRepository(
+            seed = listOf(
+                book(1, "Cien años de soledad", 9, 1),
+                book(2, "Soledad compartida", 6, 2),
+                book(3, "Rayuela", 10, 3),
+                book(4, "Emma", 5, 4),
+                book(5, "Dune", null, 5)
+            )
+        )
+        val vm = viewModel(repository)
+
+        vm.uiState.test {
+            awaitItem()
+            vm.onSearchQueryChanged("soledad")
+            val state = expectMostRecentItem()
+            assertEquals(2, state.books.size)
+            assertEquals(5, state.totalCount)
+
+            vm.onSearchQueryChanged("zzz")
+            val none = expectMostRecentItem()
+            assertEquals(true, none.isEmpty)
+            assertEquals(true, none.isSearchActive)
+            assertEquals(5, none.totalCount)
+        }
+    }
+
+    @Test
+    fun `a blank query is not a search`() = runTest {
+        val vm = viewModel(FakeBookRepository(seed = authors))
+
+        vm.uiState.test {
+            awaitItem()
+            vm.onSearchOpened()
+            vm.onSearchQueryChanged("   ")
+            // Same state as without a search, so the StateFlow emits nothing new.
+            expectNoEvents()
+            val state = vm.uiState.value
+            assertEquals(false, state.isSearchActive)
+            assertEquals(3, state.books.size)
+            assertEquals(false, state.isEmpty)
+        }
+    }
+
+    @Test
+    fun `closing clears the query and restores the books with the filters kept`() = runTest {
+        val repository = FakeBookRepository(
+            seed = listOf(
+                book(1, "Rayuela", 9, 1),
+                book(2, "Cien años de soledad", 8, 2),
+                book(3, "Old", 7, 400)
+            )
+        )
+        val vm = viewModel(repository)
+
+        vm.uiState.test {
+            awaitItem()
+            vm.onDateRangeSelected(DateRangeFilter.LAST_MONTH)
+            vm.onSearchOpened()
+            vm.onSearchQueryChanged("ray")
+            assertEquals(listOf("Rayuela"), expectMostRecentItem().books.map { it.title })
+
+            vm.onSearchClosed()
+            assertEquals(SearchUiState(isOpen = false, query = ""), vm.searchState.value)
+            val state = expectMostRecentItem()
+            assertEquals(false, state.isSearchActive)
+            assertEquals(DateRangeFilter.LAST_MONTH, state.dateRange)
+            assertEquals(listOf("Rayuela", "Cien años de soledad"), state.books.map { it.title })
+        }
+    }
+
+    @Test
+    fun `typing does not query the repository again`() = runTest {
+        val repository = CountingRepository(FakeBookRepository(seed = authors))
+        val vm = BookListViewModel(GetBooksUseCase(repository), DeleteBookUseCase(repository))
+
+        vm.uiState.test {
+            awaitItem()
+            val calls = repository.observeCalls
+            vm.onSearchOpened()
+            vm.onSearchQueryChanged("g")
+            vm.onSearchQueryChanged("ga")
+            vm.onSearchQueryChanged("garcia")
+            assertEquals(1, expectMostRecentItem().books.size)
+            vm.onSearchClosed()
+            expectMostRecentItem()
+            assertEquals(calls, repository.observeCalls)
+        }
+    }
+
+    @Test
+    fun `changing a filter while searching keeps the query applied`() = runTest {
+        val vm = viewModel(FakeBookRepository(seed = authors))
+
+        vm.uiState.test {
+            awaitItem()
+            vm.onSearchQueryChanged("a")
+            assertEquals(3, expectMostRecentItem().books.size)
+            vm.onMinRatingSelected(MinRatingFilter.EIGHT_PLUS)
+            val eight = expectMostRecentItem()
+            assertEquals(listOf("Cien años de soledad", "Rayuela"), eight.books.map { it.title })
+            vm.onSearchQueryChanged("cortazar")
+            assertEquals(listOf("Rayuela"), expectMostRecentItem().books.map { it.title })
+            vm.onDateRangeSelected(DateRangeFilter.LAST_MONTH)
+            val month = expectMostRecentItem()
+            assertEquals(listOf("Rayuela"), month.books.map { it.title })
+            assertEquals(true, month.isSearchActive)
+            assertEquals("cortazar", vm.searchState.value.query)
         }
     }
 

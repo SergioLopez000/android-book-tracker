@@ -60,6 +60,11 @@ import com.librosleidos.ui.theme.LocalRatingColors
  *
  * Issue #181: a compact "Sort by" chip row (Date, Rating) above the
  * minimum-rating row drives [onSortSelected]. Spec: "Sort Book List".
+ *
+ * List search D9: while [BookListUiState.isSearchActive] the count line
+ * gains "matching the search" and an empty result shows "No books match
+ * your search." before the filter-empty and empty-library messages.
+ * Spec: "Search the Library".
  */
 @Composable
 fun BookListScreen(
@@ -116,6 +121,14 @@ fun BookListScreen(
                     modifier = Modifier
                         .align(Alignment.Center)
                         .testTag(BookListTags.LOADING)
+                )
+
+                state.isEmpty && state.isSearchActive -> Text(
+                    text = "No books match your search.",
+                    modifier = Modifier
+                        .align(Alignment.Center)
+                        .padding(horizontal = 16.dp)
+                        .testTag(BookListTags.SEARCH_EMPTY)
                 )
 
                 state.isEmpty && state.minRating != MinRatingFilter.ALL -> Text(
@@ -289,14 +302,21 @@ private fun SortChips(selected: BookSort, onSelected: (BookSort) -> Unit) {
 /** "book" for exactly one, "books" otherwise (including zero). */
 private fun booksNoun(count: Int): String = if (count == 1) "book" else "books"
 
-/** "N of M books rated 5+" (or 8+), "M books" with All; a polite live region. */
+/**
+ * "N of M books rated 5+" (or 8+), "M books" with All; while searching
+ * "N of M books [rated 5+ ]matching the search" (D9). A polite live region.
+ */
 @Composable
 private fun CountLine(state: BookListUiState) {
     val total = "${state.totalCount} ${booksNoun(state.totalCount)}"
-    val text = if (state.minRating == MinRatingFilter.ALL) {
-        total
-    } else {
-        "${state.books.size} of $total rated ${state.minRating.label()}"
+    val rated = when (state.minRating) {
+        MinRatingFilter.ALL -> ""
+        else -> " rated ${state.minRating.label()}"
+    }
+    val text = when {
+        state.isSearchActive -> "${state.books.size} of $total$rated matching the search"
+        state.minRating == MinRatingFilter.ALL -> total
+        else -> "${state.books.size} of $total$rated"
     }
     Text(
         text = text,
