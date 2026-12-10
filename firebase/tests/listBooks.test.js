@@ -41,8 +41,18 @@ describe("list book rules", () => {
     await assertFails(setDoc(doc(db, path("x1")), validBook({ review: "r".repeat(5001) })));
     await assertFails(setDoc(doc(db, path("x2")), validBook({ title: "t".repeat(301) })));
     await assertFails(setDoc(doc(db, path("x3")), validBook({ author: "a".repeat(301) })));
-    await assertFails(setDoc(doc(db, path("x4")), validBook({ rating: 4.3 })));
-    await assertFails(setDoc(doc(db, path("x5")), validBook({ rating: 6 })));
+    await assertFails(setDoc(doc(db, path("x4")), validBook({ rating: 7.5 })));
+    await assertFails(setDoc(doc(db, path("x5")), validBook({ rating: 11 })));
+    await assertFails(setDoc(doc(db, path("x7")), validBook({ rating: 0 })));
+    await assertFails(setDoc(doc(db, path("x8")), validBook({ rating: "7" })));
+    await assertFails(setDoc(doc(db, path("x9")), validBook({ rating: null })));
+  });
+  it("accepts a list copy rated 1, 7 or 10 and an unrated copy", async () => {
+    const db = as("alice");
+    await assertSucceeds(setDoc(doc(db, path("r1")), validBook({ rating: 1 })));
+    await assertSucceeds(setDoc(doc(db, path("r7")), validBook({ rating: 7 })));
+    await assertSucceeds(setDoc(doc(db, path("r10")), validBook({ rating: 10 })));
+    await assertSucceeds(setDoc(doc(db, path("unrated")), validBook({ rating: undefined })));
   });
   it("denies a field that identifies the adder", async () => {
     await assertFails(setDoc(doc(as("alice"), path("x6")), validBook({ addedBy: "alice" })));

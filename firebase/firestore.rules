@@ -12,22 +12,21 @@ service cloud.firestore {
     }
 
     // A personal book: exactly the declared fields, with the size and type limits of the
-    // cloud-book-sync contract. updatedAt must be the server time of the write.
+    // cloud-book-sync contract. updatedAt must be the server time of the write. rating is
+    // optional: an unrated book has no rating field; when present it is an int from 1 to 10.
     function validBook() {
       let data = request.resource.data;
       return data.keys().hasOnly([
           'title', 'author', 'coverUrl', 'rating', 'review', 'dateFinishedEpochDay', 'updatedAt'
         ])
         && data.keys().hasAll([
-          'title', 'author', 'coverUrl', 'rating', 'review', 'dateFinishedEpochDay', 'updatedAt'
+          'title', 'author', 'coverUrl', 'review', 'dateFinishedEpochDay', 'updatedAt'
         ])
         && data.title is string && data.title.size() <= 300
         && data.author is string && data.author.size() <= 300
         && data.review is string && data.review.size() <= 5000
         && (data.coverUrl == null || (data.coverUrl is string && data.coverUrl.size() <= 2048))
-        && (data.rating is int || data.rating is float)
-        && data.rating >= 0.5 && data.rating <= 5
-        && data.rating * 2 == int(data.rating * 2)
+        && (!('rating' in data) || (data.rating is int && data.rating >= 1 && data.rating <= 10))
         && data.dateFinishedEpochDay is int
         && data.updatedAt == request.time;
     }

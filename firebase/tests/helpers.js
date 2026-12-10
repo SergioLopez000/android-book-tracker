@@ -30,7 +30,7 @@ function validBook(overrides = {}) {
     title: "Dune",
     author: "Frank Herbert",
     coverUrl: null,
-    rating: 4.5,
+    rating: 7,
     review: "A classic.",
     dateFinishedEpochDay: 19800,
     updatedAt: serverTimestamp(),

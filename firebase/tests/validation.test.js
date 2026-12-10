@@ -43,13 +43,15 @@ describe("users rules: book validation", () => {
   });
 
   describe("rating", () => {
-    for (const rating of [0.5, 3.5, 5]) {
+    for (const rating of [1, 7, 10]) {
       it(`accepts ${rating}`, () => assertSucceeds(write(validBook({ rating }))));
     }
-    for (const rating of [0, 0.7, 4.3, 5.5, 6, -1]) {
+    it("accepts a book without a rating (unrated)", () => assertSucceeds(write(validBook({ rating: undefined }))));
+    for (const rating of [0, 11, -1, 7.5]) {
       it(`rejects ${rating}`, () => assertFails(write(validBook({ rating }))));
     }
-    it("rejects a string rating", () => assertFails(write(validBook({ rating: "4" }))));
+    it("rejects a string rating", () => assertFails(write(validBook({ rating: "7" }))));
+    it("rejects a null rating", () => assertFails(write(validBook({ rating: null }))));
   });
 
   describe("dateFinishedEpochDay", () => {
@@ -60,7 +62,7 @@ describe("users rules: book validation", () => {
 
   describe("fields", () => {
     it("rejects an extra field", () => assertFails(write(validBook({ extra: "x" }))));
-    for (const field of ["title", "author", "coverUrl", "rating", "review", "dateFinishedEpochDay", "updatedAt"]) {
+    for (const field of ["title", "author", "coverUrl", "review", "dateFinishedEpochDay", "updatedAt"]) {
       it(`rejects a book without ${field}`, () => assertFails(write(validBook({ [field]: undefined }))));
     }
   });
