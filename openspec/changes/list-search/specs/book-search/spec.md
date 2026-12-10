@@ -5,7 +5,7 @@ New capability. Issue #17 (S1: "As a user, I want to search my list by title or 
 ## ADDED Requirements
 
 ### Requirement: Match by Title or Author
-A book MUST match a query when its title or its author contains the query as a substring, ignoring case and accents (S3: "Parte del texto, sin importar mayúsculas ni tildes"). Leading and trailing spaces of the query MUST be ignored; spaces inside the query MUST be kept. An empty or blank query MUST match every book. Only the title and the author MUST be searched (not the review). Searching MUST NOT change the relative order of the books it keeps.
+A book MUST match a query when its title or its author contains the query as a substring, ignoring case and accents (S3: "Parte del texto, sin importar mayúsculas ni tildes"). The letter "ñ" MUST NOT count as an accented "n": "ñ" and "Ñ" MUST match each other and MUST NOT match "n" or "N", in either direction (user: "No, la ñ es distinta"). Text MUST match the same way whether its accents are stored precomposed or decomposed. Leading and trailing spaces of the query MUST be ignored; spaces inside the query MUST be kept. An empty or blank query MUST match every book. Only the title and the author MUST be searched (not the review). Searching MUST NOT change the relative order of the books it keeps.
 
 #### Scenario: Accent-insensitive author
 - GIVEN a book by "Gabriel García Márquez"
@@ -26,6 +26,29 @@ A book MUST match a query when its title or its author contains the query as a s
 - GIVEN a book by "Jose Saramago"
 - WHEN the query is "José"
 - THEN the book matches
+
+#### Scenario: Ñ is not an accented n
+- GIVEN a book titled "Cien años de soledad"
+- WHEN the query is "anos"
+- THEN the book does not match
+
+#### Scenario: N does not match Ñ
+- GIVEN a book by "Ana Nuñez" and a book by "Ana Nunez"
+- WHEN the query is "nunez"
+- THEN only the book by "Ana Nunez" matches
+- AND WHEN the query is "nuñez" only the book by "Ana Nuñez" matches
+
+#### Scenario: Ñ is case-insensitive
+- GIVEN books titled "Años de luz" and "AÑOS DE LUZ"
+- WHEN the query is "años"
+- THEN both books match
+- AND WHEN the query is "AÑOS" both books match
+
+#### Scenario: Ñ and other accents together
+- GIVEN a book titled "El año de García"
+- WHEN the query is "ano de garcia"
+- THEN the book does not match
+- AND WHEN the query is "año de garcia" the book matches
 
 #### Scenario: Trimmed query
 - GIVEN a book titled "Cien años de soledad"
@@ -53,7 +76,7 @@ A book MUST match a query when its title or its author contains the query as a s
 - THEN the result is A then C
 
 ### Requirement: Top-Bar Search Field
-A screen that offers search MUST show a magnifier action in the top app bar (S2: "Ícono de lupa en la barra superior"). Activating it MUST replace the bar's title with a single-line search field that takes focus and opens the keyboard, plus a close action. Typing MUST narrow the shown books on every change, with no submit step; the keyboard's search action MUST only hide the keyboard. Closing the search, through the close action or the system Back while the field is open (proposal Open Question 3), MUST clear the query, hide the field, restore the title and the magnifier, and show the books as they were before the search. The query MUST NOT be persisted across app restarts. Screens that do not offer search MUST keep the bar as it is today (title only).
+A screen that offers search MUST show a magnifier action in the top app bar (S2: "Ícono de lupa en la barra superior"). Activating it MUST replace the bar's title with a single-line search field that takes focus and opens the keyboard, plus a close action. Typing MUST narrow the shown books on every change, with no submit step; the keyboard's search action MUST only hide the keyboard. Closing the search, through the close action or the system Back while the field is open, MUST clear the query, hide the field, restore the title and the magnifier, and show the books as they were before the search. Opening a book from the shown books MUST close the search the same way before the book opens, so returning shows the books without a search (user: "La búsqueda se cierra"). The query MUST NOT be persisted across app restarts. Screens that do not offer search MUST keep the bar as it is today (title only).
 
 #### Scenario: Open the search
 - GIVEN the screen shows its books and the bar shows the title and the magnifier
@@ -84,6 +107,11 @@ A screen that offers search MUST show a magnifier action in the top app bar (S2:
 - GIVEN the user is on a screen without search (for example the edit screen)
 - WHEN the top app bar is shown
 - THEN it shows the app title and no magnifier
+
+#### Scenario: Opening a book closes the search
+- GIVEN the search is open with the query "ray" and only "Rayuela" shown
+- WHEN the user opens "Rayuela" and then comes back from its edit screen
+- THEN the search is closed, the query is empty, the title and the magnifier are shown, and every book is shown again
 
 #### Scenario: Reopen starts empty
 - GIVEN the user closed the search after typing "ray"

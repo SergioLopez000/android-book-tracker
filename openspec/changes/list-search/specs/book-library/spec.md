@@ -43,6 +43,11 @@ The library screen MUST offer the `book-search` top-bar search (S4: "Mis libros"
 - WHEN the user searches "zzz"
 - THEN "No books match your search." is shown, and neither "No books match this minimum rating. Choose All to see your whole library." nor "No books yet. Add one to get started." is shown
 
+#### Scenario: Opening a book keeps the filters and drops the search
+- GIVEN five books in the current date range, two of them rated 8 or more ("Cien años de soledad" and "Rayuela"), "8+" selected, and the search showing only "Cien años de soledad" for "soledad"
+- WHEN the user opens "Cien años de soledad" and comes back without changes
+- THEN the search is closed, "8+" is still selected, "Cien años de soledad" and "Rayuela" are shown and the count line reads "2 of 5 books rated 8+"
+
 #### Scenario: Filters still apply after closing
 - GIVEN "Last Month" is selected and the search is open with a query
 - WHEN the user closes the search

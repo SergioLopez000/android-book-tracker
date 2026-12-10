@@ -12,19 +12,19 @@ Authored changed lines (production + tests + docs), excluding generated files. N
 
 | Slice (PR) | Content | Est. authored lines | Specs |
 |---|---|---|---|
-| 1 | `BookSearch` domain function; `SearchTopBar` + local icons (unwired) + tests | ~380 | S1, S3, S2/S6 (component) |
-| 2 | Top-bar slot, `MainActivity` wiring, My books: ViewModel search state, count line, no-matches message, Back, tags + tests | ~480 | S2, S4, S5, S6 |
-| 3 | Shared-list detail search: ViewModel, screen message, route registration, tags + tests | ~230 | S4, S6 |
+| 1 | `BookSearch` domain function ("ñ" kept distinct); `SearchTopBar` + local icons (unwired) + tests | ~410 | S1, S3, S2/S6 (component) |
+| 2 | Top-bar slot, `MainActivity` wiring, My books: ViewModel search state, count line, no-matches message, Back, close on opening a book, tags + tests | ~500 | S2, S4, S5, S6 |
+| 3 | Shared-list detail search: ViewModel, screen message, route registration, close on opening a book, tags + tests | ~250 | S4, S6 |
 | 4 | E2e tag mirror, page methods, fixture, Library Search Flow; README | ~220 | S6 |
-| **Total** | | **~1310** | |
+| **Total** | | **~1380** | |
 
 | Field | Value |
 |---|---|
 | Chained PRs recommended | Yes: 4 slice PRs (1 -> 2 -> 3 -> 4), each to `dev` after the previous merged |
-| 400-line budget risk | Medium: PR2 (~480) is over 400 because the slot is only testable end to end together with its first user (My books). If it crosses 600 at apply, move `MainActivitySmokeTest` and the tag constants into PR3 |
+| 400-line budget risk | Medium: PR1 (~410) is at the limit because of the "ñ" tests. PR2 (~500) is over 400 because the slot can only be tested end to end together with its first user (My books). If PR2 crosses 600 at apply, move `MainActivitySmokeTest` and the tag constants into PR3 |
 | 800-line budget risk | Low: no slice is estimated over 800 |
 | High-risk items | None in data or security (no rules, storage or port change). UI risk: activity-level bar vs. destination state (D5), covered by `TopBarSearchTest` |
-| Decision needed before apply | Yes (`delivery_strategy: ask-on-risk`): the user answers `proposal.md` Open Questions 1–6 (at least 1: count-line wording, and 3: Back) and approves the chain strategy in the plan PR |
+| Decision needed before apply | No: `proposal.md` Open Questions 1–6 are resolved (user: 1, 2, 6; parent: 3, 4, 5) and the user approved the plan ("Sí: mergeo #183 y arranco el slice 1"). The parent still has to confirm `design.md` Open Question 7 (other navigation keeps the search) |
 
 ### Slice order and dependencies
 
@@ -33,14 +33,14 @@ Authored changed lines (production + tests + docs), excluding generated files. N
 
 ---
 
-## Slice 1 (PR1): Matching function and search bar component (~380 lines)
+## Slice 1 (PR1): Matching function and search bar component (~410 lines)
 
 Start: no search code. End: `searchBooks` and `SearchTopBar` exist and are tested; nothing uses them. Files: `main/domain/model/BookSearch.kt` (new), `main/ui/components/{SearchTopBar,SearchIcons}.kt` (new), `main/ui/components/TopBarSearch.kt` (new, only `SearchTags` and `TopBarSearchSpec` data types here), `test/domain/model/BookSearchTest.kt` (new), `test/ui/components/SearchTopBarTest.kt` (new).
 
 ### 1.1 Matching (D1, D2)
 
-- [ ] 1.1.1 RED: `BookSearchTest`: author "Gabriel García Márquez" matches "garcia"; title "Cien años de soledad" matches "soledad", "SOLEDAD" and "  soledad  "; author "Jose Saramago" matches "José"; "cien años" keeps "Cien años de soledad" and drops "Soledad y cien"; "" and "   " return all three books in the same order; a book with "dragon" only in `review` does not match "dragon"; A, B, C with A and C matching → [A, C]. Spec: BS Match by Title or Author (all scenarios). S3.
-- [ ] 1.1.2 GREEN: `foldForSearch`, `Book.matchesSearch`, `searchBooks` per D1/D2 (JDK `java.text.Normalizer`, `Locale.ROOT`). TRIANGULATE: `foldForSearch("ÁÉÍÓÚÜÑ") == "aeiouun"`; title-only and author-only matches each kept; no `android.*` import in `domain/` (`grep -rn "import android" app/src/main/java/com/librosleidos/domain` empty).
+- [ ] 1.1.1 RED: `BookSearchTest`: author "Gabriel García Márquez" matches "garcia"; title "Cien años de soledad" matches "soledad", "SOLEDAD" and "  soledad  "; author "Jose Saramago" matches "José"; "cien años" keeps "Cien años de soledad" and drops "Soledad y cien"; "" and "   " return all three books in the same order; a book with "dragon" only in `review` does not match "dragon"; A, B, C with A and C matching → [A, C]; "anos" does not match "Cien años de soledad"; "nunez" matches "Ana Nunez" only and "nuñez" matches "Ana Nuñez" only; "años" and "AÑOS" both match "Años de luz" and "AÑOS DE LUZ"; "ano de garcia" does not match "El año de García" but "año de garcia" does. Spec: BS Match by Title or Author (all scenarios, including Ñ is not an accented n, N does not match Ñ, Ñ is case-insensitive, Ñ and other accents together). S3.
+- [ ] 1.1.2 GREEN: `foldForSearch`, `Book.matchesSearch`, `searchBooks` per D1/D2 (JDK `java.text.Normalizer`, `Locale.ROOT`). TRIANGULATE: `foldForSearch("ÁÉÍÓÚÜÑ") == "aeiouuñ"`; decomposed input `"An\u0303os"` folds to precomposed `"años"` (one char `ñ`), so "an" does not match it; `"ã"` folds to `"a"` (a tilde not on n is dropped); title-only and author-only matches each kept; no `android.*` import in `domain/` (`grep -rn "import android" app/src/main/java/com/librosleidos/domain` empty).
 
 ### 1.2 `SearchTopBar` (D7, D12)
 
@@ -54,7 +54,7 @@ Start: no search code. End: `searchBooks` and `SearchTopBar` exist and are teste
 
 ---
 
-## Slice 2 (PR2): Search on My books (~480 lines)
+## Slice 2 (PR2): Search on My books (~500 lines)
 
 Start: the bar shows only the title. End: My books has the magnifier, the field, AND with filters, sort kept, the search count line, the no-matches message, Back closes. Files: `main/ui/components/TopBarSearch.kt`, `main/MainActivity.kt`, `main/ui/list/{BookListUiState,BookListViewModel,BookListScreen,BookListRoute,BookListTags}.kt`, `test/ui/components/TopBarSearchTest.kt` (new), `test/ui/list/{BookListViewModelTest,BookListScreenTest}.kt`, `test/MainActivitySmokeTest.kt`.
 
@@ -70,8 +70,8 @@ Start: the bar shows only the title. End: My books has the magnifier, the field,
 
 ### 2.3 Screen: count line, message, Back, registration (D6, D9, D11, D12)
 
-- [ ] 2.3.1 RED: `BookListScreenTest`: with `isSearchActive`, `minRating = ALL`, 5 in range and 2 shown, the count line `book_list_count` reads "2 of 5 books matching the search" and is a polite live region (BL Count line with All); with `FIVE_PLUS` and 1 shown, "1 of 5 books rated 5+ matching the search" (BL Count line with a minimum rating); 1 of 1 → "1 of 1 book matching the search"; not searching → "5 books" / "3 of 5 books rated 5+" (BL Count line restored on close, BL Filter by Minimum Rating Count line, PRESERVE); `isSearchActive` + empty + `EIGHT_PLUS` shows "No books match your search." tagged `book_list_search_empty` and neither the filter-empty nor the empty-library text (BL No matches with a minimum rating, BS Nothing matches); blank query + empty + `EIGHT_PLUS` still shows the filter-empty message (BL Filter yields no matches, PRESERVE); `BookListTags.SEARCH_*` values equal the D11 strings. A route-level test (`BookListRoute` inside the host) checks that Back with the search open calls close and does not leave (BS System Back closes the search). S2, S5, S6.
-- [ ] 2.3.2 GREEN: `CountLine` template, `when` precedence, `BookListTags` constants, `BookListRoute` registers the spec (tags `book_list_search_*`) and adds `BackHandler(enabled = isOpen)`. TRIANGULATE: "Sort by" and "Minimum rating" chips still announce their state with a query active.
+- [ ] 2.3.1 RED: `BookListScreenTest`: with `isSearchActive`, `minRating = ALL`, 5 in range and 2 shown, the count line `book_list_count` reads "2 of 5 books matching the search" and is a polite live region (BL Count line with All); with `FIVE_PLUS` and 1 shown, "1 of 5 books rated 5+ matching the search" (BL Count line with a minimum rating); 1 of 1 → "1 of 1 book matching the search"; not searching → "5 books" / "3 of 5 books rated 5+" (BL Count line restored on close, BL Filter by Minimum Rating Count line, PRESERVE); `isSearchActive` + empty + `EIGHT_PLUS` shows "No books match your search." tagged `book_list_search_empty` and neither the filter-empty nor the empty-library text (BL No matches with a minimum rating, BS Nothing matches); blank query + empty + `EIGHT_PLUS` still shows the filter-empty message (BL Filter yields no matches, PRESERVE); `BookListTags.SEARCH_*` values equal the D11 strings. A route-level test (`BookListRoute` inside the host, fake ViewModel deps) checks that Back with the search open calls close and does not leave (BS System Back closes the search), and that clicking a book row while searching "soledad" with `EIGHT_PLUS` closes the search (query `""`, closed) before the `onBookClicked(id)` spy fires, so the state after return shows the 8+ books and "2 of 5 books rated 8+" (BS Opening a book closes the search, BL Opening a book keeps the filters and drops the search). S2, S5, S6.
+- [ ] 2.3.2 GREEN: `CountLine` template, `when` precedence, `BookListTags` constants, `BookListRoute` registers the spec (tags `book_list_search_*`), adds `BackHandler(enabled = isOpen)` and wraps `onBookClicked` with `viewModel.onSearchClosed()` (D8). TRIANGULATE: "Sort by" and "Minimum rating" chips still announce their state with a query active.
 
 ### 2.4 Verify and commit
 
@@ -80,7 +80,7 @@ Start: the bar shows only the title. End: My books has the magnifier, the field,
 
 ---
 
-## Slice 3 (PR3): Search on a shared list's detail (~230 lines)
+## Slice 3 (PR3): Search on a shared list's detail (~250 lines)
 
 Start: the list detail has no search. End: the same magnifier, rules and no-matches message on the list detail. Files: `main/ui/lists/{ListsUiState,ListDetailViewModel,ListDetailScreen,ListsRoute,ListsTags}.kt`, `test/ui/lists/{ListDetailViewModelTest,ListsScreenTest}.kt`.
 
@@ -91,8 +91,8 @@ Start: the list detail has no search. End: the same magnifier, rules and no-matc
 
 ### 3.2 Screen, route and tags (D6, D10, D11)
 
-- [ ] 3.2.1 RED: list detail screen test (in `ListsScreenTest`): with `isSearchActive` and no books, "No books match your search." tagged `list_detail_search_empty` is shown, the members and the Add book / Copy from my books / Invite buttons are still shown (SBL No matches on the list); with a blank query and no books no message is shown (PRESERVE); `ListsTags.SEARCH_*` equal the D11 strings; route-level: inside the host the bar shows the magnifier tagged `list_detail_search_button` and Back closes the search. S4, S6.
-- [ ] 3.2.2 GREEN: message item, `ListsTags` constants, `ListDetailRoute` registration + `BackHandler`. TRIANGULATE: copy dialog still lists every personal book with a query active.
+- [ ] 3.2.1 RED: list detail screen test (in `ListsScreenTest`): with `isSearchActive` and no books, "No books match your search." tagged `list_detail_search_empty` is shown, the members and the Add book / Copy from my books / Invite buttons are still shown (SBL No matches on the list); with a blank query and no books no message is shown (PRESERVE); `ListsTags.SEARCH_*` equal the D11 strings; route-level: inside the host the bar shows the magnifier tagged `list_detail_search_button`, Back closes the search, and clicking a list book while searching "cortazar" closes the search before the `onBookClicked(id)` spy fires (SBL Opening a list book closes the search). S4, S6.
+- [ ] 3.2.2 GREEN: message item, `ListsTags` constants, `ListDetailRoute` registration + `BackHandler` + `onBookClicked` wrapped with `viewModel.onSearchClosed()` (D10). TRIANGULATE: copy dialog still lists every personal book with a query active.
 
 ### 3.3 Verify and commit
 
@@ -117,7 +117,7 @@ Start: no search tags in the e2e mirror. End: tags mirrored, the Library Search 
 ### 4.3 Docs, verify, commit and manual check
 
 - [ ] 4.3.1 `README.md:19`: add a Spanish bullet for the search (lupa en la barra superior, título o autor, sin mayúsculas ni tildes, se suma a los filtros; también en el detalle de listas compartidas). Run `bash scripts/test-e2e-ci-config.sh`, `./gradlew :app:testDebugUnitTest`, `./gradlew spotlessCheck`. Commits: (1) `test(e2e): cover searching the library by title` (4.1–4.2) + `Refs #17`; (2) `docs: describe the library search` + `Refs #17`.
-- [ ] 4.3.2 **[USER]** Manual/exploratory test in **dev** (issue DoD), recorded in a comment on #17: on My books tap the magnifier → field focused with keyboard; "garcia" finds a "García Márquez" book, "soledad" finds "Cien años de soledad", "  SOLEDAD  " too; combine with "Last Month" and "8+" and "Sort by: Rating" → results narrowed, order kept, count line "N of M books … matching the search"; "zzz" → "No books match your search."; close (X) and system Back both clear and restore; open a shared list → same search, members and actions stay; TalkBack reads "Search books", "Search by title or author", "Close search" and announces the count line; other screens show only the title.
+- [ ] 4.3.2 **[USER]** Manual/exploratory test in **dev** (issue DoD), recorded in a comment on #17: on My books tap the magnifier → field focused with keyboard; "garcia" finds a "García Márquez" book, "soledad" finds "Cien años de soledad", "  SOLEDAD  " too; "anos" does NOT find "años" while "años" does; open a found book and come back → search closed, chip filters kept; combine with "Last Month" and "8+" and "Sort by: Rating" → results narrowed, order kept, count line "N of M books … matching the search"; "zzz" → "No books match your search."; close (X) and system Back both clear and restore; open a shared list → same search, members and actions stay; TalkBack reads "Search books", "Search by title or author", "Close search" and announces the count line; other screens show only the title.
 
 ### 4.4 Verify (full, before archive)
 
@@ -130,7 +130,7 @@ Start: no search tags in the e2e mirror. End: tags mirrored, the Library Search 
 | Spec | Requirement | Tasks | S# |
 |---|---|---|---|
 | BS | Match by Title or Author | 1.1.1, 2.2.1, 3.1.1 | S1, S3 |
-| BS | Top-Bar Search Field | 1.2.1, 2.1.1, 2.3.1, 3.2.1, 4.3.2 | S2 |
+| BS | Top-Bar Search Field (incl. close on opening a book) | 1.2.1, 2.1.1, 2.3.1, 3.2.1, 4.3.2 | S2 |
 | BS | No-Matches Message | 2.3.1, 3.2.1, 4.2.1 | S5 |
 | BS | Search Accessibility | 1.2.1, 4.3.2 | S6 |
 | BL | Search the Library | 2.2.1, 2.3.1, 4.2.1 | S4, S5 |
