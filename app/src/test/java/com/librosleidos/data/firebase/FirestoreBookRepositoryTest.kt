@@ -27,23 +27,23 @@ class FirestoreBookRepositoryTest {
     private fun book(
         id: String,
         title: String = "Title $id",
-        rating: Float = 3.0f,
+        rating: Int? = 6,
         finished: LocalDate = LocalDate.of(2024, 1, 1)
-    ) = Book(id, title, "Author", null, Rating(rating), "", finished)
+    ) = Book(id, title, "Author", null, rating?.let(::Rating), "", finished)
 
     private val all = BookSort.DATE_FINISHED_DESC
 
     @Test
     fun `observe emits the stored books through filterAndSort`() = runTest {
-        repository.save(book("a", rating = 2.0f, finished = LocalDate.of(2024, 1, 1)))
-        repository.save(book("b", rating = 4.0f, finished = LocalDate.of(2024, 3, 1)))
-        repository.save(book("c", rating = 5.0f, finished = LocalDate.of(2024, 2, 1)))
+        repository.save(book("a", rating = 4, finished = LocalDate.of(2024, 1, 1)))
+        repository.save(book("b", rating = 8, finished = LocalDate.of(2024, 3, 1)))
+        repository.save(book("c", rating = 10, finished = LocalDate.of(2024, 2, 1)))
 
-        repository.observeBooks(BookSort.DATE_FINISHED_DESC, 0.5f, null).test {
+        repository.observeBooks(BookSort.DATE_FINISHED_DESC, null, null).test {
             assertEquals(listOf("b", "c", "a"), awaitItem().map { it.id })
             cancelAndIgnoreRemainingEvents()
         }
-        repository.observeBooks(BookSort.RATING_DESC, 3.5f, null).test {
+        repository.observeBooks(BookSort.RATING_DESC, 7, null).test {
             assertEquals(listOf("c", "b"), awaitItem().map { it.id })
             cancelAndIgnoreRemainingEvents()
         }
@@ -55,7 +55,7 @@ class FirestoreBookRepositoryTest {
         repository.save(book("1", title = "Same"))
         repository.save(book("3", title = "Alpha"))
 
-        repository.observeBooks(all, 0.5f, null).test {
+        repository.observeBooks(all, null, null).test {
             assertEquals(listOf("3", "1", "2"), awaitItem().map { it.id })
             cancelAndIgnoreRemainingEvents()
         }
@@ -63,7 +63,7 @@ class FirestoreBookRepositoryTest {
 
     @Test
     fun `observe emits again when a book changes`() = runTest {
-        repository.observeBooks(all, 0.5f, null).test {
+        repository.observeBooks(all, null, null).test {
             assertEquals(emptyList<Book>(), awaitItem())
             repository.save(book("a"))
             assertEquals(listOf("a"), awaitItem().map { it.id })
@@ -77,7 +77,7 @@ class FirestoreBookRepositoryTest {
         FirestoreBookRepository(remote, "users/u2/books") { _, _ -> }.save(book("theirs"))
         repository.save(book("mine"))
 
-        repository.observeBooks(all, 0.5f, null).test {
+        repository.observeBooks(all, null, null).test {
             assertEquals(listOf("mine"), awaitItem().map { it.id })
             cancelAndIgnoreRemainingEvents()
         }
@@ -86,13 +86,37 @@ class FirestoreBookRepositoryTest {
 
     @Test
     fun `a malformed document is skipped and the rest still shows`() = runTest {
-        remote.set("users/u1/books", "bad", BookDto("T", "A", null, 0.0, "", 0L)) {}
+        remote.set("users/u1/books", "bad", BookDto("T", "A", null, 0L, "", 0L)) {}
         repository.save(book("good"))
 
-        repository.observeBooks(all, 0.5f, null).test {
+        repository.observeBooks(all, null, null).test {
             assertEquals(listOf("good"), awaitItem().map { it.id })
             cancelAndIgnoreRemainingEvents()
         }
+    }
+
+    @Test
+    fun `books with a stored rating of 0 or 11 are skipped and a valid one is shown`() = runTest {
+        remote.set("users/u1/books", "zero", BookDto("T", "A", null, 0L, "", 0L)) {}
+        remote.set("users/u1/books", "eleven", BookDto("T", "A", null, 11L, "", 0L)) {}
+        repository.save(book("good", rating = 10))
+        repository.save(book("unrated", rating = null))
+
+        repository.observeBooks(all, null, null).test {
+            assertEquals(setOf("good", "unrated"), awaitItem().map { it.id }.toSet())
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `saving a rated book again without a rating removes the stored field`() = runTest {
+        repository.save(book("a", rating = 7))
+        assertEquals(7L, remote.storedFields("users/u1/books", "a")?.get("rating"))
+
+        repository.save(book("a", rating = null))
+
+        assertEquals(false, remote.storedFields("users/u1/books", "a")!!.containsKey("rating"))
+        assertNull(repository.findById("a")?.rating)
     }
 
     @Test
@@ -134,10 +158,10 @@ class FirestoreBookRepositoryTest {
 
     @Test
     fun `the later write replaces the whole book`() = runTest {
-        repository.save(book("a", title = "First", rating = 2.0f))
-        repository.save(book("a", title = "Second", rating = 5.0f))
+        repository.save(book("a", title = "First", rating = 4))
+        repository.save(book("a", title = "Second", rating = 10))
 
-        assertEquals(book("a", title = "Second", rating = 5.0f), repository.findById("a"))
+        assertEquals(book("a", title = "Second", rating = 10), repository.findById("a"))
     }
 
     @Test

@@ -130,13 +130,13 @@ class FirestoreEmulatorIT {
         title = title,
         author = "Author",
         coverUrl = null,
-        rating = Rating(4.5f),
+        rating = Rating(9),
         review = "Review",
         dateFinished = LocalDate.of(2024, 3, 15)
     )
 
     private fun observed() = await {
-        repository.observeBooks(BookSort.DATE_FINISHED_DESC, 0.5f, null).first()
+        repository.observeBooks(BookSort.DATE_FINISHED_DESC, null, null).first()
     }
 
     private fun existsOnServer(uid: String, id: String) =
@@ -160,6 +160,26 @@ class FirestoreEmulatorIT {
     }
 
     @Test
+    fun aRatedBookIsStoredAsAnIntegerAndClearingItRemovesTheField() {
+        val uid = signUp()
+        val rated = book("Rated").copy(rating = Rating(7))
+
+        await { repository.save(rated) }
+        flush()
+        val stored = existsOnServer(uid, rated.id)
+        assertTrue("the rules rejected the rated write", stored.exists())
+        assertEquals(7L, stored.get("rating"))
+
+        val cleared = rated.copy(rating = null)
+        await { repository.save(cleared) }
+        flush()
+        val after = existsOnServer(uid, rated.id)
+        assertTrue("the rules rejected the unrated write", after.exists())
+        assertFalse("an unrated book has no rating field", after.contains("rating"))
+        assertEquals(listOf(cleared), observed())
+    }
+
+    @Test
     fun aUserNeverSeesAnotherUsersBooks() {
         val uidA = signUp()
         val ofA = book("Only A")
@@ -176,7 +196,7 @@ class FirestoreEmulatorIT {
 
         val readingAsOther = FirestoreBookRepository(remote, "users/$uidA/books")
         val emissions =
-            await { readingAsOther.observeBooks(BookSort.DATE_FINISHED_DESC, 0.5f, null).toList() }
+            await { readingAsOther.observeBooks(BookSort.DATE_FINISHED_DESC, null, null).toList() }
         assertEquals(
             "the rules must deny reading another user's collection",
             emptyList<List<Book>>(),

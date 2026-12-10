@@ -24,7 +24,7 @@ class UidScopedBookRepository(
 
     override fun observeBooks(
         sort: BookSort,
-        minRating: Float,
+        minRating: Int?,
         fromEpochDay: Long?
     ): Flow<List<Book>> = authState.flatMapLatest { state ->
         when (state) {

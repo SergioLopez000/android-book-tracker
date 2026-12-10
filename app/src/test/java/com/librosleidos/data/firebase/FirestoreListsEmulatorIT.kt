@@ -97,7 +97,7 @@ class FirestoreListsEmulatorIT {
         title,
         "Author",
         null,
-        Rating(4.0f),
+        Rating(8),
         "",
         LocalDate.of(2024, 3, 15)
     )

@@ -25,7 +25,7 @@ class FirestoreBookRepository(
 
     override fun observeBooks(
         sort: BookSort,
-        minRating: Float,
+        minRating: Int?,
         fromEpochDay: Long?
     ): Flow<List<Book>> = observeAll().map { filterAndSort(it, sort, minRating, fromEpochDay) }
 
