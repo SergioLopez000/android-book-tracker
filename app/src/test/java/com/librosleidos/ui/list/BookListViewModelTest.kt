@@ -355,14 +355,14 @@ class BookListViewModelTest {
     private fun authored(id: Int, title: String, author: String, rating: Int?, daysAgo: Long) =
         book(id, title, rating, daysAgo).copy(author = author)
 
-    /** Counts `observeBooks` calls, so typing can be shown not to re-query. */
+    /** Counts `observe` calls, so typing can be shown not to re-query. */
     private class CountingRepository(private val delegate: FakeBookRepository) :
         BookRepository by delegate {
         var observeCalls = 0
             private set
 
-        override fun observeBooks(sort: BookSort, minRating: Int?, fromEpochDay: Long?) =
-            delegate.observeBooks(sort, minRating, fromEpochDay).also { observeCalls++ }
+        override fun observe(sort: BookSort, minRating: Int?, fromEpochDay: Long?) =
+            delegate.observe(sort, minRating, fromEpochDay).also { observeCalls++ }
     }
 
     private val authors = listOf(

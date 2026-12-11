@@ -33,7 +33,7 @@ class BookRepositoryForListTest {
         repository.save(book("b", 8, LocalDate.of(2024, 3, 1)))
         repository.save(book("c", 10, LocalDate.of(2024, 2, 1)))
 
-        val result = repository.observeBooks(BookSort.DATE_FINISHED_DESC, 6, null).first()
+        val result = repository.observe(BookSort.DATE_FINISHED_DESC, 6, null).first()
 
         assertEquals(listOf("b", "c"), result.map { it.id })
     }

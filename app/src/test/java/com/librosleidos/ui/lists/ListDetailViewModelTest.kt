@@ -307,7 +307,7 @@ class ListDetailViewModelTest {
     }
 
     private class FailingBooks : BookRepository {
-        override fun observeBooks(
+        override fun observe(
             sort: BookSort,
             minRating: Int?,
             fromEpochDay: Long?
@@ -315,7 +315,7 @@ class ListDetailViewModelTest {
 
         override suspend fun findById(id: String): Book? = null
 
-        override suspend fun save(book: Book) = error("write")
+        override suspend fun save(entry: Book) = error("write")
 
         override suspend fun delete(id: String) = Unit
     }

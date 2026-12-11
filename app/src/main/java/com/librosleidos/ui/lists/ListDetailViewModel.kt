@@ -68,10 +68,10 @@ class ListDetailViewModel(
             val list = lists.find { it.id == listId }
             _uiState.update { it.copy(name = list?.name ?: it.name) }
         }
-        observe(listBooks.observeBooks(BookSort.DATE_FINISHED_DESC, null, null)) { books ->
+        observe(listBooks.observe(BookSort.DATE_FINISHED_DESC, null, null)) { books ->
             allBooks.value = books
         }
-        observe(personalBooks.observeBooks(BookSort.DATE_FINISHED_DESC, null, null)) { books ->
+        observe(personalBooks.observe(BookSort.DATE_FINISHED_DESC, null, null)) { books ->
             _uiState.update { it.copy(personalBooks = books) }
         }
         guarded {

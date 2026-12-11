@@ -39,11 +39,11 @@ class FirestoreBookRepositoryTest {
         repository.save(book("b", rating = 8, finished = LocalDate.of(2024, 3, 1)))
         repository.save(book("c", rating = 10, finished = LocalDate.of(2024, 2, 1)))
 
-        repository.observeBooks(BookSort.DATE_FINISHED_DESC, null, null).test {
+        repository.observe(BookSort.DATE_FINISHED_DESC, null, null).test {
             assertEquals(listOf("b", "c", "a"), awaitItem().map { it.id })
             cancelAndIgnoreRemainingEvents()
         }
-        repository.observeBooks(BookSort.RATING_DESC, 7, null).test {
+        repository.observe(BookSort.RATING_DESC, 7, null).test {
             assertEquals(listOf("c", "b"), awaitItem().map { it.id })
             cancelAndIgnoreRemainingEvents()
         }
@@ -55,7 +55,7 @@ class FirestoreBookRepositoryTest {
         repository.save(book("1", title = "Same"))
         repository.save(book("3", title = "Alpha"))
 
-        repository.observeBooks(all, null, null).test {
+        repository.observe(all, null, null).test {
             assertEquals(listOf("3", "1", "2"), awaitItem().map { it.id })
             cancelAndIgnoreRemainingEvents()
         }
@@ -63,7 +63,7 @@ class FirestoreBookRepositoryTest {
 
     @Test
     fun `observe emits again when a book changes`() = runTest {
-        repository.observeBooks(all, null, null).test {
+        repository.observe(all, null, null).test {
             assertEquals(emptyList<Book>(), awaitItem())
             repository.save(book("a"))
             assertEquals(listOf("a"), awaitItem().map { it.id })
@@ -77,7 +77,7 @@ class FirestoreBookRepositoryTest {
         FirestoreBookRepository(remote, "users/u2/books") { _, _ -> }.save(book("theirs"))
         repository.save(book("mine"))
 
-        repository.observeBooks(all, null, null).test {
+        repository.observe(all, null, null).test {
             assertEquals(listOf("mine"), awaitItem().map { it.id })
             cancelAndIgnoreRemainingEvents()
         }
@@ -89,7 +89,7 @@ class FirestoreBookRepositoryTest {
         remote.set("users/u1/books", "bad", BookDto("T", "A", null, 0L, "", 0L)) {}
         repository.save(book("good"))
 
-        repository.observeBooks(all, null, null).test {
+        repository.observe(all, null, null).test {
             assertEquals(listOf("good"), awaitItem().map { it.id })
             cancelAndIgnoreRemainingEvents()
         }
@@ -102,7 +102,7 @@ class FirestoreBookRepositoryTest {
         repository.save(book("good", rating = 10))
         repository.save(book("unrated", rating = null))
 
-        repository.observeBooks(all, null, null).test {
+        repository.observe(all, null, null).test {
             assertEquals(setOf("good", "unrated"), awaitItem().map { it.id }.toSet())
             cancelAndIgnoreRemainingEvents()
         }

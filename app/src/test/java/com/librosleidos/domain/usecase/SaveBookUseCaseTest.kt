@@ -121,7 +121,7 @@ class SaveBookUseCaseTest {
 
         assertEquals(SaveBookOutcome.Rejected(SaveBookRejection.INVALID_RATING), zero)
         assertEquals(SaveBookOutcome.Rejected(SaveBookRejection.INVALID_RATING), eleven)
-        val stored = repository.observeBooks(BookSort.DATE_FINISHED_DESC, null, null).first()
+        val stored = repository.observe(BookSort.DATE_FINISHED_DESC, null, null).first()
         assertEquals(emptyList<Any>(), stored)
     }
 

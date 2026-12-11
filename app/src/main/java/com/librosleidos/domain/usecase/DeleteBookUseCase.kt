@@ -1,10 +1,9 @@
 package com.librosleidos.domain.usecase
 
-import com.librosleidos.domain.port.BookRepository
+import com.librosleidos.domain.model.Book
 
 /**
- * Task 2.6 (design: delegates delete by id). Spec: "Delete Book Entry".
+ * Task 2.6 (design: delegates delete by id): the book [DeleteEntryUseCase]
+ * (movies-section design D4). Spec: "Delete Book Entry".
  */
-class DeleteBookUseCase(private val repository: BookRepository) {
-    suspend operator fun invoke(id: String) = repository.delete(id)
-}
+typealias DeleteBookUseCase = DeleteEntryUseCase<Book>
