@@ -165,4 +165,91 @@ class TopBarSearchTest {
         composeTestRule.onNodeWithContentDescription("Search books").assertDoesNotExist()
         composeTestRule.onNodeWithText("Title").assertExists()
     }
+
+    /** Slice 7 task 7.1 (design D12): one destination's top-bar title. */
+    @Composable
+    private fun Titled(host: TopBarSearchHost?, owner: TestOwner, key: Any, title: String) {
+        CompositionLocalProvider(LocalLifecycleOwner provides owner) {
+            RegisterTopBarTitle(host = host, owner = key, title = title)
+        }
+    }
+
+    @Test
+    fun title_showsOnlyWhileResumed_andClearsOnPause() {
+        val host = TopBarSearchHost()
+        val owner = TestOwner(Lifecycle.State.STARTED)
+        composeTestRule.setContent { Titled(host, owner, "M", "My movies") }
+        composeTestRule.waitForIdle()
+        assertNull(host.title)
+
+        composeTestRule.runOnIdle { owner.registry.currentState = Lifecycle.State.RESUMED }
+        composeTestRule.runOnIdle { assertEquals("My movies", host.title) }
+
+        composeTestRule.runOnIdle { owner.registry.currentState = Lifecycle.State.STARTED }
+        composeTestRule.runOnIdle { assertNull(host.title) }
+    }
+
+    @Test
+    fun title_aNewValueWhileResumedRefreshesIt() {
+        val host = TopBarSearchHost()
+        val owner = TestOwner(Lifecycle.State.RESUMED)
+        var title by mutableStateOf("My books")
+        composeTestRule.setContent { Titled(host, owner, "B", title) }
+        composeTestRule.runOnIdle { title = "My movies" }
+
+        composeTestRule.runOnIdle { assertEquals("My movies", host.title) }
+    }
+
+    @Test
+    fun title_aLateDisposeOfTheLeavingScreen_keepsTheNextTitle() {
+        val host = TopBarSearchHost()
+        val ownerA = TestOwner(Lifecycle.State.RESUMED)
+        val ownerB = TestOwner(Lifecycle.State.STARTED)
+        var showA by mutableStateOf(true)
+        composeTestRule.setContent {
+            Column {
+                if (showA) Titled(host, ownerA, "A", "My books")
+                Titled(host, ownerB, "B", "My movies")
+            }
+        }
+        composeTestRule.runOnIdle { assertEquals("My books", host.title) }
+
+        composeTestRule.runOnIdle { ownerB.registry.currentState = Lifecycle.State.RESUMED }
+        composeTestRule.runOnIdle { ownerA.registry.currentState = Lifecycle.State.STARTED }
+        composeTestRule.runOnIdle { showA = false }
+
+        composeTestRule.runOnIdle { assertEquals("My movies", host.title) }
+    }
+
+    @Test
+    fun title_withoutAHost_isANoOp() {
+        val owner = TestOwner(Lifecycle.State.RESUMED)
+        composeTestRule.setContent { Titled(null, owner, "A", "My books") }
+
+        composeTestRule.runOnIdle { assertEquals(0, owner.registry.observerCount) }
+    }
+
+    @Test
+    fun aScaffoldBar_showsTheRegisteredTitle_elseTheAppName() {
+        val host = TopBarSearchHost()
+        val owner = TestOwner(Lifecycle.State.RESUMED)
+        var show by mutableStateOf(false)
+        composeTestRule.setContent {
+            Scaffold(
+                topBar = { SearchTopBar(title = host.title ?: "App name", spec = host.current) }
+            ) { padding ->
+                Box(modifier = Modifier.padding(padding)) {
+                    if (show) Titled(host, owner, "M", "My movies")
+                }
+            }
+        }
+        composeTestRule.onNodeWithText("App name").assertExists()
+
+        composeTestRule.runOnIdle { show = true }
+        composeTestRule.onNodeWithText("My movies").assertExists()
+        composeTestRule.onNodeWithText("App name").assertDoesNotExist()
+
+        composeTestRule.runOnIdle { show = false }
+        composeTestRule.onNodeWithText("App name").assertExists()
+    }
 }

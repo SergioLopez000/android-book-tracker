@@ -15,6 +15,16 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 data class SearchTags(val button: String, val field: String, val closeButton: String)
 
 /**
+ * What TalkBack announces for a screen's top-bar search (movies-section D12):
+ * the magnifier and the field (also its placeholder). Defaults are the book
+ * labels; "Close search" is shared.
+ */
+data class SearchLabels(
+    val button: String = "Search books",
+    val field: String = "Search by title or author"
+)
+
+/**
  * The search a destination places in the activity's top app bar (design D5).
  * [owner] identifies the registering destination; [isOpen] and [query] come
  * from its ViewModel (closed and empty by default), and the callbacks report
@@ -27,7 +37,8 @@ class TopBarSearchSpec(
     val onClose: () -> Unit,
     val tags: SearchTags,
     val isOpen: Boolean = false,
-    val query: String = ""
+    val query: String = "",
+    val labels: SearchLabels = SearchLabels()
 )
 
 /**
@@ -38,6 +49,28 @@ class TopBarSearchSpec(
  */
 class TopBarSearchHost {
     var current: TopBarSearchSpec? by mutableStateOf(null)
+
+    /** The resumed destination's title, if any; the bar shows the app name otherwise (D12). */
+    var title: String? by mutableStateOf(null)
+        private set
+
+    private var titleOwner: Any? = null
+
+    internal fun showTitle(owner: Any, title: String) {
+        titleOwner = owner
+        this.title = title
+    }
+
+    internal fun refreshTitle(owner: Any, title: String) {
+        if (titleOwner === owner) this.title = title
+    }
+
+    internal fun releaseTitle(owner: Any) {
+        if (titleOwner === owner) {
+            titleOwner = null
+            title = null
+        }
+    }
 }
 
 /**
@@ -50,27 +83,62 @@ class TopBarSearchHost {
 @Composable
 fun RegisterTopBarSearch(host: TopBarSearchHost?, spec: TopBarSearchSpec) {
     if (host == null) return
+    RegisterWhileResumed(
+        host = host,
+        onResume = { host.current = spec },
+        onRelease = { if (host.current?.owner === spec.owner) host.current = null },
+        onRefresh = { if (host.current?.owner === spec.owner) host.current = spec }
+    )
+}
+
+/**
+ * Shows [title] in the top bar while the current lifecycle owner is RESUMED,
+ * with the same owner-checked release as [RegisterTopBarSearch]: a leaving
+ * destination never clears the next one's title (movies-section D12). A
+ * no-op without a [host].
+ */
+@Composable
+fun RegisterTopBarTitle(host: TopBarSearchHost?, owner: Any, title: String) {
+    if (host == null) return
+    RegisterWhileResumed(
+        host = host,
+        onResume = { host.showTitle(owner, title) },
+        onRelease = { host.releaseTitle(owner) },
+        onRefresh = { host.refreshTitle(owner, title) }
+    )
+}
+
+/**
+ * The shared lifecycle rule (design D5): [onResume] on ON_RESUME, [onRelease]
+ * on ON_PAUSE and on dispose, and [onRefresh] after every composition while
+ * RESUMED. The latest lambdas are always used.
+ */
+@Composable
+private fun RegisterWhileResumed(
+    host: TopBarSearchHost,
+    onResume: () -> Unit,
+    onRelease: () -> Unit,
+    onRefresh: () -> Unit
+) {
     val lifecycleOwner = LocalLifecycleOwner.current
-    val latest by rememberUpdatedState(spec)
+    val latestResume by rememberUpdatedState(onResume)
+    val latestRelease by rememberUpdatedState(onRelease)
     DisposableEffect(host, lifecycleOwner) {
-        fun releaseIfOwner() {
-            if (host.current?.owner === latest.owner) host.current = null
-        }
         val observer = LifecycleEventObserver { _, event ->
             when (event) {
-                Lifecycle.Event.ON_RESUME -> host.current = latest
-                Lifecycle.Event.ON_PAUSE -> releaseIfOwner()
+                Lifecycle.Event.ON_RESUME -> latestResume()
+                Lifecycle.Event.ON_PAUSE -> latestRelease()
                 else -> Unit
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose {
             lifecycleOwner.lifecycle.removeObserver(observer)
-            releaseIfOwner()
+            latestRelease()
         }
     }
     SideEffect {
         val resumed = lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)
-        if (resumed && host.current?.owner === spec.owner) host.current = spec
+        if (resumed) onRefresh()
     }
 }
