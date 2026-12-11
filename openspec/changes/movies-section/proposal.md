@@ -101,7 +101,7 @@ Revert the slice PRs in reverse order. Movie documents and lists with `kind` wri
 
 ## Open Questions
 
-Each has a recommended default that the plan uses unless the user says otherwise.
+Resolved 2026-12-11: the user accepted the default of every question below (1–6). The defaults are the decisions.
 
 1. **Top bar titles.** The chosen design titles the destinations "My books", "My movies" and "Shared lists" (today every screen shows "Rincón de Lectura"). Default: adopt them on the three destinations only; other screens keep the app name. Alternative: keep the app name everywhere.
 2. **Add action.** The design shows an extended FAB ("Add book" / "Add movie"). Default: keep today's "Add book" button and add the same "Add movie" button, no FAB, so the book screen does not move (`book_list_add_button` stays). Alternative: FAB on both sections (moves the book button; more lines in PR9).
