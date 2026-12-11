@@ -23,8 +23,9 @@ class FakeAccountRemote(private val lists: FakeListsRemote) : AccountRemote {
         lists.documentsUnder("lists/").filter { it.endsWith("/members/$uid") }
             .map { it.split("/")[1] }
 
+    // The same collections as the real remote: one missing there is left behind here too.
     override suspend fun userDocumentPaths(uid: String): List<String> =
-        lists.documentsUnder("users/$uid/")
+        FirestoreAccountRemote.USER_COLLECTIONS.flatMap { lists.documentsUnder("users/$uid/$it/") }
 
     override suspend fun deleteUser() {
         userDeleted = true

@@ -14,11 +14,14 @@ import com.librosleidos.data.firebase.FirestoreInvites
 import com.librosleidos.data.firebase.FirestoreInvitesRemote
 import com.librosleidos.data.firebase.FirestoreListsRemote
 import com.librosleidos.data.firebase.FirestoreLocalCache
+import com.librosleidos.data.firebase.FirestoreMovieRepository
+import com.librosleidos.data.firebase.FirestoreMoviesRemote
 import com.librosleidos.data.firebase.FirestoreSharedListRepository
 import com.librosleidos.data.firebase.GoogleCredentialSource
 import com.librosleidos.data.firebase.PersistentFirestore
 import com.librosleidos.data.firebase.ProviderReauthenticator
 import com.librosleidos.data.firebase.UidScopedBookRepository
+import com.librosleidos.data.firebase.UidScopedEntryRepository
 import com.librosleidos.data.firebase.UidScopedInviteRepository
 import com.librosleidos.data.firebase.UidScopedSharedListRepository
 import com.librosleidos.data.firebase.appCheckProviderFactory
@@ -59,6 +62,7 @@ open class LibrosLeidosApp : Application() {
         val auth = FirebaseAuthGateway(remote, GoogleCredentialSource(googleProvider, remote))
         val firestore = PersistentFirestore()
         val booksRemote = FirestoreBooksRemote(firestore)
+        val moviesRemote = FirestoreMoviesRemote(firestore)
         val listsRemote = FirestoreListsRemote(firestore)
         val listsFor = { uid: String ->
             FirestoreSharedListRepository(listsRemote, booksRemote, uid)
@@ -72,6 +76,9 @@ open class LibrosLeidosApp : Application() {
             localCache = FirestoreLocalCache(firestore),
             bookRepository = UidScopedBookRepository(auth.authState) { uid ->
                 FirestoreBookRepository(booksRemote, "users/$uid/books")
+            },
+            movieRepository = UidScopedEntryRepository(auth.authState) { uid ->
+                FirestoreMovieRepository(moviesRemote, "users/$uid/movies")
             },
             sharedLists = UidScopedSharedListRepository(auth.authState, listsFor),
             invites = UidScopedInviteRepository(auth.authState) { uid ->

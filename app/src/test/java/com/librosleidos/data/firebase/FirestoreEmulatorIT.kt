@@ -14,6 +14,7 @@ import com.google.firebase.firestore.Source
 import com.librosleidos.domain.model.AuthState
 import com.librosleidos.domain.model.Book
 import com.librosleidos.domain.model.BookSort
+import com.librosleidos.domain.model.Movie
 import com.librosleidos.domain.model.Rating
 import java.time.LocalDate
 import java.util.UUID
@@ -39,7 +40,8 @@ import org.robolectric.annotation.Config
 /**
  * Integration tests of the Firestore adapter against the Firebase emulators
  * (specs cloud-book-sync "Per-User Book Storage", "Multi-Device Sync", "Offline
- * Read and Non-Blocking Write"; firestore-security-rules "Personal Book Access").
+ * Read and Non-Blocking Write", "Per-User Movie Storage", "Stored Movie Fields";
+ * firestore-security-rules "Personal Book Access", "Personal Movie Access").
  * The emulator loads `firebase/firestore.rules`, so a write the rules reject
  * shows up as a missing document.
  *
@@ -239,6 +241,80 @@ class FirestoreEmulatorIT {
             "the cache was cleared",
             cachedBook(openFirestore(persistent = true), uid, dune.id)
         )
+    }
+
+    private val movies by lazy {
+        UidScopedEntryRepository(authState) { uid ->
+            val moviesRemote = FirestoreMoviesRemote(PersistentFirestore { db })
+            FirestoreMovieRepository(moviesRemote, "users/$uid/movies")
+        }
+    }
+
+    private fun movie(title: String) = Movie(
+        id = UUID.randomUUID().toString(),
+        title = title,
+        director = "Celine Song",
+        year = 2023,
+        rating = Rating(8),
+        review = "Review",
+        dateWatched = LocalDate.of(2025, 2, 22)
+    )
+
+    private fun observedMovies() = await {
+        movies.observe(BookSort.DATE_FINISHED_DESC, null, null).first()
+    }
+
+    private fun movieOnServer(uid: String, id: String) =
+        await { db.document("users/$uid/movies/$id").get(Source.SERVER).await() }
+
+    @Test
+    fun aSavedMovieIsAcceptedByTheRulesAndStoredApartFromTheBooks() {
+        val uid = signUp()
+        val pastLives = movie("Past Lives")
+
+        await { movies.save(pastLives) }
+        flush()
+
+        val stored = movieOnServer(uid, pastLives.id)
+        assertTrue("the rules rejected the movie write", stored.exists())
+        assertEquals(2023L, stored.get("year"))
+        assertEquals(8L, stored.get("rating"))
+        assertNotNull(stored.getTimestamp("updatedAt"))
+        assertFalse(existsOnServer(uid, pastLives.id).exists())
+        assertEquals(listOf(pastLives), observedMovies())
+        assertEquals(emptyList<Book>(), observed())
+    }
+
+    @Test
+    fun clearingAMovieRatingAndYearRemovesBothFields() {
+        val uid = signUp()
+        val rated = movie("Rated")
+        await { movies.save(rated) }
+        flush()
+
+        val cleared = rated.copy(rating = null, year = null, director = "")
+        await { movies.save(cleared) }
+        flush()
+
+        val after = movieOnServer(uid, rated.id)
+        assertTrue("the rules rejected the cleared write", after.exists())
+        assertFalse(after.contains("rating"))
+        assertFalse(after.contains("year"))
+        assertEquals(listOf(cleared), observedMovies())
+    }
+
+    @Test
+    fun anOfflineMovieSaveReturnsIsReadFromTheCacheAndUploadsOnReconnect() {
+        val uid = signUp()
+        val dune = movie("Dune")
+        await { db.disableNetwork().await() }
+
+        await { movies.save(dune) }
+
+        assertEquals(listOf(dune), observedMovies())
+        await { db.enableNetwork().await() }
+        flush()
+        assertTrue(movieOnServer(uid, dune.id).exists())
     }
 
     private fun cachedBook(firestore: FirebaseFirestore, uid: String, id: String): Boolean =

@@ -2,9 +2,11 @@ package com.librosleidos
 
 import com.librosleidos.di.CloudServices
 import com.librosleidos.domain.model.AuthState
+import com.librosleidos.domain.model.Movie
 import com.librosleidos.e2e.InMemoryAccountDeletion
 import com.librosleidos.e2e.InMemoryAuthGateway
 import com.librosleidos.e2e.InMemoryBookRepository
+import com.librosleidos.e2e.InMemoryEntryRepository
 import com.librosleidos.e2e.InMemoryInviteRepository
 import com.librosleidos.e2e.InMemoryLocalCache
 import com.librosleidos.e2e.InMemorySharedListRepository
@@ -12,23 +14,25 @@ import com.librosleidos.e2e.InMemorySharedListRepository
 /**
  * Application for Robolectric tests that launch [MainActivity] (design D9),
  * selected with `@Config(application = SmokeTestApp::class)`. Auth is a
- * controllable in-memory gateway that starts signed in; the book store
- * and the local cache are in memory, so the smoke test proves the graph assembles.
+ * controllable in-memory gateway that starts signed in; the book and movie
+ * stores and the local cache are in memory, so the smoke test proves the graph assembles.
  */
 class SmokeTestApp : LibrosLeidosApp() {
 
     val authGateway = InMemoryAuthGateway(initial = AuthState.SignedIn("smoke-user"))
 
     private val books = InMemoryBookRepository()
+    private val movies = InMemoryEntryRepository<Movie>()
     private val lists = InMemorySharedListRepository()
 
     override fun cloudServices(): CloudServices = CloudServices(
         auth = authGateway,
         bookRepository = books,
+        movieRepository = movies,
         sharedLists = lists,
         listBooks = lists::booksOf,
         invites = InMemoryInviteRepository(lists),
         accountDeletion = { InMemoryAccountDeletion(authGateway) },
-        localCache = InMemoryLocalCache(books)
+        localCache = InMemoryLocalCache(books, movies)
     )
 }

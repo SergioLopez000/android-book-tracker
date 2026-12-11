@@ -128,6 +128,24 @@ class FirebaseAccountDeletionTest {
     }
 
     @Test
+    fun `the user data enumerated for deletion is the books, the movies and the invites`() {
+        assertEquals(listOf("books", "movies", "invites"), FirestoreAccountRemote.USER_COLLECTIONS)
+    }
+
+    @Test
+    fun `user data deletion removes the own movies and keeps other users' ones`() = runTest {
+        lists.seedDocument("users/me/books/b1")
+        lists.seedDocument("users/me/movies/m1")
+        lists.seedDocument("users/me/movies/m2")
+        lists.seedDocument("users/bob/movies/keep")
+
+        deletion.deleteUserData()
+
+        assertTrue(lists.documentsUnder("users/me/").isEmpty())
+        assertTrue(lists.hasDocument("users/bob/movies/keep"))
+    }
+
+    @Test
     fun `a sign-in within five minutes is recent, a later one is not`() = runTest {
         account.lastSignIn = now - Duration.ofMinutes(5)
         assertTrue(deletion.hasRecentSignIn())

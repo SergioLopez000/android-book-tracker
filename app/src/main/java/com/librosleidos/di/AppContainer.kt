@@ -13,15 +13,20 @@ import com.librosleidos.domain.model.Member
 import com.librosleidos.domain.port.AuthGateway
 import com.librosleidos.domain.port.BookRepository
 import com.librosleidos.domain.port.CrockfordInviteCodeGenerator
+import com.librosleidos.domain.port.MovieRepository
 import com.librosleidos.domain.usecase.CreateInviteUseCase
 import com.librosleidos.domain.usecase.CreateListUseCase
 import com.librosleidos.domain.usecase.DeleteAccountUseCase
 import com.librosleidos.domain.usecase.DeleteBookUseCase
+import com.librosleidos.domain.usecase.DeleteEntryUseCase
 import com.librosleidos.domain.usecase.GetBookByIdUseCase
 import com.librosleidos.domain.usecase.GetBooksUseCase
+import com.librosleidos.domain.usecase.GetEntriesUseCase
+import com.librosleidos.domain.usecase.GetEntryByIdUseCase
 import com.librosleidos.domain.usecase.JoinListUseCase
 import com.librosleidos.domain.usecase.LeaveOrRemoveMemberUseCase
 import com.librosleidos.domain.usecase.SaveBookUseCase
+import com.librosleidos.domain.usecase.SaveMovieUseCase
 import com.librosleidos.domain.usecase.SearchBookMetadataUseCase
 import com.librosleidos.domain.usecase.SignOutUseCase
 import com.librosleidos.ui.account.DeleteAccountViewModel
@@ -66,6 +71,15 @@ class AppContainer(cloudServices: CloudServices) {
 
     /** The book store of the cloud services (Firestore, or in memory for tests). */
     val bookRepository: BookRepository = cloudServices.bookRepository
+
+    /** The personal movie store, apart from the books (movies-section design D6). */
+    val movieRepository: MovieRepository = cloudServices.movieRepository
+
+    /** Personal movie use cases (movies-section design D4, D13); the screens arrive in later slices. */
+    val getMoviesUseCase = GetEntriesUseCase(movieRepository)
+    val getMovieByIdUseCase = GetEntryByIdUseCase(movieRepository)
+    val deleteMovieUseCase = DeleteEntryUseCase(movieRepository)
+    val saveMovieUseCase = SaveMovieUseCase(movieRepository)
 
     private val sharedLists = cloudServices.sharedLists
     private val listBooks = cloudServices.listBooks
