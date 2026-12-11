@@ -1,7 +1,7 @@
 package com.librosleidos.domain.model
 
 /**
- * Pure client-side filter and sort over a list of books (design D3, spec:
+ * Pure client-side filter and sort over a list of entries (design D3, spec:
  * "Client-Side Filter and Sort"). Keeps books rated at least [minRating]
  * (`null` keeps every book; any minimum hides unrated books) and finished on
  * or after [fromEpochDay] (`null` means no date bound), then orders them by
@@ -10,25 +10,30 @@ package com.librosleidos.domain.model
  *
  * Remaining ties are broken by title ascending, then id ascending, so equal
  * books keep a stable order across devices and reloads.
+ *
+ * movies-section design D1: generic over every [LoggedEntry], reading
+ * [LoggedEntry.loggedOn] as the date (finished for books, watched for
+ * movies), so books and movies share one rule.
  */
-fun filterAndSort(
-    books: List<Book>,
+fun <T : LoggedEntry> filterAndSort(
+    entries: List<T>,
     sort: BookSort,
     minRating: Int?,
     fromEpochDay: Long?
-): List<Book> {
-    val primary: Comparator<Book> = when (sort) {
-        BookSort.DATE_FINISHED_DESC -> compareByDescending { it.dateFinished }
+): List<T> {
+    val primary: Comparator<T> = when (sort) {
+        BookSort.DATE_FINISHED_DESC -> compareByDescending { it.loggedOn }
 
         BookSort.RATING_DESC ->
-            compareBy<Book> { it.rating == null }
+            compareBy<T> { it.rating == null }
                 .thenByDescending { it.rating?.value }
-                .thenByDescending { it.dateFinished }
+                .thenByDescending { it.loggedOn }
     }
-    return books
-        .filter { book ->
-            (minRating == null || (book.rating != null && book.rating.value >= minRating)) &&
-                (fromEpochDay == null || book.dateFinished.toEpochDay() >= fromEpochDay)
+    return entries
+        .filter { entry ->
+            val rating = entry.rating
+            (minRating == null || (rating != null && rating.value >= minRating)) &&
+                (fromEpochDay == null || entry.loggedOn.toEpochDay() >= fromEpochDay)
         }
         .sortedWith(primary.thenBy { it.title }.thenBy { it.id })
 }

@@ -9,13 +9,20 @@ import java.time.LocalDate
  * book has an identity before it reaches any store and offline. `rating` is
  * a validated [Rating], or `null` when the book is unrated (design D1) — an
  * instance of [Book] can never carry an invalid rating.
+ *
+ * As a [LoggedEntry] (movies-section design D1), [loggedOn] is
+ * [dateFinished] and [searchFields] are the title and the author. Both are
+ * body properties, so `equals`, `copy` and the constructor are unchanged.
  */
 data class Book(
-    val id: String,
-    val title: String,
+    override val id: String,
+    override val title: String,
     val author: String,
     val coverUrl: String?,
-    val rating: Rating?,
+    override val rating: Rating?,
     val review: String,
     val dateFinished: LocalDate
-)
+) : LoggedEntry {
+    override val loggedOn: LocalDate get() = dateFinished
+    override val searchFields: List<String> get() = listOf(title, author)
+}

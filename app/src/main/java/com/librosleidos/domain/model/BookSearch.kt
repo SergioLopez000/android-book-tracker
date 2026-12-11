@@ -21,21 +21,29 @@ fun foldForSearch(text: String): String {
 }
 
 /**
- * True when the title or the author contains [query] as a substring, ignoring
- * case and accents (design D1). The review is never read. [query] is used as
- * given: [searchBooks] trims it.
+ * True when any of the [LoggedEntry.searchFields] (title and author for a
+ * book) contains [query] as a substring, ignoring case and accents (design
+ * D1). The review is never read. [query] is used as given: [searchEntries]
+ * trims it.
  */
-fun Book.matchesSearch(query: String): Boolean {
+fun LoggedEntry.matchesSearch(query: String): Boolean {
     val folded = foldForSearch(query)
-    return foldForSearch(title).contains(folded) || foldForSearch(author).contains(folded)
+    return searchFields.any { foldForSearch(it).contains(folded) }
+}
+
+/**
+ * The entries whose search fields contain the trimmed [query], in their
+ * incoming order (movies-section design D1). A blank query returns [entries]
+ * unchanged.
+ */
+fun <T : LoggedEntry> searchEntries(entries: List<T>, query: String): List<T> {
+    val trimmed = query.trim()
+    if (trimmed.isEmpty()) return entries
+    return entries.filter { it.matchesSearch(trimmed) }
 }
 
 /**
  * The books whose title or author contains the trimmed [query], in their
  * incoming order (design D1). A blank query returns [books] unchanged.
  */
-fun searchBooks(books: List<Book>, query: String): List<Book> {
-    val trimmed = query.trim()
-    if (trimmed.isEmpty()) return books
-    return books.filter { it.matchesSearch(trimmed) }
-}
+fun searchBooks(books: List<Book>, query: String): List<Book> = searchEntries(books, query)
