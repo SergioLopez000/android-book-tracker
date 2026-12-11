@@ -31,6 +31,18 @@ class BookListPage extends BasePage {
     return this.byTag(bookListTags.deleteCancelButton);
   }
 
+  private get searchButton(): Element {
+    return this.byTag(bookListTags.searchButton);
+  }
+
+  private get searchField(): Element {
+    return this.byTag(bookListTags.searchField);
+  }
+
+  private get searchCloseButton(): Element {
+    return this.byTag(bookListTags.searchCloseButton);
+  }
+
   /** The list item card whose title is `title`. The title is on a child node of the tagged item (SP2). */
   private itemTitle(title: string): Element {
     return $(
@@ -93,6 +105,38 @@ class BookListPage extends BasePage {
       `android=new UiSelector().resourceId("${bookListTags.ratingBadge(id)}").description("${description}")`,
     );
     await expect(badge).toExist();
+  }
+
+  /** Taps the top-bar magnifier; the search field replaces the title. */
+  async openSearch(): Promise<void> {
+    await this.tap(this.searchButton);
+    await this.waitForVisible(this.searchField);
+  }
+
+  /** Replaces the query with `text`, then hides the keyboard so the rows below it are on screen. */
+  async search(text: string): Promise<void> {
+    await this.typeText(() => this.searchField, text);
+    await this.hideKeyboard();
+  }
+
+  /** Taps the close action; the field goes away and the magnifier is back. */
+  async closeSearch(): Promise<void> {
+    await this.tap(this.searchCloseButton);
+    await this.searchField.waitForExist({ timeout: ITEM_TIMEOUT_MS, reverse: true });
+    await this.waitForVisible(this.searchButton);
+  }
+
+  async assertNoMatches(): Promise<void> {
+    const message = $(
+      `android=new UiSelector().resourceId("${bookListTags.searchEmpty}").text("No books match your search.")`,
+    );
+    await this.waitForVisible(message, ITEM_TIMEOUT_MS);
+  }
+
+  /** The count line above the rows, for example "1 of 2 books matching the search". */
+  async assertCountLine(text: string): Promise<void> {
+    const line = $(`android=new UiSelector().resourceId("${bookListTags.count}").text("${quote(text)}")`);
+    await this.waitForVisible(line, ITEM_TIMEOUT_MS);
   }
 
   async assertDeleteDialogOpen(): Promise<void> {

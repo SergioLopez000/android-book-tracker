@@ -4,6 +4,7 @@ import {
   bookEditTags,
   bookListTags,
   LIST_ITEM_PATTERN,
+  listDetailTags,
   LIST_ITEM_SELECTOR_REGEX,
 } from "./tags.ts";
 import * as tags from "./tags.ts";
@@ -56,6 +57,21 @@ test("static tags mirror the Kotlin constants", () => {
   assert.equal(bookListTags.deleteCancelButton, "book_list_delete_cancel_button");
   assert.equal(bookEditTags.titleField, "book_edit_title_field");
   assert.equal(bookEditTags.saveButton, "book_edit_save_button");
+});
+
+test("the book list search tags and the count line mirror BookListTags.kt", () => {
+  assert.equal(bookListTags.searchButton, "book_list_search_button");
+  assert.equal(bookListTags.searchField, "book_list_search_field");
+  assert.equal(bookListTags.searchCloseButton, "book_list_search_close_button");
+  assert.equal(bookListTags.searchEmpty, "book_list_search_empty");
+  assert.equal(bookListTags.count, "book_list_count");
+});
+
+test("the list detail search tags mirror ListsTags.kt", () => {
+  assert.equal(listDetailTags.searchButton, "list_detail_search_button");
+  assert.equal(listDetailTags.searchField, "list_detail_search_field");
+  assert.equal(listDetailTags.searchCloseButton, "list_detail_search_close_button");
+  assert.equal(listDetailTags.searchEmpty, "list_detail_search_empty");
 });
 
 test("the list item pattern captures string ids", () => {
