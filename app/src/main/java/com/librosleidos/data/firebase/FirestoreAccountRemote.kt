@@ -38,7 +38,7 @@ class FirestoreAccountRemote(
             .documents.mapNotNull { it.reference.parent.parent?.id }
 
     override suspend fun userDocumentPaths(uid: String): List<String> =
-        listOf("books", "invites").flatMap { collection ->
+        USER_COLLECTIONS.flatMap { collection ->
             online { db.collection("users/$uid/$collection").get(Source.SERVER).await() }
                 .documents.map { it.reference.path }
         }
@@ -52,5 +52,13 @@ class FirestoreAccountRemote(
     } catch (e: FirebaseFirestoreException) {
         if (e.code == FirebaseFirestoreException.Code.UNAVAILABLE) throw NeedsConnectionException()
         throw e
+    }
+
+    companion object {
+        /**
+         * The collections under `users/{uid}` that account deletion empties (spec account-deletion
+         * "Data and Account Removed"; movies-section design D10).
+         */
+        val USER_COLLECTIONS: List<String> = listOf("books", "movies", "invites")
     }
 }

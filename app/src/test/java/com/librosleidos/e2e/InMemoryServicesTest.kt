@@ -5,6 +5,7 @@ import com.librosleidos.domain.model.AuthResult
 import com.librosleidos.domain.model.AuthState
 import com.librosleidos.domain.model.Book
 import com.librosleidos.domain.model.BookSort
+import com.librosleidos.domain.model.Movie
 import com.librosleidos.domain.model.Rating
 import java.time.LocalDate
 import kotlinx.coroutines.flow.first
@@ -130,6 +131,46 @@ class InMemoryServicesTest {
         cache.clearPersistence()
 
         assertEquals(emptyList<Book>(), repository.allBooks())
+    }
+
+    private suspend fun InMemoryEntryRepository<Movie>.allMovies() =
+        observe(BookSort.DATE_FINISHED_DESC, null, null).first()
+
+    private fun movie(id: String) = Movie(
+        id = id,
+        title = "Past Lives",
+        director = "Celine Song",
+        year = 2023,
+        rating = Rating(8),
+        review = "",
+        dateWatched = LocalDate.of(2025, 2, 22)
+    )
+
+    @Test
+    fun inMemoryMovies_areStoredApartFromTheBooks() = runTest {
+        val books = InMemoryBookRepository()
+        val movies = InMemoryEntryRepository<Movie>()
+
+        movies.save(movie("m1"))
+
+        assertEquals(listOf(movie("m1")), movies.allMovies())
+        assertEquals(emptyList<Book>(), books.allBooks())
+    }
+
+    @Test
+    fun inMemoryCache_clearPersistenceEmptiesTheBooksAndTheMovies() = runTest {
+        val books = InMemoryBookRepository()
+        val movies = InMemoryEntryRepository<Movie>()
+        books.save(book(id = "b1"))
+        movies.save(movie("m1"))
+        val cache = InMemoryLocalCache(books, movies)
+
+        cache.terminate()
+        assertEquals("m1", movies.findById("m1")?.id)
+        cache.clearPersistence()
+
+        assertEquals(emptyList<Book>(), books.allBooks())
+        assertEquals(emptyList<Movie>(), movies.allMovies())
     }
 
     @Test

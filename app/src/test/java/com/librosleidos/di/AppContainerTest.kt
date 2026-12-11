@@ -8,9 +8,21 @@ import com.librosleidos.E2eApp
 import com.librosleidos.LibrosLeidosApp
 import com.librosleidos.data.firebase.FirestoreLocalCache
 import com.librosleidos.data.firebase.UidScopedBookRepository
+import com.librosleidos.data.firebase.UidScopedEntryRepository
 import com.librosleidos.data.firebase.UidScopedSharedListRepository
+import com.librosleidos.domain.model.Book
+import com.librosleidos.domain.model.BookSort
+import com.librosleidos.domain.model.LoggedEntry
+import com.librosleidos.domain.model.Movie
+import com.librosleidos.domain.port.EntryRepository
 import com.librosleidos.e2e.InMemoryBookRepository
+import com.librosleidos.e2e.InMemoryEntryRepository
 import com.librosleidos.e2e.InMemorySharedListRepository
+import java.time.LocalDate
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -27,6 +39,15 @@ import org.robolectric.annotation.Config
 class AppContainerTest {
 
     private val context: Context = ApplicationProvider.getApplicationContext()
+    private val pastLives = Movie(
+        id = "m1",
+        title = "Past Lives",
+        director = "Celine Song",
+        year = 2023,
+        rating = null,
+        review = "",
+        dateWatched = LocalDate.of(2025, 2, 22)
+    )
 
     @Before
     fun initFirebase() {
@@ -55,6 +76,34 @@ class AppContainerTest {
         val container = AppContainer(E2eApp().cloudServices())
 
         assertTrue(container.bookRepository is InMemoryBookRepository)
+    }
+
+    private suspend fun <T : LoggedEntry> EntryRepository<T>.all() =
+        observe(BookSort.DATE_FINISHED_DESC, null, null).first()
+
+    @Test
+    fun `the default container stores movies in Firestore, scoped to the signed in user`() {
+        val app = context as LibrosLeidosApp
+
+        val container = AppContainer(app.cloudServices())
+
+        assertTrue(container.movieRepository is UidScopedEntryRepository<*>)
+    }
+
+    @Test
+    fun `the e2e services keep movies in memory, apart from books, and clear both`() = runTest {
+        val services = E2eApp().cloudServices()
+        val container = AppContainer(services)
+        val movies = container.movieRepository
+        assertTrue(movies is InMemoryEntryRepository<*>)
+        assertEquals(emptyList<Movie>(), movies.all())
+
+        movies.save(pastLives)
+        assertEquals(pastLives, movies.findById("m1"))
+        assertEquals(emptyList<Book>(), container.bookRepository.all())
+
+        services.localCache.clearPersistence()
+        assertNull(movies.findById("m1"))
     }
 
     @Test
