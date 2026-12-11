@@ -41,7 +41,7 @@ class UidScopedRepositoryTest {
         saveAs("a", "a1")
         auth.value = AuthState.SignedOut
 
-        repository.observeBooks(everything, null, null).test {
+        repository.observe(everything, null, null).test {
             assertEquals(emptyList<Book>(), awaitItem())
             cancelAndIgnoreRemainingEvents()
         }
@@ -53,7 +53,7 @@ class UidScopedRepositoryTest {
         saveAs("b", "b1")
         auth.value = AuthState.SignedIn("a")
 
-        repository.observeBooks(everything, null, null).test {
+        repository.observe(everything, null, null).test {
             assertEquals(listOf("a1"), awaitItem().map { it.id })
             cancelAndIgnoreRemainingEvents()
         }
@@ -65,7 +65,7 @@ class UidScopedRepositoryTest {
         saveAs("b", "b1")
         auth.value = AuthState.SignedIn("a")
 
-        repository.observeBooks(everything, null, null).test {
+        repository.observe(everything, null, null).test {
             assertEquals(listOf("a1"), awaitItem().map { it.id })
             auth.value = AuthState.SignedIn("b")
             assertEquals(listOf("b1"), awaitItem().map { it.id })
@@ -120,7 +120,7 @@ class UidScopedRepositoryTest {
         saveAs("b", "b1")
         auth.value = AuthState.SignedOut
 
-        repository.observeBooks(everything, null, null).test {
+        repository.observe(everything, null, null).test {
             assertEquals(emptyList<Book>(), awaitItem())
             auth.value = AuthState.SignedIn("a")
             auth.value = AuthState.SignedOut
@@ -138,7 +138,7 @@ class UidScopedRepositoryTest {
 
             saveAs("b", "b1")
 
-            repository.observeBooks(everything, null, null).test {
+            repository.observe(everything, null, null).test {
                 assertEquals(listOf("b1"), awaitItem().map { it.id })
                 auth.value = AuthState.SignedIn("a")
                 assertEquals(listOf("a1"), awaitItem().map { it.id })

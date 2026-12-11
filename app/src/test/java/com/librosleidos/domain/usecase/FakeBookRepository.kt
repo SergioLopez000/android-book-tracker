@@ -26,11 +26,7 @@ class FakeBookRepository(seed: List<Book> = emptyList()) : BookRepository {
     var lastDeletedId: String? = null
         private set
 
-    override fun observeBooks(
-        sort: BookSort,
-        minRating: Int?,
-        fromEpochDay: Long?
-    ): Flow<List<Book>> {
+    override fun observe(sort: BookSort, minRating: Int?, fromEpochDay: Long?): Flow<List<Book>> {
         lastRequestedSort = sort
         lastRequestedMinRating = minRating
         lastRequestedFromEpochDay = fromEpochDay
@@ -39,8 +35,8 @@ class FakeBookRepository(seed: List<Book> = emptyList()) : BookRepository {
 
     override suspend fun findById(id: String): Book? = books.value.find { it.id == id }
 
-    override suspend fun save(book: Book) {
-        books.value = books.value.filter { it.id != book.id } + book
+    override suspend fun save(entry: Book) {
+        books.value = books.value.filter { it.id != entry.id } + entry
     }
 
     override suspend fun delete(id: String) {

@@ -32,7 +32,7 @@ class InMemoryServicesTest {
     )
 
     private suspend fun InMemoryBookRepository.allBooks() =
-        observeBooks(BookSort.DATE_FINISHED_DESC, null, null).first()
+        observe(BookSort.DATE_FINISHED_DESC, null, null).first()
 
     @Test
     fun inMemoryAuth_startsSignedInAsTheTestUser() = runTest {

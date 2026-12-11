@@ -136,7 +136,7 @@ class FirestoreEmulatorIT {
     )
 
     private fun observed() = await {
-        repository.observeBooks(BookSort.DATE_FINISHED_DESC, null, null).first()
+        repository.observe(BookSort.DATE_FINISHED_DESC, null, null).first()
     }
 
     private fun existsOnServer(uid: String, id: String) =
@@ -196,7 +196,7 @@ class FirestoreEmulatorIT {
 
         val readingAsOther = FirestoreBookRepository(remote, "users/$uidA/books")
         val emissions =
-            await { readingAsOther.observeBooks(BookSort.DATE_FINISHED_DESC, null, null).toList() }
+            await { readingAsOther.observe(BookSort.DATE_FINISHED_DESC, null, null).toList() }
         assertEquals(
             "the rules must deny reading another user's collection",
             emptyList<List<Book>>(),

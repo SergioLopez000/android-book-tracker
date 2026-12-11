@@ -1,11 +1,9 @@
 package com.librosleidos.domain.usecase
 
 import com.librosleidos.domain.model.Book
-import com.librosleidos.domain.port.BookRepository
 
 /**
- * Task 2.5 (design: not-found returns null).
+ * Task 2.5 (design: not-found returns null): the book [GetEntryByIdUseCase]
+ * (movies-section design D4).
  */
-class GetBookByIdUseCase(private val repository: BookRepository) {
-    suspend operator fun invoke(id: String): Book? = repository.findById(id)
-}
+typealias GetBookByIdUseCase = GetEntryByIdUseCase<Book>
