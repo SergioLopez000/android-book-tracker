@@ -1,7 +1,7 @@
 const { describe, it, before, after, beforeEach } = require("node:test");
 const { assertFails, assertSucceeds } = require("@firebase/rules-unit-testing");
 const { doc, getDoc, getDocs, collection, deleteDoc, writeBatch } = require("firebase/firestore");
-const { createTestEnv, validBook, validInvite, seedList } = require("./helpers");
+const { createTestEnv, validBook, validMovie, validInvite, seed, seedList } = require("./helpers");
 
 // Design "Account Deletion": own invites while still a member, then each membership, then users/{uid}/**.
 describe("account deletion permissions", () => {
@@ -62,6 +62,16 @@ describe("account deletion permissions", () => {
       await assertSucceeds(deleteDoc(doc(as("alice"), "lists/l1/members/alice")));
       await assertSucceeds(deleteDoc(doc(as("alice"), "users/alice/books/b1")));
       await assertSucceeds(deleteDoc(doc(as("alice"), invitePath("alice"))));
+    });
+    it("still lets the owner delete the personal movies after leaving every list", async () => {
+      await seed(env, { "users/alice/movies/m1": validMovie({ updatedAt: new Date(0) }) });
+      await assertSucceeds(deleteDoc(doc(as("alice"), "lists/l1/members/alice")));
+      await assertSucceeds(getDocs(collection(as("alice"), "users/alice/movies")));
+      await assertSucceeds(deleteDoc(doc(as("alice"), "users/alice/movies/m1")));
+    });
+    it("denies deleting another user's personal movies", async () => {
+      await seed(env, { "users/alice/movies/m1": validMovie({ updatedAt: new Date(0) }) });
+      await assertFails(deleteDoc(doc(as("bob"), "users/alice/movies/m1")));
     });
     it("denies deleting another user's personal tree", async () => {
       await assertFails(deleteDoc(doc(as("bob"), "users/alice/books/b1")));

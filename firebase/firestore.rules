@@ -31,6 +31,25 @@ service cloud.firestore {
         && data.updatedAt == request.time;
     }
 
+    // A movie (personal or list copy): exactly the declared fields. year and rating are optional and
+    // omitted when unset (null is denied). The year may reach the server year + 1, so a device a few
+    // hours ahead on 31 December is not denied; the app enforces the current year.
+    function validMovie() {
+      let data = request.resource.data;
+      return data.keys().hasOnly([
+          'title', 'director', 'year', 'rating', 'review', 'dateWatchedEpochDay', 'updatedAt'
+        ])
+        && data.keys().hasAll(['title', 'director', 'review', 'dateWatchedEpochDay', 'updatedAt'])
+        && data.title is string && data.title.size() <= 300
+        && data.director is string && data.director.size() <= 300
+        && data.review is string && data.review.size() <= 5000
+        && (!('year' in data)
+          || (data.year is int && data.year >= 1888 && data.year <= request.time.year() + 1))
+        && (!('rating' in data) || (data.rating is int && data.rating >= 1 && data.rating <= 10))
+        && data.dateWatchedEpochDay is int
+        && data.updatedAt == request.time;
+    }
+
     function listPath(listId) {
       return /databases/$(database)/documents/lists/$(listId);
     }
@@ -41,6 +60,11 @@ service cloud.firestore {
 
     function isMember(listId) {
       return signedIn() && exists(memberPath(listId, request.auth.uid));
+    }
+
+    // A list stored without `kind` (written by the installed app before movies) is a book list.
+    function listKind(listId) {
+      return get(listPath(listId)).data.get('kind', 'books');
     }
 
     // The list name rule shared by creation and rename.
@@ -76,6 +100,11 @@ service cloud.firestore {
       allow create, update: if isOwner(uid) && validBook();
     }
 
+    match /users/{uid}/movies/{movieId} {
+      allow read, delete: if isOwner(uid);
+      allow create, update: if isOwner(uid) && validMovie();
+    }
+
     // Private invite index (design D14): the creator batch records which list a code belongs to, so account
     // deletion can find the user's own invites. The owner creates, lists and deletes entries; no update.
     match /users/{uid}/invites/{code} {
@@ -88,12 +117,14 @@ service cloud.firestore {
 
     match /lists/{listId} {
       allow create: if signedIn()
-        && request.resource.data.keys().hasOnly(['name', 'createdAt'])
+        && request.resource.data.keys().hasOnly(['name', 'createdAt', 'kind'])
         && request.resource.data.keys().hasAll(['name', 'createdAt'])
+        && (!('kind' in request.resource.data) || request.resource.data.kind in ['books', 'movies'])
         && validListName()
         && request.resource.data.createdAt == request.time
         && existsAfter(memberPath(listId, request.auth.uid));
       allow read, delete: if isMember(listId);
+      // Only the name changes, so the kind can never be added, changed or removed.
       allow update: if isMember(listId)
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name'])
         && validListName();
@@ -108,9 +139,15 @@ service cloud.firestore {
         allow update: if false;
       }
 
+      // Items follow the list kind; delete stays membership-only so the cascade can empty both.
       match /books/{bookId} {
         allow read, delete: if isMember(listId);
-        allow create, update: if isMember(listId) && validBook();
+        allow create, update: if isMember(listId) && listKind(listId) == 'books' && validBook();
+      }
+
+      match /movies/{movieId} {
+        allow read, delete: if isMember(listId);
+        allow create, update: if isMember(listId) && listKind(listId) == 'movies' && validMovie();
       }
     }
 
