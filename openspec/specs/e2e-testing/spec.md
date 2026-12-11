@@ -8,7 +8,7 @@ End-to-end coverage of the real Android app, driven through Appium on an emulato
 
 ### Requirement: Test Tag Naming
 
-Interactive and asserted elements of the book list screen, the book edit screen and the delete confirmation dialog MUST carry a Compose test tag following `<screen>_<element>[_<id>]`. The rating elements MUST be tagged as a single slider, a readout and a clear action on the edit screen, a badge per list item, and one tag per minimum-rating option on the list screen. The `_<id>` suffix MUST be present only for elements repeated per item, and the id MUST be the book's String id.
+Interactive and asserted elements of the book list screen, the book edit screen and the delete confirmation dialog MUST carry a Compose test tag following `<screen>_<element>[_<id>]`. The rating elements MUST be tagged as a single slider, a readout and a clear action on the edit screen, a badge per list item, and one tag per minimum-rating option on the list screen. The search elements MUST be tagged on the book list screen and on the shared-list detail screen: the magnifier action, the search field, the close action and the no-matches message (`book_list_search_button`, `book_list_search_field`, `book_list_search_close_button`, `book_list_search_empty`; `list_detail_search_button`, `list_detail_search_field`, `list_detail_search_close_button`, `list_detail_search_empty`), and these tags, with the count line tag `book_list_count`, MUST be mirrored in `e2e/src/pages/tags.ts`. The `_<id>` suffix MUST be present only for elements repeated per item, and the id MUST be the book's String id.
 
 #### Scenario: List screen tagged
 - GIVEN the e2e build type showing the book list with one book
@@ -34,6 +34,16 @@ Interactive and asserted elements of the book list screen, the book edit screen 
 - GIVEN a book with a UUID string id
 - WHEN its list item tag is read
 - THEN the suffix equals that id
+
+#### Scenario: Search elements tagged
+- GIVEN the e2e build type showing the book list, then a shared list's detail
+- WHEN the semantics tree is inspected before and after opening the search, and with a query that matches nothing
+- THEN the magnifier, the field, the close action and the no-matches message expose `book_list_search_*` on the book list and `list_detail_search_*` on the list detail, as resource ids
+
+#### Scenario: Search tags mirrored
+- GIVEN `e2e/src/pages/tags.ts`
+- WHEN its unit tests run
+- THEN each search tag of both screens and the count line tag equal the Kotlin values
 
 ### Requirement: Debug-Only Resource-Id Exposure
 Test tags MUST be exposed as Android resource ids (`testTagsAsResourceId`) only in debug builds, at the activity root and inside the delete dialog content. Release builds MUST NOT reference `testTagsAsResourceId` in source or in compiled bytecode.
@@ -162,3 +172,16 @@ The e2e build type (built with `assembleE2e`) MUST replace authentication and bo
 - GIVEN a release build and a debug build
 - WHEN their bytecode and sources are searched for the in-memory wiring
 - THEN no reference is found in either
+
+### Requirement: Library Search Flow
+The suite MUST include one test that, starting signed in through the in-memory wiring with an empty library, adds two books with synthetic data, opens the search on the book list, types a query that matches only one of them in a different letter case, sees only that book and the count line "1 of 2 books matching the search", types a query that matches nothing and sees "No books match your search.", then closes the search and sees both books again. The queries MUST be ASCII (accent folding is covered by JVM tests). Selectors MUST stay inside the list Page Object.
+
+#### Scenario: Search flow passes
+- GIVEN a freshly reset app, signed in as the synthetic user, with two added books "The Clockwork Teapot" and "The Velvet Lighthouse"
+- WHEN the test searches "LIGHTHOUSE", then "zzz", then closes the search
+- THEN it saw only "The Velvet Lighthouse" with the count line "1 of 2 books matching the search", then the no-matches message, then both books again
+
+#### Scenario: Selectors encapsulated in the flow
+- GIVEN the search flow test file
+- WHEN the structure test scans it
+- THEN it contains no selector marker
