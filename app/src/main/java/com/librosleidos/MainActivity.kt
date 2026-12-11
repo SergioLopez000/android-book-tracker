@@ -54,6 +54,8 @@ import com.librosleidos.ui.theme.RinconDeLecturaTheme
  *
  * List search D5: one [TopBarSearchHost] is passed to the routes that offer
  * search; the bar shows the resumed destination's search, or only the title.
+ * Movies D12: the title is the resumed destination's registered title, else
+ * the app name (no destination registers one yet).
  */
 class MainActivity : ComponentActivity() {
 
@@ -69,7 +71,7 @@ class MainActivity : ComponentActivity() {
                     modifier = Modifier.e2eRoot(),
                     topBar = {
                         SearchTopBar(
-                            title = stringResource(R.string.app_name),
+                            title = searchHost.title ?: stringResource(R.string.app_name),
                             spec = searchHost.current
                         )
                     }

@@ -24,9 +24,10 @@ import androidx.compose.ui.text.input.ImeAction
 
 /**
  * The activity's top app bar (design D7, D12). Without a [spec] it shows only
- * [title]. A closed spec adds the "Search books" magnifier; an open one
- * replaces the title with a focused single-line field and a "Close search"
- * action. Stateless: [TopBarSearchSpec] owns the open state and the query.
+ * [title]. A closed spec adds the magnifier ("Search books" by default); an
+ * open one replaces the title with a focused single-line field and a "Close
+ * search" action. Stateless: [TopBarSearchSpec] owns the open state and the
+ * query; its [SearchLabels] name the magnifier and the field (movies D12).
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -51,7 +52,7 @@ fun SearchTopBar(title: String, spec: TopBarSearchSpec?, modifier: Modifier = Mo
                     onClick = spec.onOpen,
                     modifier = Modifier.testTag(spec.tags.button)
                 ) {
-                    Icon(SearchIcon, contentDescription = "Search books")
+                    Icon(SearchIcon, contentDescription = spec.labels.button)
                 }
             }
         }
@@ -63,7 +64,7 @@ fun SearchTopBar(title: String, spec: TopBarSearchSpec?, modifier: Modifier = Mo
 private fun SearchField(spec: TopBarSearchSpec) {
     val focusRequester = remember { FocusRequester() }
     val keyboardController = LocalSoftwareKeyboardController.current
-    val label = "Search by title or author"
+    val label = spec.labels.field
     TextField(
         value = spec.query,
         onValueChange = spec.onQueryChange,

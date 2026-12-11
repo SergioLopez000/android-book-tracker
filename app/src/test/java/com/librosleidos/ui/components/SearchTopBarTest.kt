@@ -174,6 +174,45 @@ class SearchTopBarTest {
             .assertIsDisplayed()
     }
 
+    private fun movieSpec(isOpen: Boolean) = TopBarSearchSpec(
+        owner = this,
+        onOpen = {},
+        onQueryChange = {},
+        onClose = {},
+        tags = tags,
+        isOpen = isOpen,
+        labels = SearchLabels(button = "Search movies", field = "Search by title or director")
+    )
+
+    /** Slice 7 task 7.1 (design D12). Spec: movie-library "Search Movies" (labels). S7. */
+    @Test
+    fun customLabels_closed_announceTheMagnifierLabel() {
+        composeTestRule.setContent { SearchTopBar(title = title, spec = movieSpec(false)) }
+
+        composeTestRule.onNodeWithTag(tags.button).assertContentDescriptionEquals("Search movies")
+        composeTestRule.onNodeWithContentDescription("Search books").assertDoesNotExist()
+    }
+
+    @Test
+    fun customLabels_open_announceTheFieldLabelAndPlaceholder() {
+        composeTestRule.setContent { SearchTopBar(title = title, spec = movieSpec(true)) }
+
+        composeTestRule.onNodeWithTag(tags.field)
+            .assertContentDescriptionEquals("Search by title or director")
+        composeTestRule.onNodeWithText("Search by title or director", useUnmergedTree = true)
+            .assertIsDisplayed()
+        composeTestRule.onNodeWithTag(tags.closeButton)
+            .assertContentDescriptionEquals("Close search")
+    }
+
+    @Test
+    fun defaultLabels_areTheBookLabels() {
+        assertEquals(
+            SearchLabels(button = "Search books", field = "Search by title or author"),
+            SearchLabels()
+        )
+    }
+
     @Test
     fun actionButtons_haveA48dpTouchTarget() {
         composeTestRule.setContent { StatefulBar() }
