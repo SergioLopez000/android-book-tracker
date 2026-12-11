@@ -1,0 +1,28 @@
+{
+  "title": "Books / Movies sections (issue #11)",
+  "brief": "How the user switches between the Books and Movies sections of Rincón de Lectura (issue #11, S5): three structurally different directions — bottom navigation bar, tabs under the top app bar, and a section selector in the title. Each shows My books, My movies (poster, title, director · year, current RatingBadge, date watched; same date range, sort, minimum rating, search and count line as books), the empty Movies state, separate book and movie shared lists (S6), and the Add movie FAB with the edit form; TMDB lookup marked “after #29” (only through the #29 proxy; manual entry until then). English copy, TalkBack labels and test tags noted (S7). Dark-only tokens from app/src/main/java/com/librosleidos/ui/theme and the design/rating-scale baseline; 412px phone viewport.",
+  "feature": "odd/tasks/movies-section.md",
+  "artboards": [
+    {
+      "file": "01-bottom-nav.html",
+      "title": "Bottom navigation bar",
+      "tradeoff": "Best reach and discoverability (both sections always visible at thumb height, standard M3 top-level pattern, room to scale to 5 destinations); costs a permanent 80dp of vertical space and turns Shared lists into a third destination with a mixed screen.",
+      "width": 412,
+      "height": 7392
+    },
+    {
+      "file": "02-top-tabs.html",
+      "title": "Tabs under the top app bar",
+      "tradeoff": "Very discoverable and consistent with M3 tabs for sibling views of the same content, costing only 48dp; the switch sits at the top, out of thumb reach on tall phones, and tabs get cramped past 3 sections.",
+      "width": 412,
+      "height": 6793
+    },
+    {
+      "file": "03-title-selector.html",
+      "title": "Section selector in the title",
+      "tradeoff": "Zero extra vertical space and scales to any number of sections, but the other section is hidden behind a tap with a weak cue (▾), switching takes two taps, and a title dropdown is less standard in Material 3.",
+      "width": 412,
+      "height": 6937
+    }
+  ]
+}
