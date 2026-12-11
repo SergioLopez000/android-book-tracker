@@ -61,6 +61,22 @@ describe("list rules", () => {
     it("denies an unauthenticated creation", async () => {
       await assertFails(create(env.unauthenticatedContext().firestore(), "alice"));
     });
+    it("allows a creation batch with kind \"books\" and with kind \"movies\"", async () => {
+      const db = env.authenticatedContext("alice").firestore();
+      await assertSucceeds(create(db, "alice", { kind: "books" }, "kb"));
+      await assertSucceeds(create(db, "alice", { kind: "movies" }, "km"));
+    });
+    it("denies an unknown kind, an empty kind and a numeric kind", async () => {
+      const db = env.authenticatedContext("alice").firestore();
+      await assertFails(create(db, "alice", { kind: "games" }, "k1"));
+      await assertFails(create(db, "alice", { kind: "" }, "k2"));
+      await assertFails(create(db, "alice", { kind: 1 }, "k3"));
+    });
+    it("denies a null kind and a kind with different case", async () => {
+      const db = env.authenticatedContext("alice").firestore();
+      await assertFails(create(db, "alice", { kind: null }, "k4"));
+      await assertFails(create(db, "alice", { kind: "Movies" }, "k5"));
+    });
     it("denies re-creating an existing list", async () => {
       await seedList(env, ["bob"]);
       await assertFails(create(env.authenticatedContext("alice").firestore(), "alice", {}, "l1"));

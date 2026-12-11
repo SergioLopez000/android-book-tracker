@@ -37,6 +37,19 @@ function validBook(overrides = {}) {
   }, overrides);
 }
 
+// A movie that satisfies every rule; `overrides` replaces or (with undefined) removes fields.
+function validMovie(overrides = {}) {
+  return withOverrides({
+    title: "Past Lives",
+    director: "Celine Song",
+    year: 2023,
+    rating: 8,
+    review: "Quiet and precise.",
+    dateWatchedEpochDay: 19800,
+    updatedAt: serverTimestamp(),
+  }, overrides);
+}
+
 const DAY_MS = 24 * 60 * 60 * 1000;
 const inDays = (n) => Timestamp.fromMillis(Date.now() + n * DAY_MS);
 
@@ -74,5 +87,5 @@ function joinBatch(db, uid, code, { listId = "l1", uses = 1, memberOverrides = {
 }
 
 module.exports = {
-  PROJECT_ID, createTestEnv, validBook, validList, validMember, validInvite, seed, seedList, joinBatch, inDays, Timestamp,
+  PROJECT_ID, createTestEnv, validBook, validMovie, validList, validMember, validInvite, seed, seedList, joinBatch, inDays, Timestamp,
 };
