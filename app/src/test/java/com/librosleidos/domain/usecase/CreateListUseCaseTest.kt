@@ -1,5 +1,6 @@
 package com.librosleidos.domain.usecase
 
+import com.librosleidos.domain.model.ListKind
 import com.librosleidos.domain.model.Member
 import com.librosleidos.domain.model.SharedList
 import kotlinx.coroutines.test.runTest
@@ -19,6 +20,36 @@ class CreateListUseCaseTest {
 
         assertEquals(CreateListOutcome.Created("list-1"), outcome)
         assertEquals(listOf(SharedList("list-1", "Club") to creator), repository.created)
+    }
+
+    @Test
+    fun createsAMovieListWithTheChosenKind() = runTest {
+        assertEquals(CreateListOutcome.Created("list-1"), useCase("Club", ListKind.MOVIES, creator))
+
+        assertEquals(
+            listOf(SharedList("list-1", "Club", ListKind.MOVIES) to creator),
+            repository.created
+        )
+    }
+
+    @Test
+    fun theCallWithoutAKindCreatesABookList() = runTest {
+        useCase("Club", creator)
+        useCase("Club", ListKind.BOOKS, creator)
+
+        assertEquals(
+            listOf(ListKind.BOOKS, ListKind.BOOKS),
+            repository.created.map { it.first.kind }
+        )
+    }
+
+    @Test
+    fun aRejectedMovieListWritesNothing() = runTest {
+        assertEquals(
+            CreateListOutcome.Rejected(CreateListRejection.BLANK_NAME),
+            useCase(" ", ListKind.MOVIES, creator)
+        )
+        assertEquals(emptyList<Any>(), repository.created)
     }
 
     @Test

@@ -20,6 +20,9 @@ interface SharedListRepository {
     /** Deletes one member entry. Never use it for the last member: use [deleteList] (design D8). */
     suspend fun removeMember(listId: String, uid: String)
 
-    /** The list cascade: books, invites, other members, the list, then the caller's own entry (design D8). */
+    /**
+     * The list cascade: books, movies, invites, other members, the list, then the caller's own entry
+     * (design D8; movies-section design D10).
+     */
     suspend fun deleteList(listId: String)
 }

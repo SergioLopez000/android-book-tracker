@@ -31,6 +31,7 @@ class SmokeTestApp : LibrosLeidosApp() {
         movieRepository = movies,
         sharedLists = lists,
         listBooks = lists::booksOf,
+        listMovies = lists::moviesOf,
         invites = InMemoryInviteRepository(lists),
         accountDeletion = { InMemoryAccountDeletion(authGateway) },
         localCache = InMemoryLocalCache(books, movies)

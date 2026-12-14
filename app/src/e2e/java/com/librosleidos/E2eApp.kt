@@ -29,6 +29,7 @@ class E2eApp : LibrosLeidosApp() {
             movieRepository = movies,
             sharedLists = lists,
             listBooks = lists::booksOf,
+            listMovies = lists::moviesOf,
             invites = InMemoryInviteRepository(lists),
             accountDeletion = { InMemoryAccountDeletion(auth) },
             localCache = InMemoryLocalCache(books, movies)

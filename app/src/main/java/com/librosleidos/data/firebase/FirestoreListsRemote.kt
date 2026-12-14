@@ -54,7 +54,13 @@ class FirestoreListsRemote(private val store: PersistentFirestore = PersistentFi
                 _
             ->
             if (snapshot != null) {
-                trySend(snapshot.getString("name")?.let { SharedList(snapshot.id, it) })
+                trySend(
+                    sharedListOrNull(
+                        snapshot.id,
+                        snapshot.getString("name"),
+                        snapshot.get(ListKindField.KEY)
+                    )
+                )
             }
         }
         awaitClose { registration.remove() }
@@ -67,7 +73,8 @@ class FirestoreListsRemote(private val store: PersistentFirestore = PersistentFi
                 listRef,
                 mapOf(
                     "name" to list.name,
-                    "createdAt" to FieldValue.serverTimestamp()
+                    "createdAt" to FieldValue.serverTimestamp(),
+                    ListKindField.KEY to ListKindField.encode(list.kind)
                 )
             )
             batch.set(
@@ -88,8 +95,8 @@ class FirestoreListsRemote(private val store: PersistentFirestore = PersistentFi
                 doc.getString("displayName")?.let { Member(doc.id, it) }
             }
 
-    override suspend fun bookIds(listId: String): List<String> =
-        db.collection("lists").document(listId).collection("books").get(Source.SERVER).await()
+    override suspend fun entryIds(listId: String, collection: String): List<String> =
+        db.collection("lists").document(listId).collection(collection).get(Source.SERVER).await()
             .documents.map { it.id }
 
     override suspend fun inviteCodes(listId: String): List<String> =

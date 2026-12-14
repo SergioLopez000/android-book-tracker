@@ -26,7 +26,8 @@ interface ListsRemote {
 
     suspend fun members(listId: String): List<Member>
 
-    suspend fun bookIds(listId: String): List<String>
+    /** The ids of the documents in `lists/{listId}/{collection}`, `books` or `movies`. */
+    suspend fun entryIds(listId: String, collection: String): List<String>
 
     /** The codes of the invites whose `listId` is [listId]. */
     suspend fun inviteCodes(listId: String): List<String>

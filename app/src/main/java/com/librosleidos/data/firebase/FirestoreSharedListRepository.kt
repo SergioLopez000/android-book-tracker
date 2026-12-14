@@ -3,6 +3,7 @@ package com.librosleidos.data.firebase
 import com.librosleidos.domain.model.Member
 import com.librosleidos.domain.model.SharedList
 import com.librosleidos.domain.port.BookRepository
+import com.librosleidos.domain.port.MovieRepository
 import com.librosleidos.domain.port.SharedListRepository
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -20,6 +21,8 @@ class FirestoreSharedListRepository(
     private val remote: ListsRemote,
     private val booksRemote: BooksRemote,
     private val uid: String,
+    private val moviesRemote: EntriesRemote<MovieDto> =
+        FirestoreMoviesRemote(PersistentFirestore()),
     private val cascade: ListCascade = ListCascade(remote)
 ) : SharedListRepository {
 
@@ -53,4 +56,8 @@ class FirestoreSharedListRepository(
     /** The books of [listId]: the personal-book repository over `lists/{listId}/books` (design D12). */
     fun bookRepositoryFor(listId: String): BookRepository =
         FirestoreBookRepository(booksRemote, "lists/$listId/books")
+
+    /** The movie copies of [listId], over `lists/{listId}/movies` (movies-section design D6). */
+    fun movieRepositoryFor(listId: String): MovieRepository =
+        FirestoreMovieRepository(moviesRemote, "lists/$listId/movies")
 }

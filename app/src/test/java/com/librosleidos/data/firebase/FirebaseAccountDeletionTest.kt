@@ -1,6 +1,7 @@
 package com.librosleidos.data.firebase
 
 import com.librosleidos.domain.model.AuthResult
+import com.librosleidos.domain.model.ListKind
 import com.librosleidos.domain.model.Member
 import com.librosleidos.domain.model.SharedList
 import com.librosleidos.domain.port.AccountDeletionOfflineException
@@ -80,6 +81,35 @@ class FirebaseAccountDeletionTest {
     }
 
     @Test
+    fun `deleting a sole movie list removes its movie copies, invites and member`() = runTest {
+        lists.seedList(
+            SharedList("films", "Films", ListKind.MOVIES),
+            listOf(me),
+            invites = listOf("FILM"),
+            movies = 3
+        )
+        lists.seedDocument("users/me/movies/mine")
+        deletion.deleteList("films")
+        assertTrue(lists.documentsUnder("lists/films").isEmpty())
+        assertFalse(lists.hasDocument("invites/FILM"))
+        assertTrue(lists.hasDocument("users/me/movies/mine"))
+    }
+
+    @Test
+    fun `leaving a shared movie list keeps its movie copies for the others`() = runTest {
+        lists.seedList(SharedList("films", "Films", ListKind.MOVIES), listOf(me, bob), movies = 2)
+        deletion.leaveList("films")
+        assertEquals(
+            listOf(
+                "lists/films/members/bob",
+                "lists/films/movies/movie1",
+                "lists/films/movies/movie2"
+            ),
+            lists.documentsUnder("lists/films/")
+        )
+    }
+
+    @Test
     fun `leaving a shared list removes only the own entry and keeps the copies`() = runTest {
         seedThreeLists()
         deletion.leaveList("club")
@@ -143,6 +173,25 @@ class FirebaseAccountDeletionTest {
 
         assertTrue(lists.documentsUnder("users/me/").isEmpty())
         assertTrue(lists.hasDocument("users/bob/movies/keep"))
+    }
+
+    @Test
+    fun `user data deletion touches only the own books, movies and invites`() = runTest {
+        val others = listOf(
+            "users/meX/movies/m1",
+            "users/bob/books/b1",
+            "users/bob/movies/m1",
+            "lists/l/movies/m1"
+        )
+        listOf("users/me/books/b1", "users/me/movies/m0", "users/me/invites/CODE")
+            .forEach(lists::seedDocument)
+        (1..1100).forEach { lists.seedDocument("users/me/movies/m$it") }
+        others.forEach(lists::seedDocument)
+
+        deletion.deleteUserData()
+
+        assertTrue(lists.documentsUnder("users/me/").isEmpty())
+        assertEquals(others.sorted(), lists.documentsUnder(""))
     }
 
     @Test

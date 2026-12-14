@@ -2,6 +2,7 @@ package com.librosleidos.data.firebase
 
 import com.librosleidos.data.firebase.FakeListsRemote.Companion.listPath
 import com.librosleidos.data.firebase.FakeListsRemote.Companion.memberPath
+import com.librosleidos.domain.model.ListKind
 import com.librosleidos.domain.model.Member
 import com.librosleidos.domain.model.SharedList
 import kotlinx.coroutines.test.runTest
@@ -37,6 +38,70 @@ class ListCascadeTest {
                 remote.batches.map { it.sorted() }
             )
         }
+
+    @Test
+    fun `deletes books, then movies, then invites, other members, the list and the own entry`() =
+        runTest {
+            remote.seedList(
+                list,
+                listOf(me, other),
+                books = 1,
+                invites = listOf("CODE"),
+                movies = 2
+            )
+
+            cascade.run("l1", "me")
+
+            assertEquals(
+                listOf(
+                    listOf("lists/l1/books/book1"),
+                    listOf("lists/l1/movies/movie1", "lists/l1/movies/movie2"),
+                    listOf("invites/CODE"),
+                    listOf(memberPath("l1", "other")),
+                    listOf(listPath("l1")),
+                    listOf(memberPath("l1", "me"))
+                ),
+                remote.batches.map { it.sorted() }
+            )
+        }
+
+    @Test
+    fun `a movie list cascade removes its movie copies, invites and members`() = runTest {
+        remote.seedList(
+            SharedList("l1", "Films", ListKind.MOVIES),
+            listOf(me, other),
+            invites = listOf("CODE"),
+            movies = 3
+        )
+        remote.seedDocument("users/me/movies/mine")
+
+        cascade.run("l1", "me")
+
+        assertTrue(remote.documentsUnder("lists/l1").isEmpty())
+        assertFalse(remote.hasDocument("invites/CODE"))
+        assertTrue(remote.hasDocument("users/me/movies/mine"))
+    }
+
+    @Test
+    fun `the movie step is chunked at 500 operations too`() = runTest {
+        remote.seedList(list, listOf(me), books = 1, movies = 1100)
+
+        cascade.run("l1", "me")
+
+        assertEquals(listOf(1, 500, 500, 100, 1, 1), remote.batches.map { it.size })
+        assertTrue(remote.documentsUnder("lists/l1").isEmpty())
+    }
+
+    @Test
+    fun `running again after a failure in the movie step finishes the job`() = runTest {
+        remote.seedList(list, listOf(me), movies = 600)
+        remote.failOnBatch = 2
+
+        assertTrue(runCatching { cascade.run("l1", "me") }.exceptionOrNull() is java.io.IOException)
+        cascade.run("l1", "me")
+
+        assertTrue(remote.documentsUnder("lists/l1").isEmpty())
+    }
 
     @Test
     fun `an empty step commits no batch`() = runTest {

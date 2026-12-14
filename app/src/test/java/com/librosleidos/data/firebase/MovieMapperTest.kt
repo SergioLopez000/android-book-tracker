@@ -143,6 +143,35 @@ class MovieMapperTest {
     }
 
     @Test
+    fun `malformed documents are skipped and only the valid movie is decoded`() {
+        val documents = listOf(
+            stored() + ("rating" to 3.5),
+            stored() + ("year" to "2023"),
+            stored() - "title",
+            stored() + ("rating" to Double.NaN),
+            stored() + ("title" to 5L),
+            stored()
+        )
+
+        assertEquals(listOf(pastLives.toDto()), documents.mapNotNull(MovieCodec::decode))
+    }
+
+    @Test
+    fun `the repository skips extreme stored values and still emits the valid movie`() = runTest {
+        val remote = FakeEntriesRemote<MovieDto>()
+        val repository = FirestoreMovieRepository(remote, "users/u/movies")
+        remote.seed("users/u/movies", "max", pastLives.toDto().copy(rating = Long.MAX_VALUE))
+        remote.seed("users/u/movies", "min", pastLives.toDto().copy(year = Long.MIN_VALUE))
+        remote.seed("users/u/movies", "zero", pastLives.toDto().copy(rating = 0L))
+        remote.seed("users/u/movies", "m-1", pastLives.toDto())
+
+        assertEquals(
+            listOf(pastLives),
+            repository.observe(BookSort.DATE_FINISHED_DESC, null, null).first()
+        )
+    }
+
+    @Test
     fun `the codec decodes and encodes through the mapper`() {
         val fields = MovieCodec.encode(pastLives.toDto(), updatedAt = "marker")
 

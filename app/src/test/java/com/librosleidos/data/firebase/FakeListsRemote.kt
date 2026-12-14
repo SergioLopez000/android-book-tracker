@@ -19,28 +19,52 @@ class FakeListsRemote : ListsRemote {
     val batches = mutableListOf<List<String>>()
     val created = mutableListOf<Pair<SharedList, Member>>()
 
-    private val lists = MutableStateFlow<Map<String, SharedList>>(emptyMap())
+    /** The stored list documents as (name, raw kind field), mapped like the real remote reads them. */
+    private val lists = MutableStateFlow<Map<String, Pair<String, Any?>>>(emptyMap())
     private val memberships = MutableStateFlow<Map<String, Set<String>>>(emptyMap())
     private val docs = mutableSetOf<String>()
     private val invitesByList = mutableMapOf<String, MutableSet<String>>()
     private val membersByList = mutableMapOf<String, MutableMap<String, Member>>()
-    private val booksByList = mutableMapOf<String, MutableSet<String>>()
+
+    /** Entry ids per list and subcollection (`books` or `movies`). */
+    private val entriesByList = mutableMapOf<String, MutableMap<String, MutableSet<String>>>()
 
     fun seedList(
         list: SharedList,
         members: List<Member>,
         books: Int = 0,
-        invites: List<String> = emptyList()
+        invites: List<String> = emptyList(),
+        movies: Int = 0
     ) {
-        lists.value = lists.value + (list.id to list)
+        seedListDocument(list.id, list.name, ListKindField.encode(list.kind))
         membersByList[list.id] = members.associateBy { it.uid }.toMutableMap()
         members.forEach { addMembership(it.uid, list.id) }
-        booksByList[list.id] = (1..books).map { "book$it" }.toMutableSet()
+        entriesByList[list.id] = mutableMapOf(
+            "books" to (1..books).map { "book$it" }.toMutableSet(),
+            "movies" to (1..movies).map { "movie$it" }.toMutableSet()
+        )
         invitesByList[list.id] = invites.toMutableSet()
-        docs += listPath(list.id)
         docs += members.map { memberPath(list.id, it.uid) }
-        docs += booksByList.getValue(list.id).map { "lists/${list.id}/books/$it" }
+        entriesByList.getValue(list.id).forEach { (collection, ids) ->
+            docs += ids.map { "lists/${list.id}/$collection/$it" }
+        }
         docs += invites.map { "invites/$it" }
+    }
+
+    /**
+     * Stores a list document with a raw [kind] field (`null` = no field, as the app wrote before movies)
+     * and [member] as its only member.
+     */
+    fun seedRawList(id: String, name: String, kind: Any?, member: Member) {
+        seedListDocument(id, name, kind)
+        membersByList[id] = mutableMapOf(member.uid to member)
+        addMembership(member.uid, id)
+        docs += memberPath(id, member.uid)
+    }
+
+    private fun seedListDocument(id: String, name: String, kind: Any?) {
+        lists.value = lists.value + (id to (name to kind))
+        docs += listPath(id)
     }
 
     fun hasDocument(path: String) = path in docs
@@ -59,7 +83,9 @@ class FakeListsRemote : ListsRemote {
     override fun observeMembershipListIds(uid: String): Flow<List<String>> =
         memberships.map { all -> all.filterValues { uid in it }.keys.toList() }
 
-    override fun observeList(listId: String): Flow<SharedList?> = lists.map { it[listId] }
+    override fun observeList(listId: String): Flow<SharedList?> = lists.map { all ->
+        all[listId]?.let { (name, kind) -> sharedListOrNull(listId, name, kind) }
+    }
 
     override suspend fun createList(list: SharedList, creator: Member) {
         created += list to creator
@@ -69,8 +95,8 @@ class FakeListsRemote : ListsRemote {
     override suspend fun members(listId: String): List<Member> =
         membersByList[listId].orEmpty().values.toList()
 
-    override suspend fun bookIds(listId: String): List<String> =
-        booksByList[listId].orEmpty().toList()
+    override suspend fun entryIds(listId: String, collection: String): List<String> =
+        entriesByList[listId]?.get(collection).orEmpty().toList()
 
     override suspend fun inviteCodes(listId: String): List<String> =
         invitesByList[listId].orEmpty().toList()
@@ -97,7 +123,8 @@ class FakeListsRemote : ListsRemote {
 
             parts.size == 2 -> lists.value = lists.value - parts[1]
 
-            parts[2] == "books" -> booksByList[parts[1]]?.remove(parts[3])
+            parts[2] == "books" || parts[2] == "movies" ->
+                entriesByList[parts[1]]?.get(parts[2])?.remove(parts[3])
 
             parts[2] == "members" -> {
                 membersByList[parts[1]]?.remove(parts[3])

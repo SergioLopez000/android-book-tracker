@@ -1,5 +1,6 @@
 package com.librosleidos.domain.usecase
 
+import com.librosleidos.domain.model.ListKind
 import com.librosleidos.domain.model.Member
 import com.librosleidos.domain.model.SharedList
 import com.librosleidos.domain.port.SharedListRepository
@@ -12,12 +13,19 @@ sealed interface CreateListOutcome {
 
 enum class CreateListRejection { BLANK_NAME, NAME_TOO_LONG }
 
-/** Spec shared-book-lists "Create List": a trimmed name of 1 to 100 characters; the creator is the first member. */
+/**
+ * Spec shared-book-lists "Create List": a trimmed name of 1 to 100 characters and a kind (movies-section
+ * design D9); the creator is the first member.
+ */
 class CreateListUseCase(
     private val repository: SharedListRepository,
     private val newId: () -> String = { UUID.randomUUID().toString() }
 ) {
-    suspend operator fun invoke(name: String, creator: Member): CreateListOutcome {
+    /** A book list, the kind every list had before movies. */
+    suspend operator fun invoke(name: String, creator: Member): CreateListOutcome =
+        invoke(name, ListKind.BOOKS, creator)
+
+    suspend operator fun invoke(name: String, kind: ListKind, creator: Member): CreateListOutcome {
         val trimmed = name.trim()
         val rejection = when {
             trimmed.isEmpty() -> CreateListRejection.BLANK_NAME
@@ -25,7 +33,7 @@ class CreateListUseCase(
             else -> null
         }
         if (rejection != null) return CreateListOutcome.Rejected(rejection)
-        val list = SharedList(id = newId(), name = trimmed)
+        val list = SharedList(id = newId(), name = trimmed, kind = kind)
         repository.createList(list, creator)
         return CreateListOutcome.Created(list.id)
     }
