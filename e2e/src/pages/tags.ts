@@ -1,5 +1,6 @@
 /**
- * Mirror of the Kotlin test tags (`BookListTags.kt`, `BookEditTags.kt`, and the search tags of `ListsTags.kt`).
+ * Mirror of the Kotlin test tags (`BookListTags.kt`, `BookEditTags.kt`, the search tags of `ListsTags.kt`,
+ * `SectionNavigation.kt` (`Section`), `MovieListTags.kt` and `MovieEditTags.kt`).
  * Robolectric pins the Kotlin side; the e2e run pins this side. Renaming a tag
  * in the app is a breaking change for this suite.
  */
@@ -55,4 +56,65 @@ export const bookEditTags = {
   ratingSlider: "book_edit_rating_slider",
   ratingReadout: "book_edit_rating_readout",
   ratingClearButton: "book_edit_rating_clear_button",
+} as const;
+
+/** The bottom bar items, the `tag` of each Kotlin `Section` entry. */
+export const sectionNavTags = {
+  books: "section_nav_books",
+  movies: "section_nav_movies",
+  lists: "section_nav_lists",
+} as const;
+
+export type SectionName = keyof typeof sectionNavTags;
+
+/** The date-range options, as the lowercased Kotlin `DateRangeFilter` names. */
+export type DateRangeOption = "last_month" | "last_year" | "all_time";
+
+/** Matches a movie list item tag and captures its string id. */
+export const MOVIE_LIST_ITEM_PATTERN = /^movie_list_item_([A-Za-z0-9_-]+)$/;
+
+/** The same pattern as a UiAutomator `resourceIdMatches` argument (one backslash, as `LIST_ITEM_SELECTOR_REGEX`). */
+export const MOVIE_LIST_ITEM_SELECTOR_REGEX = String.raw`^movie_list_item_[A-Za-z0-9_-]+$`;
+
+export const movieListTags = {
+  list: "movie_list",
+  addButton: "movie_list_add_button",
+  loading: "movie_list_loading",
+  emptyState: "movie_list_empty_state",
+  filterEmpty: "movie_list_filter_empty",
+  count: "movie_list_count",
+  searchButton: "movie_list_search_button",
+  searchField: "movie_list_search_field",
+  searchCloseButton: "movie_list_search_close_button",
+  searchEmpty: "movie_list_search_empty",
+  deleteDialog: "movie_list_delete_dialog",
+  deleteConfirmButton: "movie_list_delete_confirm_button",
+  deleteCancelButton: "movie_list_delete_cancel_button",
+  item: (id: string): string => `movie_list_item_${id}`,
+  removeButton: (id: string): string => `movie_list_remove_button_${id}`,
+  ratingBadge: (id: string): string => `movie_list_rating_badge_${id}`,
+  filter: (option: DateRangeOption): string => `movie_list_filter_${option}`,
+  minRating: (option: MinRatingOption): string => `movie_list_min_rating_${option}`,
+  sort: (option: SortOption): string => `movie_list_sort_${option}`,
+} as const;
+
+/** The form fields with an error line, as the lowercased Kotlin `MovieEditField` names. */
+export type MovieEditField = "title" | "year" | "rating" | "date_watched";
+
+export const movieEditTags = {
+  titleField: "movie_edit_title_field",
+  directorField: "movie_edit_director_field",
+  yearField: "movie_edit_year_field",
+  dateField: "movie_edit_date_field",
+  dateDialog: "movie_edit_date_dialog",
+  dateConfirmButton: "movie_edit_date_confirm_button",
+  ratingSlider: "movie_edit_rating_slider",
+  ratingReadout: "movie_edit_rating_readout",
+  ratingClearButton: "movie_edit_rating_clear_button",
+  reviewField: "movie_edit_review_field",
+  cancelButton: "movie_edit_cancel_button",
+  saveButton: "movie_edit_save_button",
+  notFound: "movie_edit_not_found",
+  notFoundBackButton: "movie_edit_not_found_back_button",
+  error: (field: MovieEditField): string => `movie_edit_error_${field}`,
 } as const;

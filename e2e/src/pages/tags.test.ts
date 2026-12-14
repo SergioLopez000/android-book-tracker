@@ -6,6 +6,11 @@ import {
   LIST_ITEM_PATTERN,
   listDetailTags,
   LIST_ITEM_SELECTOR_REGEX,
+  MOVIE_LIST_ITEM_PATTERN,
+  MOVIE_LIST_ITEM_SELECTOR_REGEX,
+  movieEditTags,
+  movieListTags,
+  sectionNavTags,
 } from "./tags.ts";
 import * as tags from "./tags.ts";
 
@@ -88,4 +93,67 @@ test("the list item pattern captures string ids", () => {
 test("the selector regex source is the pattern source with a single backslash", () => {
   assert.equal(LIST_ITEM_SELECTOR_REGEX, "^book_list_item_[A-Za-z0-9_-]+$");
   assert.equal(LIST_ITEM_SELECTOR_REGEX, LIST_ITEM_PATTERN.source.replace("(", "").replace(")", ""));
+});
+
+test("the bottom bar tags mirror the Kotlin Section enum", () => {
+  assert.equal(sectionNavTags.books, "section_nav_books");
+  assert.equal(sectionNavTags.movies, "section_nav_movies");
+  assert.equal(sectionNavTags.lists, "section_nav_lists");
+});
+
+test("the static movie list tags mirror MovieListTags.kt", () => {
+  assert.equal(movieListTags.list, "movie_list");
+  assert.equal(movieListTags.addButton, "movie_list_add_button");
+  assert.equal(movieListTags.loading, "movie_list_loading");
+  assert.equal(movieListTags.emptyState, "movie_list_empty_state");
+  assert.equal(movieListTags.filterEmpty, "movie_list_filter_empty");
+  assert.equal(movieListTags.count, "movie_list_count");
+  assert.equal(movieListTags.searchButton, "movie_list_search_button");
+  assert.equal(movieListTags.searchField, "movie_list_search_field");
+  assert.equal(movieListTags.searchCloseButton, "movie_list_search_close_button");
+  assert.equal(movieListTags.searchEmpty, "movie_list_search_empty");
+  assert.equal(movieListTags.deleteDialog, "movie_list_delete_dialog");
+  assert.equal(movieListTags.deleteConfirmButton, "movie_list_delete_confirm_button");
+  assert.equal(movieListTags.deleteCancelButton, "movie_list_delete_cancel_button");
+});
+
+test("the movie list builders embed the string id, filter, rating and sort", () => {
+  assert.equal(movieListTags.item(UUID), `movie_list_item_${UUID}`);
+  assert.equal(movieListTags.removeButton(UUID), `movie_list_remove_button_${UUID}`);
+  assert.equal(movieListTags.ratingBadge("a_b-1"), "movie_list_rating_badge_a_b-1");
+  assert.notEqual(movieListTags.ratingBadge("a"), movieListTags.ratingBadge("b"));
+  assert.equal(movieListTags.filter("last_month"), "movie_list_filter_last_month");
+  assert.equal(movieListTags.filter("last_year"), "movie_list_filter_last_year");
+  assert.equal(movieListTags.filter("all_time"), "movie_list_filter_all_time");
+  assert.equal(movieListTags.minRating("eight_plus"), "movie_list_min_rating_eight_plus");
+  assert.equal(movieListTags.sort("rating_desc"), "movie_list_sort_rating_desc");
+  assert.equal(movieListTags.sort("date_finished_desc"), "movie_list_sort_date_finished_desc");
+});
+
+test("the movie list item pattern captures string ids", () => {
+  assert.equal(MOVIE_LIST_ITEM_PATTERN.exec(`movie_list_item_${UUID}`)?.[1], UUID);
+  assert.equal(MOVIE_LIST_ITEM_PATTERN.test("movie_list_item_"), false);
+  assert.equal(MOVIE_LIST_ITEM_PATTERN.test("book_list_item_7"), false);
+  assert.equal(MOVIE_LIST_ITEM_SELECTOR_REGEX, "^movie_list_item_[A-Za-z0-9_-]+$");
+});
+
+test("the movie edit tags mirror MovieEditTags.kt", () => {
+  assert.equal(movieEditTags.titleField, "movie_edit_title_field");
+  assert.equal(movieEditTags.directorField, "movie_edit_director_field");
+  assert.equal(movieEditTags.yearField, "movie_edit_year_field");
+  assert.equal(movieEditTags.dateField, "movie_edit_date_field");
+  assert.equal(movieEditTags.dateDialog, "movie_edit_date_dialog");
+  assert.equal(movieEditTags.dateConfirmButton, "movie_edit_date_confirm_button");
+  assert.equal(movieEditTags.reviewField, "movie_edit_review_field");
+  assert.equal(movieEditTags.ratingSlider, "movie_edit_rating_slider");
+  assert.equal(movieEditTags.ratingReadout, "movie_edit_rating_readout");
+  assert.equal(movieEditTags.ratingClearButton, "movie_edit_rating_clear_button");
+  assert.equal(movieEditTags.cancelButton, "movie_edit_cancel_button");
+  assert.equal(movieEditTags.saveButton, "movie_edit_save_button");
+  assert.equal(movieEditTags.notFound, "movie_edit_not_found");
+  assert.equal(movieEditTags.notFoundBackButton, "movie_edit_not_found_back_button");
+  assert.equal(movieEditTags.error("title"), "movie_edit_error_title");
+  assert.equal(movieEditTags.error("year"), "movie_edit_error_year");
+  assert.equal(movieEditTags.error("rating"), "movie_edit_error_rating");
+  assert.equal(movieEditTags.error("date_watched"), "movie_edit_error_date_watched");
 });

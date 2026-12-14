@@ -1,4 +1,4 @@
-import { $, $$, browser } from "@wdio/globals";
+import { $, $$, browser, driver } from "@wdio/globals";
 
 export type Element = ReturnType<typeof $>;
 export type Elements = ReturnType<typeof $$>;
@@ -8,6 +8,14 @@ const TYPE_ATTEMPTS = 3;
 const TYPE_SETTLE_MS = 3_000;
 const REVEAL_SWIPES = 5;
 const REVEAL_PERCENT = 0.6;
+/**
+ * Half the `RatingSlider` thumb slot (24 dp): the Material3 slider insets its first and last stop by half the thumb
+ * width from the node edges, so stop n sits at `left + inset + (width - 2 * inset) * (n - 1) / 9`.
+ */
+const RATING_SLIDER_INSET_DP = 12;
+const RATING_MIN = 1;
+const RATING_MAX = 10;
+const ANDROID_BASE_DPI = 160;
 
 /** Shared locator and interaction helpers. Selector strings live only in Page Objects and support code. */
 export abstract class BasePage {
@@ -49,6 +57,30 @@ export abstract class BasePage {
         if (!canScrollMore) break;
       }
     }
+  }
+
+  /**
+   * Sets a rating with one coordinate tap on the single slider node, at the stop for `value` computed from the
+   * node bounds (design D10). The readout is hidden from accessibility, so the tap is checked by the "Clear"
+   * action appearing; the exact value is pinned by the list badge ("Rating n of 10") after saving.
+   */
+  protected async tapRatingStop(slider: () => Element, clear: () => Element, value: number): Promise<void> {
+    if (!Number.isInteger(value) || value < RATING_MIN || value > RATING_MAX) {
+      throw new Error(`Rating ${value} is not an integer from ${RATING_MIN} to ${RATING_MAX}`);
+    }
+    await this.hideKeyboard();
+    await this.reveal(slider);
+    const dpi = Number(await driver.getDisplayDensity());
+    const inset = (RATING_SLIDER_INSET_DP * dpi) / ANDROID_BASE_DPI;
+    const { x, y } = await slider().getLocation();
+    const { width, height } = await slider().getSize();
+    const fraction = (value - RATING_MIN) / (RATING_MAX - RATING_MIN);
+    await driver.execute("mobile: clickGesture", {
+      x: Math.round(x + inset + (width - 2 * inset) * fraction),
+      y: Math.round(y + height / 2),
+    });
+    await this.reveal(clear);
+    await this.waitForVisible(clear());
   }
 
   protected async hideKeyboard(): Promise<void> {

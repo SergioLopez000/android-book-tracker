@@ -14,12 +14,22 @@ function listTsFiles(dir: string): string[] {
   });
 }
 
-const SELECTOR_MARKERS = ["UiSelector", "resourceId(", "book_list_", "book_edit_", "list_detail_"];
+const SELECTOR_MARKERS = [
+  "UiSelector",
+  "resourceId(",
+  "book_list_",
+  "book_edit_",
+  "list_detail_",
+  "movie_list_",
+  "movie_edit_",
+  "section_nav_",
+];
 const ALLOWED_DIRS = [join(srcDir, "pages"), join(srcDir, "support")];
 
-test("both Page Objects exist", () => {
-  assert.ok(existsSync(join(srcDir, "pages", "bookList.page.ts")), "bookList.page.ts is missing");
-  assert.ok(existsSync(join(srcDir, "pages", "bookEdit.page.ts")), "bookEdit.page.ts is missing");
+test("every Page Object exists", () => {
+  for (const name of ["bookList", "bookEdit", "movieList", "movieEdit", "sectionNav"]) {
+    assert.ok(existsSync(join(srcDir, "pages", `${name}.page.ts`)), `${name}.page.ts is missing`);
+  }
 });
 
 test("selector strings appear only under src/pages and src/support", () => {
@@ -50,5 +60,13 @@ test("the library search flow is one of the scanned specs", () => {
   assert.ok(
     specs.includes(join(srcDir, "tests", "librarySearch.e2e.ts")),
     "src/tests/librarySearch.e2e.ts is missing",
+  );
+});
+
+test("the movie section flow is one of the scanned specs", () => {
+  const specs = listTsFiles(join(srcDir, "tests"));
+  assert.ok(
+    specs.includes(join(srcDir, "tests", "movieSection.e2e.ts")),
+    "src/tests/movieSection.e2e.ts is missing",
   );
 });
