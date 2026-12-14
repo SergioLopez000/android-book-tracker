@@ -1,6 +1,7 @@
 package com.librosleidos.di
 
 import android.content.Context
+import androidx.lifecycle.viewmodel.CreationExtras
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.google.firebase.FirebaseApp
@@ -18,9 +19,18 @@ import com.librosleidos.domain.port.EntryRepository
 import com.librosleidos.e2e.InMemoryBookRepository
 import com.librosleidos.e2e.InMemoryEntryRepository
 import com.librosleidos.e2e.InMemorySharedListRepository
+import com.librosleidos.ui.movieedit.MovieEditField
+import com.librosleidos.ui.movieedit.MovieEditViewModel
+import java.time.Clock
 import java.time.LocalDate
+import java.time.ZoneOffset
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -104,6 +114,33 @@ class AppContainerTest {
 
         services.localCache.clearPersistence()
         assertNull(movies.findById("m1"))
+    }
+
+    @Test
+    fun `the movie edit factory shares one clock between the view model and the save use case`() =
+        runTest {
+            Dispatchers.setMain(UnconfinedTestDispatcher(testScheduler))
+            val today = LocalDate.of(2025, 3, 1)
+            val clock = Clock.fixed(today.atStartOfDay().toInstant(ZoneOffset.UTC), ZoneOffset.UTC)
+            val container = AppContainer(E2eApp().cloudServices(), clock)
+            val viewModel = container.movieEditViewModelFactory(movieId = null)
+                .create(MovieEditViewModel::class.java, CreationExtras.Empty)
+
+            assertEquals(today, viewModel.uiState.value.dateWatched)
+            viewModel.onTitleChanged("Past Lives")
+            viewModel.onDateWatchedChanged(today.plusDays(1))
+            viewModel.onSaveRequested()
+
+            assertEquals(
+                setOf(MovieEditField.DATE_WATCHED),
+                viewModel.uiState.value.fieldErrors.keys
+            )
+            assertEquals(emptyList<Movie>(), container.movieRepository.all())
+        }
+
+    @After
+    fun resetMainDispatcher() {
+        Dispatchers.resetMain()
     }
 
     @Test
