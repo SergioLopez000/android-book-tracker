@@ -39,6 +39,8 @@ import com.librosleidos.ui.lists.InviteViewModel
 import com.librosleidos.ui.lists.JoinViewModel
 import com.librosleidos.ui.lists.ListDetailViewModel
 import com.librosleidos.ui.lists.ListsViewModel
+import com.librosleidos.ui.movieedit.MovieEditViewModel
+import java.time.Clock
 import kotlinx.coroutines.flow.first
 
 /**
@@ -64,7 +66,10 @@ import kotlinx.coroutines.flow.first
  * without crashing.
  */
 @Suppress("TooManyFunctions")
-class AppContainer(cloudServices: CloudServices) {
+class AppContainer(
+    cloudServices: CloudServices,
+    private val clock: Clock = Clock.systemDefaultZone()
+) {
 
     /** Observable auth state that gates the navigation (design D5, D9). */
     val authGateway: AuthGateway = cloudServices.auth
@@ -79,7 +84,7 @@ class AppContainer(cloudServices: CloudServices) {
     val getMoviesUseCase = GetEntriesUseCase(movieRepository)
     val getMovieByIdUseCase = GetEntryByIdUseCase(movieRepository)
     val deleteMovieUseCase = DeleteEntryUseCase(movieRepository)
-    val saveMovieUseCase = SaveMovieUseCase(movieRepository)
+    val saveMovieUseCase = SaveMovieUseCase(movieRepository, clock = clock)
 
     private val sharedLists = cloudServices.sharedLists
     private val listBooks = cloudServices.listBooks
@@ -136,6 +141,11 @@ class AppContainer(cloudServices: CloudServices) {
             GetBookByIdUseCase(books),
             bookId
         )
+    }
+
+    /** A null [movieId] adds a movie; the view model and the save use case share one [clock]. */
+    fun movieEditViewModelFactory(movieId: String?): ViewModelProvider.Factory = viewModelFactory {
+        MovieEditViewModel(saveMovieUseCase, getMovieByIdUseCase, clock, movieId)
     }
 
     fun listsViewModelFactory(): ViewModelProvider.Factory = viewModelFactory {
