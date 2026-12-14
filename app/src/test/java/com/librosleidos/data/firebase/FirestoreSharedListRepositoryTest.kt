@@ -1,9 +1,15 @@
 package com.librosleidos.data.firebase
 
 import app.cash.turbine.test
+import com.librosleidos.domain.model.BookSort
+import com.librosleidos.domain.model.ListKind
 import com.librosleidos.domain.model.Member
+import com.librosleidos.domain.model.Movie
+import com.librosleidos.domain.model.Rating
 import com.librosleidos.domain.model.SharedList
 import com.librosleidos.domain.usecase.LeaveOrRemoveMemberUseCase
+import java.time.LocalDate
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -27,6 +33,64 @@ class FirestoreSharedListRepositoryTest {
             assertEquals(listOf(SharedList("l1", "Club")), awaitItem())
             cancelAndIgnoreRemainingEvents()
         }
+    }
+
+    @Test
+    fun `a stored list without a kind is a book list and movies is a movie list`() = runTest {
+        remote.seedRawList("old", "Old club", kind = null, member = me)
+        remote.seedRawList("b", "Books", kind = "books", member = me)
+        remote.seedRawList("m", "Films", kind = "movies", member = me)
+
+        assertEquals(
+            setOf(
+                SharedList("old", "Old club", ListKind.BOOKS),
+                SharedList("b", "Books", ListKind.BOOKS),
+                SharedList("m", "Films", ListKind.MOVIES)
+            ),
+            repository.observeLists().first().toSet()
+        )
+    }
+
+    @Test
+    fun `a list with an unknown or wrongly typed kind is not emitted`() = runTest {
+        remote.seedRawList("g", "Games", kind = "games", member = me)
+        remote.seedRawList("n", "Number", kind = 1L, member = me)
+        remote.seedRawList("m", "Films", kind = "movies", member = me)
+
+        assertEquals(
+            listOf(SharedList("m", "Films", ListKind.MOVIES)),
+            repository.observeLists().first()
+        )
+    }
+
+    @Test
+    fun `create passes the movie kind to the remote`() = runTest {
+        repository.createList(SharedList("l1", "Films", ListKind.MOVIES), me)
+
+        assertEquals(listOf(SharedList("l1", "Films", ListKind.MOVIES) to me), remote.created)
+        assertEquals(
+            listOf(SharedList("l1", "Films", ListKind.MOVIES)),
+            repository.observeLists().first()
+        )
+    }
+
+    @Test
+    fun `the movies of a list live under its movies collection, apart from its books`() = runTest {
+        val movies = FakeEntriesRemote<MovieDto>()
+        val withMovies = FirestoreSharedListRepository(remote, FakeBooksRemote(), "me", movies)
+        val movie =
+            Movie("m1", "Past Lives", "Celine Song", 2023, Rating(8), "", LocalDate.of(2025, 2, 22))
+        val listMovies = withMovies.movieRepositoryFor("l1")
+
+        listMovies.save(movie)
+
+        assertEquals(movie.toDto(), movies.stored("lists/l1/movies", "m1"))
+        assertEquals(
+            listOf(movie),
+            listMovies.observe(BookSort.DATE_FINISHED_DESC, null, null).first()
+        )
+        assertEquals(null, withMovies.movieRepositoryFor("l2").findById("m1"))
+        assertEquals(null, withMovies.bookRepositoryFor("l1").findById("m1"))
     }
 
     @Test
@@ -55,6 +119,15 @@ class FirestoreSharedListRepositoryTest {
         repository.removeMember("l1", "other")
 
         assertEquals(listOf(listOf(FakeListsRemote.memberPath("l1", "other"))), remote.batches)
+    }
+
+    @Test
+    fun `the last member leaving a movie list deletes its movie copies`() = runTest {
+        remote.seedList(SharedList("l1", "Films", ListKind.MOVIES), listOf(me), movies = 2)
+
+        LeaveOrRemoveMemberUseCase(repository)("l1", "me")
+
+        assertTrue(remote.documentsUnder("lists/l1").isEmpty())
     }
 
     @Test

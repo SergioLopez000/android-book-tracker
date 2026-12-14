@@ -3,6 +3,7 @@ package com.librosleidos.ui.lists
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.librosleidos.data.firebase.NeedsConnectionException
+import com.librosleidos.domain.model.ListKind
 import com.librosleidos.domain.model.Member
 import com.librosleidos.domain.port.SharedListRepository
 import com.librosleidos.domain.usecase.CreateListOutcome
@@ -52,7 +53,7 @@ class ListsViewModel(
     fun onCreateConfirmed(name: String) {
         viewModelScope.launch {
             runOnline(onOffline = ::showOffline) {
-                when (val outcome = createList(name, currentMember())) {
+                when (val outcome = createList(name, ListKind.BOOKS, currentMember())) {
                     is CreateListOutcome.Created -> _uiState.update {
                         it.copy(showCreateDialog = false, createError = null)
                     }

@@ -65,7 +65,7 @@ open class LibrosLeidosApp : Application() {
         val moviesRemote = FirestoreMoviesRemote(firestore)
         val listsRemote = FirestoreListsRemote(firestore)
         val listsFor = { uid: String ->
-            FirestoreSharedListRepository(listsRemote, booksRemote, uid)
+            FirestoreSharedListRepository(listsRemote, booksRemote, uid, moviesRemote)
         }
         val invitesRemote = FirestoreInvitesRemote(firestore)
         val accountRemote = FirestoreAccountRemote(firestore)
@@ -90,6 +90,11 @@ open class LibrosLeidosApp : Application() {
             listBooks = { listId ->
                 UidScopedBookRepository(auth.authState) { uid ->
                     listsFor(uid).bookRepositoryFor(listId)
+                }
+            },
+            listMovies = { listId ->
+                UidScopedEntryRepository(auth.authState) { uid ->
+                    listsFor(uid).movieRepositoryFor(listId)
                 }
             }
         )

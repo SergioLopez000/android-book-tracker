@@ -6,12 +6,15 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.google.firebase.FirebaseApp
 import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.FirebaseFirestoreSettings
 import com.google.firebase.firestore.MemoryCacheSettings
 import com.google.firebase.firestore.Source
 import com.librosleidos.domain.model.Book
+import com.librosleidos.domain.model.ListKind
 import com.librosleidos.domain.model.Member
+import com.librosleidos.domain.model.Movie
 import com.librosleidos.domain.model.Rating
 import com.librosleidos.domain.model.SharedList
 import java.net.HttpURLConnection
@@ -144,6 +147,48 @@ class FirestoreListsEmulatorIT {
 
         assertFalse(existsAsAdmin("lists/${list.id}"))
         assertFalse(existsAsAdmin("lists/${list.id}/books/${dune.id}"))
+        assertFalse(existsAsAdmin("lists/${list.id}/members/$uid"))
+    }
+
+    @Test
+    fun aMovieListHoldsMovieCopiesDeniesBookCopiesAndCascadesTheMovies() {
+        val uid = signUp()
+        val repository = FirestoreSharedListRepository(
+            FirestoreListsRemote { db },
+            FirestoreBooksRemote { db },
+            uid,
+            FirestoreMoviesRemote(PersistentFirestore { db })
+        )
+        val list = SharedList(UUID.randomUUID().toString(), "Films", ListKind.MOVIES)
+        val movie = Movie(
+            UUID.randomUUID().toString(),
+            "Past Lives",
+            "Celine Song",
+            2023,
+            Rating(8),
+            "",
+            LocalDate.of(2025, 2, 22)
+        )
+
+        await { repository.createList(list, Member(uid, "Me")) }
+        await { repository.movieRepositoryFor(list.id).save(movie) }
+        await { db.waitForPendingWrites().await() }
+
+        assertEquals(listOf(list), await { repository.observeLists().first { it.isNotEmpty() } })
+        assertTrue("the rules rejected the movie", exists("lists/${list.id}/movies/${movie.id}"))
+        val bookCopy = runCatching {
+            await {
+                db.document("lists/${list.id}/books/b1")
+                    .set(BookCodec.encode(book("Dune").toDto(), FieldValue.serverTimestamp()))
+                    .await()
+            }
+        }.exceptionOrNull()
+        assertTrue("the rules must deny a book in a movie list", bookCopy != null)
+
+        await { repository.deleteList(list.id) }
+
+        assertFalse(existsAsAdmin("lists/${list.id}"))
+        assertFalse(existsAsAdmin("lists/${list.id}/movies/${movie.id}"))
         assertFalse(existsAsAdmin("lists/${list.id}/members/$uid"))
     }
 

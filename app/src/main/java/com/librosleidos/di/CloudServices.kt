@@ -16,7 +16,7 @@ import com.librosleidos.domain.port.SharedListRepository
  * [bookRepository] is the book store (Firestore, or in memory for tests),
  * [movieRepository] the personal movie store, apart from the books (movies-section design D6),
  * [sharedLists] the shared-list store, [listBooks] the book store of one list
- * (design D12), [invites] the invite codes (design D13), [accountDeletion] the deletion steps for a user id
+ * (design D12), [listMovies] the movie store of one list (movies-section design D6), [invites] the invite codes (design D13), [accountDeletion] the deletion steps for a user id
  * (design D1) and [localCache] is what sign-out clears (design D6).
  */
 @Suppress("LongParameterList")
@@ -26,6 +26,7 @@ class CloudServices(
     val movieRepository: MovieRepository,
     val sharedLists: SharedListRepository,
     val listBooks: (listId: String) -> BookRepository,
+    val listMovies: (listId: String) -> MovieRepository,
     val invites: InviteRepository,
     val accountDeletion: (uid: String) -> AccountDeletion,
     val localCache: LocalCache

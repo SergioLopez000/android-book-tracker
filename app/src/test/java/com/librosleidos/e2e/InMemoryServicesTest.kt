@@ -197,4 +197,40 @@ class InMemoryServicesTest {
         )
         assertEquals(emptyList<Book>(), lists.booksOf("l1").allBooks())
     }
+
+    @Test
+    fun inMemorySharedLists_keepTheKindAndAMovieStoreApartFromTheBooks() = runTest {
+        val lists = InMemorySharedListRepository()
+        val me = com.librosleidos.domain.model.Member("u1", "Me")
+        val films = com.librosleidos.domain.model.SharedList(
+            "l1",
+            "Films",
+            com.librosleidos.domain.model.ListKind.MOVIES
+        )
+        lists.createList(films, me)
+
+        lists.moviesOf("l1").save(movie("m1"))
+        lists.booksOf("l1").save(book("b1"))
+
+        assertEquals(listOf(films), lists.observeLists().first())
+        assertEquals(listOf(movie("m1")), lists.moviesOf("l1").allMovies())
+        assertEquals(listOf("b1"), lists.booksOf("l1").allBooks().map { it.id })
+        assertEquals(emptyList<Movie>(), lists.moviesOf("l2").allMovies())
+    }
+
+    @Test
+    fun inMemorySharedLists_deleteListDropsTheBooksAndTheMovies() = runTest {
+        val lists = InMemorySharedListRepository()
+        lists.createList(
+            com.librosleidos.domain.model.SharedList("l1", "Films"),
+            com.librosleidos.domain.model.Member("u1", "Me")
+        )
+        lists.moviesOf("l1").save(movie("m1"))
+        lists.booksOf("l1").save(book("b1"))
+
+        lists.deleteList("l1")
+
+        assertEquals(emptyList<Movie>(), lists.moviesOf("l1").allMovies())
+        assertEquals(emptyList<Book>(), lists.booksOf("l1").allBooks())
+    }
 }
