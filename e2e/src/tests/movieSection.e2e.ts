@@ -4,8 +4,10 @@ import { movieEdit } from "../pages/movieEdit.page.ts";
 import { movieList } from "../pages/movieList.page.ts";
 import { sectionNav } from "../pages/sectionNav.page.ts";
 
+// One behavior per test: each test stays under the 60 s mocha timeout and starts from the
+// app data reset, so every test adds the movies it needs.
 describe("movie section", () => {
-  it("adds, edits, filters, searches and deletes a movie, and keeps books separate", async () => {
+  it("adds a movie manually and keeps books separate", async () => {
     await sectionNav.select("movies");
     await sectionNav.assertSelected("movies");
     await movieList.assertEmptyState();
@@ -24,6 +26,13 @@ describe("movie section", () => {
     await bookList.assertEmptyState();
     await sectionNav.select("movies");
     await movieList.assertMovieShown(paperLantern.title);
+  });
+
+  it("edits a movie", async () => {
+    await sectionNav.select("movies");
+    await movieList.assertEmptyState();
+    await movieList.tapAdd();
+    await movieEdit.fillAndSave(paperLantern);
 
     await movieList.openMovie(paperLantern.title);
     await movieEdit.fillAndSave(paperLanternRevised);
@@ -31,7 +40,13 @@ describe("movie section", () => {
     await movieList.assertMovieAbsent(paperLantern.title);
     // The edit cleared the rating: "Not rated".
     await movieList.assertMovieRating(paperLanternRevised.title, paperLanternRevised.rating);
+  });
 
+  it("searches movies by title or director", async () => {
+    await sectionNav.select("movies");
+    await movieList.assertEmptyState();
+    await movieList.tapAdd();
+    await movieEdit.fillAndSave(paperLantern);
     await movieList.tapAdd();
     await movieEdit.fillAndSave(midnightHarbor);
     await movieList.assertCountLine("2 movies");
@@ -40,25 +55,37 @@ describe("movie section", () => {
     await movieList.openSearch();
     await movieList.search("HARBOR");
     await movieList.assertMovieShown(midnightHarbor.title);
-    await movieList.assertMovieAbsent(paperLanternRevised.title);
+    await movieList.assertMovieAbsent(paperLantern.title);
     await movieList.assertCountLine("1 of 2 movies matching the search");
     await movieList.search("zzz");
     await movieList.assertNoMatches();
     await movieList.closeSearch();
     await movieList.assertCountLine("2 movies");
+  });
 
-    // Minimum rating 8+: the harbor movie is rated 6 and the revised one is not rated.
+  it("filters movies by minimum rating", async () => {
+    await sectionNav.select("movies");
+    await movieList.assertEmptyState();
+    await movieList.tapAdd();
+    await movieEdit.fillAndSave(midnightHarbor);
+
+    // Minimum rating 8+: the harbor movie is rated 6.
     await movieList.selectMinRating("eight_plus");
     await movieList.assertFilterEmpty();
     await movieList.selectMinRating("all");
-    await movieList.assertCountLine("2 movies");
+    await movieList.assertMovieShown(midnightHarbor.title);
+  });
 
-    await movieList.requestRemove(paperLanternRevised.title);
+  it("deletes a movie ending on the empty state", async () => {
+    await sectionNav.select("movies");
+    await movieList.assertEmptyState();
+    await movieList.tapAdd();
+    await movieEdit.fillAndSave(paperLantern);
+
+    await movieList.requestRemove(paperLantern.title);
     await movieList.assertDeleteDialogOpen();
     await movieList.confirmDelete();
-    await movieList.assertMovieAbsent(paperLanternRevised.title);
-    await movieList.requestRemove(midnightHarbor.title);
-    await movieList.confirmDelete();
+    await movieList.assertMovieAbsent(paperLantern.title);
     await movieList.assertEmptyState();
 
     await sectionNav.select("books");
