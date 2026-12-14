@@ -3,6 +3,7 @@ package com.librosleidos.ui.lists
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -18,23 +19,63 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
+import com.librosleidos.domain.model.Book
+import com.librosleidos.domain.model.LoggedEntry
 import com.librosleidos.ui.components.RatingBadge
 import com.librosleidos.ui.e2eRoot
 
-/**
- * Stateless list detail (container/presentational split); [ListDetailRoute] binds [ListDetailViewModel].
- * While [ListDetailUiState.isSearchActive] and nothing matches, "No books match your search." replaces the
- * book rows; the name, members and actions stay (spec "Search a List's Books", design D10).
- */
+/** The book list detail with today's signature; [ListDetailRoute] binds it. */
 @Composable
 fun ListDetailScreen(
-    state: ListDetailUiState,
+    state: ListDetailUiState<Book>,
     onAddBook: () -> Unit,
     onBookClicked: (String) -> Unit,
     onRemoveMember: (String) -> Unit,
     onCopyRequested: () -> Unit,
     onCopyDismissed: () -> Unit,
     onCopyBook: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    onInviteRequested: () -> Unit = {}
+) {
+    ListDetailScreen(
+        state = state,
+        copy = BookListDetailCopy,
+        row = { book ->
+            Text(text = book.title)
+            Text(text = book.author)
+            RatingBadge(
+                rating = book.rating?.value,
+                modifier = Modifier.testTag(ListsTags.bookRating(book.id))
+            )
+        },
+        onAdd = onAddBook,
+        onEntryClicked = onBookClicked,
+        onRemoveMember = onRemoveMember,
+        onCopyRequested = onCopyRequested,
+        onCopyDismissed = onCopyDismissed,
+        onCopyEntry = onCopyBook,
+        modifier = modifier,
+        onInviteRequested = onInviteRequested
+    )
+}
+
+/**
+ * Stateless list detail (container/presentational split) over any [LoggedEntry]; [ListDetailRoute] binds
+ * [ListDetailViewModel]. While [ListDetailUiState.isSearchActive] and nothing matches, [ListDetailCopy.searchEmpty]
+ * replaces the rows; the name, members and actions stay (spec "Search a List's Books", design D10).
+ */
+@Suppress("LongParameterList")
+@Composable
+fun <T : LoggedEntry> ListDetailScreen(
+    state: ListDetailUiState<T>,
+    copy: ListDetailCopy<T>,
+    row: @Composable ColumnScope.(T) -> Unit,
+    onAdd: () -> Unit,
+    onEntryClicked: (String) -> Unit,
+    onRemoveMember: (String) -> Unit,
+    onCopyRequested: () -> Unit,
+    onCopyDismissed: () -> Unit,
+    onCopyEntry: (String) -> Unit,
     modifier: Modifier = Modifier,
     onInviteRequested: () -> Unit = {}
 ) {
@@ -74,16 +115,16 @@ fun ListDetailScreen(
         item {
             Row {
                 TextButton(
-                    onClick = onAddBook,
-                    modifier = Modifier.testTag(ListsTags.ADD_BOOK_BUTTON)
+                    onClick = onAdd,
+                    modifier = Modifier.testTag(copy.addTag)
                 ) {
-                    Text("Add book")
+                    Text(copy.addLabel)
                 }
                 TextButton(
                     onClick = onCopyRequested,
                     modifier = Modifier.testTag(ListsTags.COPY_BUTTON)
                 ) {
-                    Text("Copy from my books")
+                    Text(copy.copyLabel)
                 }
                 TextButton(
                     onClick = onInviteRequested,
@@ -93,29 +134,22 @@ fun ListDetailScreen(
                 }
             }
         }
-        if (state.isSearchActive && state.books.isEmpty()) {
+        if (state.isSearchActive && state.entries.isEmpty()) {
             item {
                 Text(
-                    text = "No books match your search.",
+                    text = copy.searchEmpty,
                     modifier = Modifier.testTag(ListsTags.SEARCH_EMPTY).padding(vertical = 8.dp)
                 )
             }
         }
-        items(items = state.books, key = { "book_${it.id}" }) { book ->
+        items(items = state.entries, key = { "entry_${it.id}" }) { entry ->
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .testTag(ListsTags.book(book.id))
-                    .clickable { onBookClicked(book.id) }
+                    .testTag(copy.entryTag(entry.id))
+                    .clickable { onEntryClicked(entry.id) }
                     .padding(vertical = 8.dp)
-            ) {
-                Text(text = book.title)
-                Text(text = book.author)
-                RatingBadge(
-                    rating = book.rating?.value,
-                    modifier = Modifier.testTag(ListsTags.bookRating(book.id))
-                )
-            }
+            ) { row(entry) }
         }
     }
 
@@ -123,19 +157,19 @@ fun ListDetailScreen(
         AlertDialog(
             onDismissRequest = onCopyDismissed,
             modifier = Modifier.e2eRoot().testTag(ListsTags.COPY_DIALOG),
-            title = { Text("Copy a book into this list") },
+            title = { Text(copy.copyDialogTitle) },
             text = {
-                if (state.personalBooks.isEmpty()) {
-                    Text("You have no books to copy.")
+                if (state.personalEntries.isEmpty()) {
+                    Text(copy.nothingToCopy)
                 } else {
                     LazyColumn {
-                        items(items = state.personalBooks, key = { it.id }) { book ->
+                        items(items = state.personalEntries, key = { it.id }) { entry ->
                             Text(
-                                text = "${book.title} - ${book.author}",
+                                text = copy.copyLine(entry),
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .testTag(ListsTags.copyItem(book.id))
-                                    .clickable { onCopyBook(book.id) }
+                                    .testTag(ListsTags.copyItem(entry.id))
+                                    .clickable { onCopyEntry(entry.id) }
                                     .padding(vertical = 8.dp)
                             )
                         }

@@ -9,6 +9,7 @@ import com.librosleidos.data.remote.GoogleBooksMetadataSource
 import com.librosleidos.data.remote.HttpUrlConnectionClient
 import com.librosleidos.data.remote.OpenLibraryMetadataSource
 import com.librosleidos.domain.model.AuthState
+import com.librosleidos.domain.model.ListKind
 import com.librosleidos.domain.model.Member
 import com.librosleidos.domain.port.AuthGateway
 import com.librosleidos.domain.port.BookRepository
@@ -38,6 +39,7 @@ import com.librosleidos.ui.list.BookListViewModel
 import com.librosleidos.ui.lists.InviteViewModel
 import com.librosleidos.ui.lists.JoinViewModel
 import com.librosleidos.ui.lists.ListDetailViewModel
+import com.librosleidos.ui.lists.ListKindViewModel
 import com.librosleidos.ui.lists.ListsViewModel
 import com.librosleidos.ui.movieedit.MovieEditViewModel
 import java.time.Clock
@@ -88,6 +90,7 @@ class AppContainer(
 
     private val sharedLists = cloudServices.sharedLists
     private val listBooks = cloudServices.listBooks
+    private val listMovies = cloudServices.listMovies
     private val invites = cloudServices.invites
     private val accountDeletion = cloudServices.accountDeletion
     private val localCache = cloudServices.localCache
@@ -143,24 +146,59 @@ class AppContainer(
         )
     }
 
-    /** A null [movieId] adds a movie; the view model and the save use case share one [clock]. */
-    fun movieEditViewModelFactory(movieId: String?): ViewModelProvider.Factory = viewModelFactory {
-        MovieEditViewModel(saveMovieUseCase, getMovieByIdUseCase, clock, movieId)
+    /**
+     * A null [movieId] adds a movie; the view model and the save use case share one [clock]. A non-null
+     * [listId] edits the movies of that list (design D6, D15) instead of the personal ones.
+     */
+    fun movieEditViewModelFactory(
+        movieId: String?,
+        listId: String? = null
+    ): ViewModelProvider.Factory = viewModelFactory {
+        if (listId == null) {
+            MovieEditViewModel(saveMovieUseCase, getMovieByIdUseCase, clock, movieId)
+        } else {
+            val movies = listMovies(listId)
+            MovieEditViewModel(
+                SaveMovieUseCase(movies, clock = clock),
+                GetEntryByIdUseCase(movies),
+                clock,
+                movieId
+            )
+        }
     }
 
     fun listsViewModelFactory(): ViewModelProvider.Factory = viewModelFactory {
         ListsViewModel(sharedLists, CreateListUseCase(sharedLists), ::currentMember)
     }
 
-    fun listDetailViewModelFactory(listId: String): ViewModelProvider.Factory = viewModelFactory {
-        ListDetailViewModel(
-            listId = listId,
-            repository = sharedLists,
-            listBooks = listBooks(listId),
-            personalBooks = bookRepository,
-            leaveOrRemove = LeaveOrRemoveMemberUseCase(sharedLists),
-            currentMember = ::currentMember
-        )
+    /** The list's [kind] (resolved by [listKindViewModelFactory]) picks the book or movie stores. */
+    fun listDetailViewModelFactory(
+        listId: String,
+        kind: ListKind = ListKind.BOOKS
+    ): ViewModelProvider.Factory = viewModelFactory {
+        when (kind) {
+            ListKind.BOOKS -> ListDetailViewModel(
+                listId = listId,
+                repository = sharedLists,
+                listEntries = listBooks(listId),
+                personalEntries = bookRepository,
+                leaveOrRemove = LeaveOrRemoveMemberUseCase(sharedLists),
+                currentMember = ::currentMember
+            )
+
+            ListKind.MOVIES -> ListDetailViewModel(
+                listId = listId,
+                repository = sharedLists,
+                listEntries = listMovies(listId),
+                personalEntries = movieRepository,
+                leaveOrRemove = LeaveOrRemoveMemberUseCase(sharedLists),
+                currentMember = ::currentMember
+            )
+        }
+    }
+
+    fun listKindViewModelFactory(listId: String): ViewModelProvider.Factory = viewModelFactory {
+        ListKindViewModel(listId, sharedLists)
     }
 
     fun inviteViewModelFactory(listId: String): ViewModelProvider.Factory = viewModelFactory {

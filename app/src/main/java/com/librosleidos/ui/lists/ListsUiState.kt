@@ -1,7 +1,7 @@
 package com.librosleidos.ui.lists
 
-import com.librosleidos.domain.model.Book
 import com.librosleidos.domain.model.ListKind
+import com.librosleidos.domain.model.LoggedEntry
 import com.librosleidos.domain.model.Member
 import com.librosleidos.domain.model.SharedList
 import java.time.Instant
@@ -18,14 +18,15 @@ data class ListsUiState(
 )
 
 /**
- * State of one list: [selfUid] marks the signed-in member, [left] is set once the user left the list.
- * [isSearchActive] is true while the search query is not blank; [books] then holds only the matches.
+ * State of one list of [T] entries (books or movies): [selfUid] marks the signed-in member, [left] is set
+ * once the user left the list. [isSearchActive] is true while the search query is not blank; [entries] then
+ * holds only the matches. [personalEntries] feed the copy picker.
  */
-data class ListDetailUiState(
+data class ListDetailUiState<T : LoggedEntry>(
     val name: String = "",
     val members: List<Member> = emptyList(),
-    val books: List<Book> = emptyList(),
-    val personalBooks: List<Book> = emptyList(),
+    val entries: List<T> = emptyList(),
+    val personalEntries: List<T> = emptyList(),
     val showCopyPicker: Boolean = false,
     val selfUid: String? = null,
     val message: String? = null,

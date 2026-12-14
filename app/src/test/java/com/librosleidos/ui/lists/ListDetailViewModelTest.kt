@@ -39,8 +39,8 @@ class ListDetailViewModelTest {
     private fun viewModel() = ListDetailViewModel(
         listId = "l1",
         repository = repository,
-        listBooks = listBooks,
-        personalBooks = personalBooks,
+        listEntries = listBooks,
+        personalEntries = personalBooks,
         leaveOrRemove = LeaveOrRemoveMemberUseCase(repository),
         currentMember = { me }
     )
@@ -52,7 +52,7 @@ class ListDetailViewModelTest {
 
         assertEquals("Club", state.name)
         assertEquals(listOf(me, ana), state.members)
-        assertEquals(listOf(dune), state.books)
+        assertEquals(listOf(dune), state.entries)
         assertEquals("u1", state.selfUid)
     }
 
@@ -84,8 +84,8 @@ class ListDetailViewModelTest {
 
         vm.onCopyRequested()
         assertTrue(vm.uiState.value.showCopyPicker)
-        assertEquals(listOf(dune), vm.uiState.value.personalBooks)
-        vm.onCopyBook("b1")
+        assertEquals(listOf(dune), vm.uiState.value.personalEntries)
+        vm.onCopyEntry("b1")
 
         assertEquals(dune, listBooks.findById("b1"))
         assertFalse(vm.uiState.value.showCopyPicker)
@@ -115,8 +115,8 @@ class ListDetailViewModelTest {
         val vm = ListDetailViewModel(
             listId = "l1",
             repository = FakeLists(lists = emptyList(), members = listOf(me, ana)),
-            listBooks = listBooks,
-            personalBooks = personalBooks,
+            listEntries = listBooks,
+            personalEntries = personalBooks,
             leaveOrRemove = LeaveOrRemoveMemberUseCase(repository),
             currentMember = { me }
         )
@@ -141,8 +141,8 @@ class ListDetailViewModelTest {
         val vm = ListDetailViewModel(
             listId = "l1",
             repository = repository,
-            listBooks = FailingBooks(),
-            personalBooks = personalBooks,
+            listEntries = FailingBooks(),
+            personalEntries = personalBooks,
             leaveOrRemove = LeaveOrRemoveMemberUseCase(repository),
             currentMember = { me }
         )
@@ -166,13 +166,13 @@ class ListDetailViewModelTest {
         val vm = ListDetailViewModel(
             listId = "l1",
             repository = repository,
-            listBooks = FailingBooks(),
-            personalBooks = personalBooks,
+            listEntries = FailingBooks(),
+            personalEntries = personalBooks,
             leaveOrRemove = LeaveOrRemoveMemberUseCase(repository),
             currentMember = { me }
         )
 
-        vm.onCopyBook("b1")
+        vm.onCopyEntry("b1")
 
         assertEquals(ListsMessages.GENERIC_ERROR, vm.uiState.value.message)
     }
@@ -211,7 +211,7 @@ class ListDetailViewModelTest {
 
         assertEquals(SearchUiState(isOpen = true, query = "garcia"), vm.searchState.value)
         val state = vm.uiState.value
-        assertEquals(listOf(cien), state.books)
+        assertEquals(listOf(cien), state.entries)
         assertTrue(state.isSearchActive)
         assertEquals("Club", state.name)
         assertEquals(listOf(me, ana), state.members)
@@ -226,7 +226,7 @@ class ListDetailViewModelTest {
 
         vm.onSearchQueryChanged("CORTAZAR")
 
-        assertEquals(listOf(rayuela), vm.uiState.value.books)
+        assertEquals(listOf(rayuela), vm.uiState.value.entries)
     }
 
     /** Spec shared-book-lists (Order kept on the list). */
@@ -239,7 +239,7 @@ class ListDetailViewModelTest {
 
         vm.onSearchQueryChanged("a")
 
-        assertEquals(listOf(cien, rayuela, casa), vm.uiState.value.books)
+        assertEquals(listOf(cien, rayuela, casa), vm.uiState.value.entries)
     }
 
     /** Spec shared-book-lists (No matches on the list): an empty result, not an error. */
@@ -250,7 +250,7 @@ class ListDetailViewModelTest {
 
         vm.onSearchQueryChanged("zzz")
 
-        assertEquals(emptyList<Book>(), vm.uiState.value.books)
+        assertEquals(emptyList<Book>(), vm.uiState.value.entries)
         assertTrue(vm.uiState.value.isSearchActive)
         assertEquals(null, vm.uiState.value.message)
     }
@@ -263,7 +263,7 @@ class ListDetailViewModelTest {
 
         vm.onSearchQueryChanged("   ")
 
-        assertEquals(listOf(cien, rayuela), vm.uiState.value.books)
+        assertEquals(listOf(cien, rayuela), vm.uiState.value.entries)
         assertFalse(vm.uiState.value.isSearchActive)
     }
 
@@ -272,11 +272,11 @@ class ListDetailViewModelTest {
         listBooks.save(cien)
         val vm = viewModel()
         vm.onSearchQueryChanged("cortazar")
-        assertEquals(emptyList<Book>(), vm.uiState.value.books)
+        assertEquals(emptyList<Book>(), vm.uiState.value.entries)
 
         listBooks.save(rayuela)
 
-        assertEquals(listOf(rayuela), vm.uiState.value.books)
+        assertEquals(listOf(rayuela), vm.uiState.value.entries)
     }
 
     /** Task 3.2.2 TRIANGULATE: the copy picker always lists every personal book. */
@@ -287,7 +287,7 @@ class ListDetailViewModelTest {
         vm.onSearchQueryChanged("zzz")
         vm.onCopyRequested()
 
-        assertEquals(listOf(dune), vm.uiState.value.personalBooks)
+        assertEquals(listOf(dune), vm.uiState.value.personalEntries)
     }
 
     /** Spec shared-book-lists (Close restores the list's books). */
@@ -302,7 +302,7 @@ class ListDetailViewModelTest {
         vm.onSearchClosed()
 
         assertEquals(SearchUiState(), vm.searchState.value)
-        assertEquals(listOf(cien, rayuela), vm.uiState.value.books)
+        assertEquals(listOf(cien, rayuela), vm.uiState.value.entries)
         assertFalse(vm.uiState.value.isSearchActive)
     }
 

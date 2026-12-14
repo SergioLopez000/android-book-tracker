@@ -3,19 +3,32 @@ package com.librosleidos.ui.lists
 import android.content.ClipData
 import android.content.Intent
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.ClipEntry
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.dp
+import com.librosleidos.domain.model.Book
 import com.librosleidos.domain.model.ListKind
+import com.librosleidos.domain.model.Movie
 import com.librosleidos.ui.components.RegisterTopBarSearch
+import com.librosleidos.ui.components.SearchLabels
 import com.librosleidos.ui.components.TopBarSearchHost
 import com.librosleidos.ui.components.TopBarSearchSpec
+import com.librosleidos.ui.list.SearchUiState
 import kotlinx.coroutines.launch
 
 /**
@@ -46,16 +59,10 @@ fun ListsRoute(
     )
 }
 
-/**
- * Binds [ListDetailViewModel] to the stateless [ListDetailScreen]; [onLeft] fires once the user left the list.
- *
- * List search (design D6, D10): registers the list's search in the activity's top bar through [searchHost],
- * closes it on system Back while open, and closes and clears it before [onBookClicked] navigates.
- * Covered by [ListDetailRouteTest].
- */
+/** Binds the book [ListDetailViewModel]; [onLeft] fires once the user left the list. */
 @Composable
 fun ListDetailRoute(
-    viewModel: ListDetailViewModel,
+    viewModel: ListDetailViewModel<Book>,
     onAddBook: () -> Unit,
     onBookClicked: (String) -> Unit,
     onLeft: () -> Unit,
@@ -65,20 +72,17 @@ fun ListDetailRoute(
 ) {
     val state by viewModel.uiState.collectAsState()
     val search by viewModel.searchState.collectAsState()
+    val owner = remember { Any() }
     LaunchedEffect(state.left) { if (state.left) onLeft() }
-    RegisterTopBarSearch(
+    ListDetailSearch(
         host = searchHost,
-        spec = TopBarSearchSpec(
-            owner = viewModel,
-            onOpen = viewModel::onSearchOpened,
-            onQueryChange = viewModel::onSearchQueryChanged,
-            onClose = viewModel::onSearchClosed,
-            tags = ListsTags.SEARCH,
-            isOpen = search.isOpen,
-            query = search.query
-        )
+        owner = owner,
+        search = search,
+        labels = SearchLabels(),
+        onOpen = viewModel::onSearchOpened,
+        onQueryChange = viewModel::onSearchQueryChanged,
+        onClose = viewModel::onSearchClosed
     )
-    BackHandler(enabled = search.isOpen, onBack = viewModel::onSearchClosed)
     ListDetailScreen(
         state = state,
         onAddBook = onAddBook,
@@ -89,10 +93,80 @@ fun ListDetailRoute(
         onRemoveMember = viewModel::onRemoveMember,
         onCopyRequested = viewModel::onCopyRequested,
         onCopyDismissed = viewModel::onCopyDismissed,
-        onCopyBook = viewModel::onCopyBook,
+        onCopyBook = viewModel::onCopyEntry,
         modifier = modifier,
         onInviteRequested = onInviteRequested
     )
+}
+
+/** Binds the movie [ListDetailViewModel] (movies-section design D15) with the movie search labels. */
+@Composable
+fun MovieListDetailRoute(
+    viewModel: ListDetailViewModel<Movie>,
+    onAddMovie: () -> Unit,
+    onMovieClicked: (String) -> Unit,
+    onLeft: () -> Unit,
+    modifier: Modifier = Modifier,
+    searchHost: TopBarSearchHost? = null,
+    onInviteRequested: () -> Unit = {}
+) {
+    val state by viewModel.uiState.collectAsState()
+    val search by viewModel.searchState.collectAsState()
+    val owner = remember { Any() }
+    LaunchedEffect(state.left) { if (state.left) onLeft() }
+    ListDetailSearch(
+        host = searchHost,
+        owner = owner,
+        search = search,
+        labels = SearchLabels(button = "Search movies", field = "Search by title or director"),
+        onOpen = viewModel::onSearchOpened,
+        onQueryChange = viewModel::onSearchQueryChanged,
+        onClose = viewModel::onSearchClosed
+    )
+    MovieListDetailScreen(
+        state = state,
+        onAddMovie = onAddMovie,
+        onMovieClicked = { id ->
+            viewModel.onSearchClosed()
+            onMovieClicked(id)
+        },
+        onRemoveMember = viewModel::onRemoveMember,
+        onCopyRequested = viewModel::onCopyRequested,
+        onCopyDismissed = viewModel::onCopyDismissed,
+        onCopyMovie = viewModel::onCopyEntry,
+        modifier = modifier,
+        onInviteRequested = onInviteRequested
+    )
+}
+
+/**
+ * Shared search glue of the list detail (design D6, D10): registers the list's search in the activity's top
+ * bar through [host] and closes it on system Back while open. Covered by [ListDetailRouteTest].
+ */
+@Composable
+private fun ListDetailSearch(
+    host: TopBarSearchHost?,
+    owner: Any,
+    search: SearchUiState,
+    labels: SearchLabels,
+    onOpen: () -> Unit,
+    onQueryChange: (String) -> Unit,
+    onClose: () -> Unit
+) {
+    RegisterTopBarSearch(
+        host = host,
+        spec = TopBarSearchSpec(
+            owner = owner,
+            onOpen = onOpen,
+            onQueryChange = onQueryChange,
+            onClose = onClose,
+            tags = ListsTags.SEARCH,
+            isOpen = search.isOpen,
+            query = search.query,
+            labels = labels
+        )
+    )
+    BackHandler(enabled = search.isOpen, onBack = onClose)
 }
 
 /** Binds [InviteViewModel]; copying uses the clipboard and sharing the Android share sheet. */
@@ -137,4 +211,34 @@ fun JoinRoute(viewModel: JoinViewModel, onJoined: (String) -> Unit, modifier: Mo
         onJoin = viewModel::onJoin,
         modifier = modifier
     )
+}
+
+/**
+ * The `lists/{listId}` destination (design D15): a spinner (`list_detail_loading`) until the list's kind is
+ * known, then [bookDetail] or [movieDetail]; "This list is not available." (`list_detail_unavailable`) when the
+ * list is not among the user's lists.
+ */
+@Composable
+fun ListDetailDestination(
+    kindViewModel: ListKindViewModel,
+    bookDetail: @Composable () -> Unit,
+    movieDetail: @Composable () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val kind by kindViewModel.state.collectAsState()
+    when (val current = kind) {
+        ListKindState.Loading -> Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            CircularProgressIndicator(modifier = Modifier.testTag(ListsTags.LOADING))
+        }
+
+        ListKindState.Unavailable -> Text(
+            text = "This list is not available.",
+            modifier = modifier.padding(16.dp).testTag(ListsTags.UNAVAILABLE)
+        )
+
+        is ListKindState.Known -> when (current.kind) {
+            ListKind.BOOKS -> bookDetail()
+            ListKind.MOVIES -> movieDetail()
+        }
+    }
 }
