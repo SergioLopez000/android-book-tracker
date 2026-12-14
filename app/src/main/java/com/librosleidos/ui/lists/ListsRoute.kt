@@ -12,6 +12,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.ClipEntry
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalContext
+import com.librosleidos.domain.model.ListKind
 import com.librosleidos.ui.components.RegisterTopBarSearch
 import com.librosleidos.ui.components.TopBarSearchHost
 import com.librosleidos.ui.components.TopBarSearchSpec
@@ -19,20 +20,22 @@ import kotlinx.coroutines.launch
 
 /**
  * Binds [ListsViewModel] to the stateless [ListsScreen]; pure prop wiring. [onOpen] receives the
- * id of the tapped list and navigates to the list detail.
+ * id of the tapped list and navigates to the list detail; [defaultKind] preselects the create dialog.
  */
 @Composable
 fun ListsRoute(
     viewModel: ListsViewModel,
     modifier: Modifier = Modifier,
     onOpen: (String) -> Unit = {},
-    onJoinRequested: () -> Unit = {}
+    onJoinRequested: () -> Unit = {},
+    defaultKind: ListKind = ListKind.BOOKS
 ) {
     val state by viewModel.uiState.collectAsState()
     ListsScreen(
         state = state,
         onOpen = onOpen,
-        onCreateRequested = viewModel::onCreateRequested,
+        onCreateRequested = { viewModel.onCreateRequested(defaultKind) },
+        onCreateKindSelected = viewModel::onCreateKindSelected,
         onCreateDismissed = viewModel::onCreateDismissed,
         onCreateConfirmed = viewModel::onCreateConfirmed,
         onDeleteRequested = viewModel::onDeleteRequested,

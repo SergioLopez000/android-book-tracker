@@ -1,5 +1,6 @@
 package com.librosleidos.ui.lists
 
+import com.librosleidos.domain.model.ListKind
 import com.librosleidos.domain.model.Member
 import com.librosleidos.domain.model.SharedList
 import com.librosleidos.domain.usecase.CreateListUseCase
@@ -111,5 +112,51 @@ class ListsViewModelTest {
 
         assertEquals(ListsMessages.NEEDS_CONNECTION, vm.uiState.value.message)
         assertEquals(listOf(club), vm.uiState.value.lists)
+    }
+
+    @Test
+    fun `the create dialog preselects Books by default`() {
+        val vm = viewModel(FakeLists())
+
+        vm.onCreateRequested()
+
+        assertEquals(ListKind.BOOKS, vm.uiState.value.createKind)
+    }
+
+    @Test
+    fun `requesting creation from Movies preselects Movies`() {
+        val vm = viewModel(FakeLists())
+
+        vm.onCreateRequested(ListKind.MOVIES)
+
+        assertEquals(ListKind.MOVIES, vm.uiState.value.createKind)
+    }
+
+    @Test
+    fun `the kind can be changed before confirming and the list is created with it`() {
+        val repository = FakeLists()
+        val vm = viewModel(repository)
+
+        vm.onCreateRequested(ListKind.MOVIES)
+        vm.onCreateKindSelected(ListKind.BOOKS)
+        assertEquals(ListKind.BOOKS, vm.uiState.value.createKind)
+        vm.onCreateKindSelected(ListKind.MOVIES)
+        vm.onCreateConfirmed("Film club")
+
+        assertEquals(
+            SharedList("new", "Film club", ListKind.MOVIES) to me,
+            repository.created.single()
+        )
+    }
+
+    @Test
+    fun `reopening the dialog resets the kind to the requested one`() {
+        val vm = viewModel(FakeLists())
+
+        vm.onCreateRequested(ListKind.MOVIES)
+        vm.onCreateDismissed()
+        vm.onCreateRequested()
+
+        assertEquals(ListKind.BOOKS, vm.uiState.value.createKind)
     }
 }

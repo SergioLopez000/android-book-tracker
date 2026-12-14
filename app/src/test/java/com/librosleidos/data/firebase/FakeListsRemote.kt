@@ -69,9 +69,17 @@ class FakeListsRemote : ListsRemote {
 
     fun hasDocument(path: String) = path in docs
 
-    /** Adds a document outside any list, such as `users/{uid}/books/{id}`. */
+    /**
+     * Adds a document such as `users/{uid}/books/{id}`; a `lists/{id}/books|movies/{entry}` path is also
+     * registered as an entry of that list, so [entryIds] finds it.
+     */
     fun seedDocument(path: String) {
         docs += path
+        val parts = path.split("/")
+        if (parts.size == 4 && parts[0] == "lists" && parts[2] in listOf("books", "movies")) {
+            entriesByList.getOrPut(parts[1]) { mutableMapOf() }
+                .getOrPut(parts[2]) { mutableSetOf() } += parts[3]
+        }
     }
 
     fun documentsUnder(prefix: String) = docs.filter { it.startsWith(prefix) }.sorted()

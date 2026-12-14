@@ -42,9 +42,12 @@ class ListsViewModel(
         }
     }
 
-    fun onCreateRequested() = _uiState.update {
-        it.copy(showCreateDialog = true, createError = null, message = null)
+    /** Opens the create dialog with [kind] preselected (the library section visited last). */
+    fun onCreateRequested(kind: ListKind = ListKind.BOOKS) = _uiState.update {
+        it.copy(showCreateDialog = true, createError = null, message = null, createKind = kind)
     }
+
+    fun onCreateKindSelected(kind: ListKind) = _uiState.update { it.copy(createKind = kind) }
 
     fun onCreateDismissed() = _uiState.update {
         it.copy(showCreateDialog = false, createError = null)
@@ -53,7 +56,7 @@ class ListsViewModel(
     fun onCreateConfirmed(name: String) {
         viewModelScope.launch {
             runOnline(onOffline = ::showOffline) {
-                when (val outcome = createList(name, ListKind.BOOKS, currentMember())) {
+                when (val outcome = createList(name, _uiState.value.createKind, currentMember())) {
                     is CreateListOutcome.Created -> _uiState.update {
                         it.copy(showCreateDialog = false, createError = null)
                     }

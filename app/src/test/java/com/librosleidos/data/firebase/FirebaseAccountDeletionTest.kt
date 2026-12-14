@@ -96,6 +96,20 @@ class FirebaseAccountDeletionTest {
     }
 
     @Test
+    fun `a sole list with an unknown kind is still deleted with its book and movie copies`() =
+        runTest {
+            lists.seedRawList("games", "Games", "games", me)
+            lists.seedDocument("lists/games/books/b1")
+            lists.seedDocument("lists/games/movies/m1")
+            lists.seedDocument("users/me/movies/mine")
+
+            deletion.deleteList("games")
+
+            assertTrue(lists.documentsUnder("lists/games").isEmpty())
+            assertTrue(lists.hasDocument("users/me/movies/mine"))
+        }
+
+    @Test
     fun `leaving a shared movie list keeps its movie copies for the others`() = runTest {
         lists.seedList(SharedList("films", "Films", ListKind.MOVIES), listOf(me, bob), movies = 2)
         deletion.leaveList("films")

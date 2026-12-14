@@ -9,11 +9,15 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -24,7 +28,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.librosleidos.domain.model.ListKind
+import com.librosleidos.domain.model.SharedList
 import com.librosleidos.ui.e2eRoot
 
 /** Stateless lists screen (container/presentational split); [ListsRoute] binds [ListsViewModel] to it. */
@@ -40,7 +49,8 @@ fun ListsScreen(
     onDeleteConfirmed: () -> Unit,
     onDeleteCancelled: () -> Unit,
     modifier: Modifier = Modifier,
-    onJoinRequested: () -> Unit = {}
+    onJoinRequested: () -> Unit = {},
+    onCreateKindSelected: (ListKind) -> Unit = {}
 ) {
     Column(modifier = modifier.fillMaxSize()) {
         Row {
@@ -71,35 +81,40 @@ fun ListsScreen(
                 )
 
                 state.lists.isEmpty() -> Text(
-                    text = "No lists yet. Create one to share books.",
+                    text = "No lists yet. Create one to share books or movies.",
                     modifier = Modifier.align(Alignment.Center).testTag(ListsTags.EMPTY_STATE)
                 )
 
                 else -> LazyColumn(modifier = Modifier.fillMaxSize()) {
-                    items(items = state.lists, key = { it.id }) { list ->
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .testTag(ListsTags.item(list.id))
-                                .clickable { onOpen(list.id) }
-                                .padding(horizontal = 16.dp, vertical = 8.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(text = list.name, style = MaterialTheme.typography.titleMedium)
-                            TextButton(
-                                onClick = { onDeleteRequested(list.id) },
-                                modifier = Modifier.testTag(ListsTags.deleteButton(list.id))
-                            ) { Text("Delete") }
-                        }
-                    }
+                    listSection(
+                        tag = ListsTags.SECTION_BOOKS,
+                        title = "Book lists",
+                        emptyText = "No book lists yet.",
+                        lists = state.lists.filter { it.kind == ListKind.BOOKS },
+                        onOpen = onOpen,
+                        onDeleteRequested = onDeleteRequested
+                    )
+                    listSection(
+                        tag = ListsTags.SECTION_MOVIES,
+                        title = "Movie lists",
+                        emptyText = "No movie lists yet.",
+                        lists = state.lists.filter { it.kind == ListKind.MOVIES },
+                        onOpen = onOpen,
+                        onDeleteRequested = onDeleteRequested
+                    )
                 }
             }
         }
     }
 
     if (state.showCreateDialog) {
-        CreateListDialog(state.createError, onCreateDismissed, onCreateConfirmed)
+        CreateListDialog(
+            state.createError,
+            state.createKind,
+            onCreateKindSelected,
+            onCreateDismissed,
+            onCreateConfirmed
+        )
     }
     if (state.pendingDeleteId != null) {
         val pending = state.lists.find { it.id == state.pendingDeleteId }
@@ -129,23 +144,108 @@ fun ListsScreen(
     }
 }
 
+private fun LazyListScope.listSection(
+    tag: String,
+    title: String,
+    emptyText: String,
+    lists: List<SharedList>,
+    onOpen: (String) -> Unit,
+    onDeleteRequested: (String) -> Unit
+) {
+    item(key = tag) {
+        Text(
+            text = "$title · ${lists.size}",
+            style = MaterialTheme.typography.titleSmall,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 8.dp)
+                .semantics { heading() }
+                .testTag(tag)
+        )
+    }
+    if (lists.isEmpty()) {
+        item(key = "$tag-empty") {
+            Text(
+                text = emptyText,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+            )
+        }
+    }
+    items(items = lists, key = { it.id }) { list ->
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag(ListsTags.item(list.id))
+                .clickable { onOpen(list.id) }
+                .padding(horizontal = 16.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(text = list.name, style = MaterialTheme.typography.titleMedium)
+            TextButton(
+                onClick = { onDeleteRequested(list.id) },
+                modifier = Modifier.testTag(ListsTags.deleteButton(list.id))
+            ) { Text("Delete") }
+        }
+    }
+}
+
 @Composable
-private fun CreateListDialog(error: String?, onDismiss: () -> Unit, onConfirm: (String) -> Unit) {
+private fun KindRadio(label: String, tag: String, selected: Boolean, onSelect: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .selectable(selected = selected, onClick = onSelect, role = Role.RadioButton)
+            .testTag(tag),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        RadioButton(selected = selected, onClick = null)
+        Text(text = label, modifier = Modifier.padding(start = 8.dp))
+    }
+}
+
+@Composable
+private fun CreateListDialog(
+    error: String?,
+    kind: ListKind,
+    onKindSelected: (ListKind) -> Unit,
+    onDismiss: () -> Unit,
+    onConfirm: (String) -> Unit
+) {
     var name by rememberSaveable { mutableStateOf("") }
     AlertDialog(
         onDismissRequest = onDismiss,
         modifier = Modifier.e2eRoot().testTag(ListsTags.CREATE_DIALOG),
         title = { Text("New list") },
         text = {
-            OutlinedTextField(
-                value = name,
-                onValueChange = { name = it },
-                label = { Text("Name") },
-                isError = error != null,
-                supportingText = error?.let { { Text(it) } },
-                singleLine = true,
-                modifier = Modifier.testTag(ListsTags.CREATE_NAME_FIELD)
-            )
+            Column {
+                OutlinedTextField(
+                    value = name,
+                    onValueChange = { name = it },
+                    label = { Text("Name") },
+                    isError = error != null,
+                    supportingText = error?.let { { Text(it) } },
+                    singleLine = true,
+                    modifier = Modifier.testTag(ListsTags.CREATE_NAME_FIELD)
+                )
+                Text(
+                    text = "List of",
+                    style = MaterialTheme.typography.labelLarge,
+                    modifier = Modifier.padding(top = 12.dp)
+                )
+                Column(modifier = Modifier.selectableGroup()) {
+                    KindRadio("Books", ListsTags.CREATE_KIND_BOOKS, kind == ListKind.BOOKS) {
+                        onKindSelected(ListKind.BOOKS)
+                    }
+                    KindRadio("Movies", ListsTags.CREATE_KIND_MOVIES, kind == ListKind.MOVIES) {
+                        onKindSelected(ListKind.MOVIES)
+                    }
+                }
+                Text(
+                    text = "The type cannot change later.",
+                    style = MaterialTheme.typography.bodySmall
+                )
+            }
         },
         confirmButton = {
             TextButton(
