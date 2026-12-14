@@ -21,8 +21,6 @@ object ListsMessages {
 
 /** Stable test tags for the lists screens (`<screen>_<element>[_<id>]`, snake_case). */
 object ListsTags {
-    /** Entry point on the book list. */
-    const val OPEN_BUTTON = "lists_open_button"
     const val CREATE_BUTTON = "lists_create_button"
     const val EMPTY_STATE = "lists_empty_state"
     const val SECTION_BOOKS = "lists_section_books"

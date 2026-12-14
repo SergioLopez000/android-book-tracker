@@ -40,6 +40,7 @@ import com.librosleidos.ui.lists.JoinViewModel
 import com.librosleidos.ui.lists.ListDetailViewModel
 import com.librosleidos.ui.lists.ListsViewModel
 import com.librosleidos.ui.movieedit.MovieEditViewModel
+import com.librosleidos.ui.movies.MovieListViewModel
 import java.time.Clock
 import kotlinx.coroutines.flow.first
 
@@ -141,6 +142,10 @@ class AppContainer(
             GetBookByIdUseCase(books),
             bookId
         )
+    }
+
+    fun movieListViewModelFactory(): ViewModelProvider.Factory = viewModelFactory {
+        MovieListViewModel(getMoviesUseCase, deleteMovieUseCase)
     }
 
     /** A null [movieId] adds a movie; the view model and the save use case share one [clock]. */
