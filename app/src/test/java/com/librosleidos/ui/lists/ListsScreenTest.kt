@@ -1,6 +1,8 @@
 package com.librosleidos.ui.lists
 
 import androidx.compose.ui.test.assertContentDescriptionEquals
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -9,6 +11,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.librosleidos.domain.model.Book
+import com.librosleidos.domain.model.ListKind
 import com.librosleidos.domain.model.Member
 import com.librosleidos.domain.model.Rating
 import com.librosleidos.domain.model.SharedList
@@ -63,6 +66,90 @@ class ListsScreenTest {
         lists(ListsUiState(isLoading = false))
 
         composeTestRule.onNodeWithTag(ListsTags.EMPTY_STATE).assertExists()
+    }
+
+    private val thursday = SharedList("b1", "Thursday book club")
+    private val summer = SharedList("b2", "Summer reads")
+    private val friday = SharedList("m1", "Friday film club", ListKind.MOVIES)
+
+    @Test
+    fun lists_areSplitIntoBookAndMovieSections() {
+        var opened: String? = null
+        lists(
+            ListsUiState(lists = listOf(friday, thursday, summer), isLoading = false),
+            onOpen = { opened = it }
+        )
+
+        composeTestRule.onNodeWithTag(ListsTags.SECTION_BOOKS).assertTextEquals("Book lists · 2")
+        composeTestRule.onNodeWithTag(ListsTags.SECTION_MOVIES).assertTextEquals("Movie lists · 1")
+        composeTestRule.onNodeWithText("Thursday book club").assertExists()
+        composeTestRule.onNodeWithText("Summer reads").assertExists()
+        composeTestRule.onNodeWithText("Friday film club").performClick()
+        assertEquals("m1", opened)
+    }
+
+    @Test
+    fun anEmptyKind_showsItsOwnMessageUnderItsHeader() {
+        lists(ListsUiState(lists = listOf(thursday), isLoading = false))
+
+        composeTestRule.onNodeWithTag(ListsTags.SECTION_MOVIES).assertTextEquals("Movie lists · 0")
+        composeTestRule.onNodeWithText("No movie lists yet.").assertExists()
+        composeTestRule.onNodeWithText("No book lists yet.").assertDoesNotExist()
+    }
+
+    @Test
+    fun onlyMovieLists_showsTheBookEmptyMessage() {
+        lists(ListsUiState(lists = listOf(friday), isLoading = false))
+
+        composeTestRule.onNodeWithTag(ListsTags.SECTION_BOOKS).assertTextEquals("Book lists · 0")
+        composeTestRule.onNodeWithText("No book lists yet.").assertExists()
+    }
+
+    @Test
+    fun noLists_showsTheCombinedMessage() {
+        lists(ListsUiState(isLoading = false))
+
+        composeTestRule.onNodeWithTag(ListsTags.EMPTY_STATE)
+            .assertTextEquals("No lists yet. Create one to share books or movies.")
+        composeTestRule.onNodeWithTag(ListsTags.SECTION_BOOKS).assertDoesNotExist()
+    }
+
+    @Test
+    fun createDialog_showsTheKindRadiosWithTheSelectedOne() {
+        lists(
+            ListsUiState(
+                isLoading = false,
+                showCreateDialog = true,
+                createKind = ListKind.MOVIES
+            )
+        )
+
+        composeTestRule.onNodeWithText("List of").assertExists()
+        composeTestRule.onNodeWithText("The type cannot change later.").assertExists()
+        composeTestRule.onNodeWithTag(ListsTags.CREATE_KIND_MOVIES).assertIsSelected()
+        composeTestRule.onNodeWithTag(ListsTags.CREATE_KIND_BOOKS).assertIsNotSelected()
+    }
+
+    @Test
+    fun createDialog_reportsTheChosenKind() {
+        var chosen: ListKind? = null
+        composeTestRule.setContent {
+            ListsScreen(
+                state = ListsUiState(isLoading = false, showCreateDialog = true),
+                onOpen = {},
+                onCreateRequested = {},
+                onCreateDismissed = {},
+                onCreateConfirmed = {},
+                onDeleteRequested = {},
+                onDeleteConfirmed = {},
+                onDeleteCancelled = {},
+                onCreateKindSelected = { chosen = it }
+            )
+        }
+
+        composeTestRule.onNodeWithTag(ListsTags.CREATE_KIND_MOVIES).performClick()
+
+        assertEquals(ListKind.MOVIES, chosen)
     }
 
     @Test

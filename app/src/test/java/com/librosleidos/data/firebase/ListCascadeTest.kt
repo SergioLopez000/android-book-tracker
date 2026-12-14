@@ -83,6 +83,17 @@ class ListCascadeTest {
     }
 
     @Test
+    fun `a book list cascade also removes stray movie copies`() = runTest {
+        remote.seedList(list, listOf(me, other), books = 1, invites = listOf("CODE"))
+        remote.seedDocument("lists/l1/movies/stray")
+
+        cascade.run("l1", "me")
+
+        assertTrue(remote.documentsUnder("lists/l1").isEmpty())
+        assertFalse(remote.hasDocument("invites/CODE"))
+    }
+
+    @Test
     fun `the movie step is chunked at 500 operations too`() = runTest {
         remote.seedList(list, listOf(me), books = 1, movies = 1100)
 
