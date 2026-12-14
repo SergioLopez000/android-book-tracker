@@ -110,4 +110,17 @@ class FirestoreEntryRepositoryTest {
         }
         assertNull(repository.findById("bad"))
     }
+
+    @Test
+    fun `a document whose date is outside LocalDate is skipped alone`() = runTest {
+        val day = LocalDate.of(2024, 1, 1).toEpochDay()
+        remote.seed("users/u1/entries", "far", TestDto("Far", 7, Long.MAX_VALUE))
+        remote.seed("users/u1/entries", "good", TestDto("Good", 7, day))
+
+        repository.observe(BookSort.DATE_FINISHED_DESC, null, null).test {
+            assertEquals(listOf("good"), awaitItem().map { it.id })
+            cancelAndIgnoreRemainingEvents()
+        }
+        assertNull(repository.findById("far"))
+    }
 }
