@@ -205,3 +205,22 @@ The library screen MUST offer the `book-search` top-bar search (S4: "Mis libros"
 - GIVEN "Last Month" is selected and the search is open with a query
 - WHEN the user closes the search
 - THEN the books finished within 30 days are shown and "Last Month" is still selected
+
+### Requirement: Library Controls Scroll With the List
+
+The book library's controls (the add action, the date-range filter, the sort, the minimum-rating filter and the count line) MUST be the header of the book list and scroll with it, so that on a small phone the list is never reduced to the space left by fixed controls. The book rows, the empty state, the no-matches message MUST appear below that header in the same scrolling list, and every control MUST keep its test tag and behavior.
+
+#### Scenario: Controls scroll away
+- GIVEN a book library with enough books to fill the screen on a 320dp-wide, 640dp-tall display
+- WHEN the user scrolls the list up
+- THEN the add action, the date range, the sort, the minimum rating and the count line scroll out of view with the list
+
+#### Scenario: First row visible on a small phone
+- GIVEN a book library with one book on a 320dp-wide, 640dp-tall display and the bottom navigation bar
+- WHEN the library is shown
+- THEN the first book row is visible together with the controls
+
+#### Scenario: Empty state below the controls
+- GIVEN a book library with no books
+- WHEN the library is shown
+- THEN the controls are shown and the empty state appears below them
