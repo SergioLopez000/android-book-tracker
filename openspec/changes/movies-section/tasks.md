@@ -121,8 +121,8 @@ Files: `main/data/firebase/{MovieDto,MovieMapper}.kt`, `main/data/firebase/Fires
 
 Files: `main/ui/movieedit/{MovieEditUiState,MovieEditViewModel,MovieEditTags}.kt`, `test/ui/movieedit/MovieEditViewModelTest.kt`.
 
-- [ ] 5.1 RED: `MovieEditViewModelTest` (fixed clock 2026-06-15): add mode starts with empty fields, no rating, today; `onYearChanged("20a2")` keeps only digits and at most 4 ("202" then "2023" accepted, "20234" ignored); `onDateWatchedChanged`; save with blank title → field error "Title is required." and no `SaveCompleted`; year 1887 → "Year must be a whole number from 1888 to 2026."; future date → "Date watched cannot be in the future."; valid save emits `SaveCompleted` once; edit mode loads the stored movie (year shown as text, rating, date); unknown id → `notFound`; clearing the rating saves unrated. `MovieEditTags` values equal ME "Movie Entry Accessibility and Tags". Spec: ME "Add Movie Manually", "Validate Movie Fields", "Edit Existing Movie".
-- [ ] 5.2 GREEN: state, ViewModel (mirrors `BookEditViewModel` effects channel, no metadata search), tags. TRIANGULATE: errors clear on the next successful save.
+- [x] 5.1 RED: `MovieEditViewModelTest` (fixed clock 2026-06-15): add mode starts with empty fields, no rating, today; `onYearChanged("20a2")` keeps only digits and at most 4 ("202" then "2023" accepted, "20234" ignored); `onDateWatchedChanged`; save with blank title → field error "Title is required." and no `SaveCompleted`; year 1887 → "Year must be a whole number from 1888 to 2026."; future date → "Date watched cannot be in the future."; valid save emits `SaveCompleted` once; edit mode loads the stored movie (year shown as text, rating, date); unknown id → `notFound`; clearing the rating saves unrated. `MovieEditTags` values equal ME "Movie Entry Accessibility and Tags". Spec: ME "Add Movie Manually", "Validate Movie Fields", "Edit Existing Movie".
+- [x] 5.2 GREEN: state, ViewModel (mirrors `BookEditViewModel` effects channel, no metadata search), tags. TRIANGULATE: errors clear on the next successful save.
 - [ ] 5.3 Verify and commit `feat(movies): movie edit state and validation messages` + `Refs #11`.
 
 ---

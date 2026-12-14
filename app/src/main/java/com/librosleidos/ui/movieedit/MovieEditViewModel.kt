@@ -1,0 +1,154 @@
+package com.librosleidos.ui.movieedit
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.librosleidos.domain.model.Movie
+import com.librosleidos.domain.usecase.GetEntryByIdUseCase
+import com.librosleidos.domain.usecase.SaveMovieOutcome
+import com.librosleidos.domain.usecase.SaveMovieRejection
+import com.librosleidos.domain.usecase.SaveMovieRequest
+import com.librosleidos.domain.usecase.SaveMovieUseCase
+import java.time.Clock
+import java.time.LocalDate
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+
+/** One-shot events of the movie form; [SaveCompleted] fires navigation exactly once. */
+sealed interface MovieEditEffect {
+    data object SaveCompleted : MovieEditEffect
+}
+
+/**
+ * Movie form logic (movies-section design D13), mirroring
+ * [com.librosleidos.ui.edit.BookEditViewModel] without metadata search.
+ * Spec: movie-entry "Add Movie Manually", "Validate Movie Fields", "Edit
+ * Existing Movie". [clock] gives today (the default date watched) and the
+ * current year written in the year message; pass the same clock as
+ * [saveMovie]'s.
+ */
+class MovieEditViewModel(
+    private val saveMovie: SaveMovieUseCase,
+    private val getMovieById: GetEntryByIdUseCase<Movie>,
+    private val clock: Clock = Clock.systemDefaultZone(),
+    movieId: String? = null
+) : ViewModel() {
+
+    private val _uiState =
+        MutableStateFlow(MovieEditUiState(id = movieId, dateWatched = LocalDate.now(clock)))
+    val uiState: StateFlow<MovieEditUiState> = _uiState.asStateFlow()
+
+    private val _effects = Channel<MovieEditEffect>(Channel.BUFFERED)
+    val effects: Flow<MovieEditEffect> = _effects.receiveAsFlow()
+
+    init {
+        if (movieId != null) {
+            viewModelScope.launch { load(movieId) }
+        }
+    }
+
+    private suspend fun load(movieId: String) {
+        val movie = getMovieById(movieId)
+        if (movie == null) {
+            _uiState.update { it.copy(notFound = true) }
+            return
+        }
+        _uiState.update {
+            it.copy(
+                id = movie.id,
+                title = movie.title,
+                director = movie.director,
+                year = movie.year?.toString().orEmpty(),
+                rating = movie.rating?.value,
+                review = movie.review,
+                dateWatched = movie.dateWatched
+            )
+        }
+    }
+
+    fun onTitleChanged(title: String) {
+        _uiState.update { it.copy(title = title) }
+    }
+
+    fun onDirectorChanged(director: String) {
+        _uiState.update { it.copy(director = director) }
+    }
+
+    /** Keeps only the digits; input longer than [YEAR_DIGITS] digits is ignored. */
+    fun onYearChanged(year: String) {
+        val digits = year.filter(Char::isDigit)
+        if (digits.length > YEAR_DIGITS) return
+        _uiState.update { it.copy(year = digits) }
+    }
+
+    fun onRatingChanged(rating: Int?) {
+        _uiState.update { it.copy(rating = rating) }
+    }
+
+    fun onReviewChanged(review: String) {
+        _uiState.update { it.copy(review = review) }
+    }
+
+    fun onDateWatchedChanged(dateWatched: LocalDate) {
+        _uiState.update { it.copy(dateWatched = dateWatched) }
+    }
+
+    fun onSaveRequested() {
+        val current = _uiState.value
+        if (current.notFound) return
+        _uiState.update { it.copy(isSaving = true, fieldErrors = emptyMap()) }
+        viewModelScope.launch {
+            val outcome = saveMovie(current.toRequest())
+            when (outcome) {
+                is SaveMovieOutcome.Saved -> {
+                    _uiState.update { it.copy(id = outcome.id, isSaving = false) }
+                    _effects.send(MovieEditEffect.SaveCompleted)
+                }
+
+                is SaveMovieOutcome.Rejected -> _uiState.update {
+                    it.copy(
+                        isSaving = false,
+                        fieldErrors = mapOf(fieldFor(outcome.reason) to messageFor(outcome.reason))
+                    )
+                }
+            }
+        }
+    }
+
+    private fun fieldFor(reason: SaveMovieRejection): MovieEditField = when (reason) {
+        SaveMovieRejection.BLANK_TITLE -> MovieEditField.TITLE
+        SaveMovieRejection.INVALID_YEAR -> MovieEditField.YEAR
+        SaveMovieRejection.INVALID_RATING -> MovieEditField.RATING
+        SaveMovieRejection.FUTURE_DATE_WATCHED -> MovieEditField.DATE_WATCHED
+    }
+
+    private fun messageFor(reason: SaveMovieRejection): String = when (reason) {
+        SaveMovieRejection.BLANK_TITLE -> "Title is required."
+        SaveMovieRejection.INVALID_YEAR -> yearMessage(LocalDate.now(clock).year)
+        SaveMovieRejection.INVALID_RATING -> "Rating must be a whole number from 1 to 10."
+        SaveMovieRejection.FUTURE_DATE_WATCHED -> "Date watched cannot be in the future."
+    }
+
+    private companion object {
+        const val YEAR_DIGITS = 4
+    }
+}
+
+/** The form as a save request; an empty year means no year. */
+private fun MovieEditUiState.toRequest() = SaveMovieRequest(
+    id = id,
+    title = title,
+    director = director,
+    year = year.toIntOrNull(),
+    rating = rating,
+    review = review,
+    dateWatched = dateWatched
+)
+
+private fun yearMessage(currentYear: Int): String =
+    "Year must be a whole number from ${SaveMovieUseCase.MIN_YEAR} to $currentYear."
