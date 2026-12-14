@@ -36,12 +36,17 @@ When the provider requires recent authentication, the system MUST ask the user t
 
 ### Requirement: Data and Account Removed
 
-On confirmed deletion the system MUST delete all of the user's personal books and user data, then the authentication account; afterwards no data of that user MUST remain readable.
+On confirmed deletion the system MUST delete all of the user's personal books, personal movies and user data, then the authentication account; afterwards no data of that user MUST remain readable.
 
 #### Scenario: Full deletion
 - GIVEN a user with personal books
 - WHEN deletion completes
 - THEN the books and the auth user no longer exist and signing in with the old credentials fails
+
+#### Scenario: Movies deleted
+- GIVEN a user with personal movies
+- WHEN deletion completes
+- THEN no document remains under `users/{uid}/movies`
 
 #### Scenario: Return to sign-in
 - GIVEN deletion completed
@@ -50,7 +55,7 @@ On confirmed deletion the system MUST delete all of the user's personal books an
 
 ### Requirement: Shared List Handling on Deletion
 
-On deletion the system MUST remove the user from every list they belong to and MUST delete every invite code the user created. A list whose sole member is the deleted user MUST be deleted with its copies, invite codes and member entries. In every other list, the lists and all copies, including copies the user added, MUST remain available to the remaining members, and those copies MUST hold no data identifying the deleted user.
+On deletion the system MUST remove the user from every list they belong to, of either kind, and MUST delete every invite code the user created. A list whose sole member is the deleted user MUST be deleted with its copies (books or movies), invite codes and member entries. In every other list, the lists and all copies, including copies the user added, MUST remain available to the remaining members, and those copies MUST hold no data identifying the deleted user.
 
 #### Scenario: Member of a list
 - GIVEN the user and B are members of a list
@@ -61,6 +66,16 @@ On deletion the system MUST remove the user from every list they belong to and M
 - GIVEN the user is the only member of a list
 - WHEN the user's account is deleted
 - THEN the list, its copies, invite codes and member entries no longer exist
+
+#### Scenario: Sole-member movie list deleted
+- GIVEN the user is the only member of a movie list with movie copies
+- WHEN the user's account is deleted
+- THEN the list, its movie copies, invite codes and member entries no longer exist
+
+#### Scenario: Movie list kept for others
+- GIVEN the user and B are members of a movie list where the user added a movie
+- WHEN the user's account is deleted
+- THEN B still sees the list and that movie, and the movie contains no identifying data of the deleted user
 
 #### Scenario: Copies added by the user remain
 - GIVEN the user added a copy to a list that B also belongs to
