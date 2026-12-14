@@ -30,7 +30,9 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.librosleidos.di.AppContainer
+import com.librosleidos.domain.model.Book
 import com.librosleidos.domain.model.ListKind
+import com.librosleidos.domain.model.Movie
 import com.librosleidos.ui.account.DeleteAccountRoute
 import com.librosleidos.ui.account.DeleteAccountTags
 import com.librosleidos.ui.account.ReauthPasswordPrompt
@@ -48,9 +50,13 @@ import com.librosleidos.ui.list.BookListRoute
 import com.librosleidos.ui.list.BookListViewModel
 import com.librosleidos.ui.lists.InviteRoute
 import com.librosleidos.ui.lists.JoinRoute
+import com.librosleidos.ui.lists.ListDetailDestination
 import com.librosleidos.ui.lists.ListDetailRoute
+import com.librosleidos.ui.lists.ListDetailViewModel
 import com.librosleidos.ui.lists.ListsRoute
+import com.librosleidos.ui.lists.MovieListDetailRoute
 import com.librosleidos.ui.movieedit.MovieEditRoute
+import com.librosleidos.ui.movieedit.MovieEditViewModel
 import com.librosleidos.ui.movies.MovieListRoute
 import com.librosleidos.ui.movies.MovieListViewModel
 import com.librosleidos.ui.navigation.Section
@@ -134,6 +140,8 @@ private object ListRoutes {
     const val ARG_LIST_ID = "listId"
     const val JOIN = "join-list"
     const val INVITE = "invite"
+    const val MOVIES = "movies"
+    const val ARG_MOVIE_ID = "movieId"
 }
 
 private const val ROUTE_LIST = "list"
@@ -162,6 +170,11 @@ private fun editRoute(bookId: String?): String =
 // Edit inside a list: lists/{listId}/edit with the same optional bookId argument.
 private fun listEditRoute(listId: String, bookId: String?): String =
     "${ListRoutes.LISTS}/$listId/$ROUTE_EDIT" + if (bookId == null) "" else "?$ARG_BOOK_ID=$bookId"
+
+// Edit inside a movie list: lists/{listId}/movies/edit with an optional movieId (movies-section design D15).
+private fun listMovieEditRoute(listId: String, movieId: String?): String =
+    "${ListRoutes.LISTS}/$listId/${ListRoutes.MOVIES}/$ROUTE_EDIT" +
+        if (movieId == null) "" else "?${ListRoutes.ARG_MOVIE_ID}=$movieId"
 
 @Composable
 private fun AccountRow(appContainer: AppContainer, onDeleteAccount: () -> Unit) {
@@ -323,15 +336,72 @@ private fun LibrosLeidosDestinations(
             arguments = listOf(navArgument(ListRoutes.ARG_LIST_ID) { type = NavType.StringType })
         ) { backStackEntry ->
             val listId = requireNotNull(backStackEntry.arguments?.getString(ListRoutes.ARG_LIST_ID))
-            ListDetailRoute(
-                viewModel = viewModel(factory = appContainer.listDetailViewModelFactory(listId)),
-                onAddBook = { navController.navigate(listEditRoute(listId, null)) },
-                onBookClicked = { id -> navController.navigate(listEditRoute(listId, id)) },
-                onLeft = { navController.popBackStack(ListRoutes.LISTS, inclusive = false) },
-                searchHost = searchHost,
-                onInviteRequested = {
-                    navController.navigate("${ListRoutes.LISTS}/$listId/${ListRoutes.INVITE}")
+            val onInvite: () -> Unit = {
+                navController.navigate("${ListRoutes.LISTS}/$listId/${ListRoutes.INVITE}")
+            }
+            val onLeft: () -> Unit = {
+                navController.popBackStack(ListRoutes.LISTS, inclusive = false)
+            }
+            ListDetailDestination(
+                kindViewModel = viewModel(factory = appContainer.listKindViewModelFactory(listId)),
+                bookDetail = {
+                    ListDetailRoute(
+                        viewModel = viewModel<ListDetailViewModel<Book>>(
+                            key = "list_${listId}_books",
+                            factory = appContainer.listDetailViewModelFactory(
+                                listId,
+                                ListKind.BOOKS
+                            )
+                        ),
+                        onAddBook = { navController.navigate(listEditRoute(listId, null)) },
+                        onBookClicked = { id -> navController.navigate(listEditRoute(listId, id)) },
+                        onLeft = onLeft,
+                        searchHost = searchHost,
+                        onInviteRequested = onInvite
+                    )
+                },
+                movieDetail = {
+                    MovieListDetailRoute(
+                        viewModel = viewModel<ListDetailViewModel<Movie>>(
+                            key = "list_${listId}_movies",
+                            factory = appContainer.listDetailViewModelFactory(
+                                listId,
+                                ListKind.MOVIES
+                            )
+                        ),
+                        onAddMovie = { navController.navigate(listMovieEditRoute(listId, null)) },
+                        onMovieClicked = { id ->
+                            navController.navigate(listMovieEditRoute(listId, id))
+                        },
+                        onLeft = onLeft,
+                        searchHost = searchHost,
+                        onInviteRequested = onInvite
+                    )
                 }
+            )
+        }
+        composable(
+            route =
+                "${ListRoutes.LISTS}/{${ListRoutes.ARG_LIST_ID}}/${ListRoutes.MOVIES}/$ROUTE_EDIT" +
+                    "?${ListRoutes.ARG_MOVIE_ID}={${ListRoutes.ARG_MOVIE_ID}}",
+            arguments = listOf(
+                navArgument(ListRoutes.ARG_LIST_ID) { type = NavType.StringType },
+                navArgument(ListRoutes.ARG_MOVIE_ID) {
+                    type = NavType.StringType
+                    nullable = true
+                }
+            )
+        ) { backStackEntry ->
+            val listId = requireNotNull(backStackEntry.arguments?.getString(ListRoutes.ARG_LIST_ID))
+            val movieId = backStackEntry.arguments?.getString(ListRoutes.ARG_MOVIE_ID)
+            MovieEditRoute(
+                viewModel = viewModel<MovieEditViewModel>(
+                    factory = appContainer.movieEditViewModelFactory(movieId, listId)
+                ),
+                onSaveCompleted = { navController.popBackStack() },
+                onCancelRequested = { navController.popBackStack() },
+                searchHost = searchHost,
+                isEdit = movieId != null
             )
         }
         composable(

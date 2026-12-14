@@ -3,11 +3,11 @@ package com.librosleidos.ui.lists
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.librosleidos.data.firebase.NeedsConnectionException
-import com.librosleidos.domain.model.Book
 import com.librosleidos.domain.model.BookSort
+import com.librosleidos.domain.model.LoggedEntry
 import com.librosleidos.domain.model.Member
-import com.librosleidos.domain.model.searchBooks
-import com.librosleidos.domain.port.BookRepository
+import com.librosleidos.domain.model.searchEntries
+import com.librosleidos.domain.port.EntryRepository
 import com.librosleidos.domain.port.SharedListRepository
 import com.librosleidos.domain.usecase.LeaveOrRemoveMemberUseCase
 import com.librosleidos.ui.list.SearchUiState
@@ -22,8 +22,9 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /**
- * One list: members, shared books and the copy of personal books into it. Spec shared-book-lists "Equal
- * Members", "Books Are Copies", "Remove Member". A copy keeps the book id and carries nothing about who
+ * One list of [T] entries (books or movies, movies-section design D15): members, shared entries and the copy
+ * of personal entries into it. Spec shared-book-lists "Equal Members", "Books Are Copies", "Movies Are
+ * Copies", "Remove Member". A copy keeps the entry id and carries nothing about who
  * added it (design D12); later edits on either side never touch the other.
  *
  * Failures never crash: a missing connection shows [ListsMessages.NEEDS_CONNECTION], anything else
@@ -31,22 +32,22 @@ import kotlinx.coroutines.launch
  * observed lists are empty (a cold cache can emit an empty list before the real one).
  *
  * List search (design D10, spec "Search a List's Books"): [searchState] is a plain `MutableStateFlow` the
- * top-bar field reads directly; its query narrows the observed list books with `searchBooks` (order kept),
- * never the personal books of the copy picker.
+ * top-bar field reads directly; its query narrows the observed list entries with `searchEntries` (order kept),
+ * never the personal entries of the copy picker.
  */
-class ListDetailViewModel(
+class ListDetailViewModel<T : LoggedEntry>(
     private val listId: String,
     private val repository: SharedListRepository,
-    private val listBooks: BookRepository,
-    private val personalBooks: BookRepository,
+    private val listEntries: EntryRepository<T>,
+    private val personalEntries: EntryRepository<T>,
     private val leaveOrRemove: LeaveOrRemoveMemberUseCase,
     private val currentMember: suspend () -> Member
 ) : ViewModel() {
 
-    private val _uiState = MutableStateFlow(ListDetailUiState())
-    val uiState: StateFlow<ListDetailUiState> = _uiState.asStateFlow()
+    private val _uiState = MutableStateFlow(ListDetailUiState<T>())
+    val uiState: StateFlow<ListDetailUiState<T>> = _uiState.asStateFlow()
 
-    private val allBooks = MutableStateFlow<List<Book>>(emptyList())
+    private val allEntries = MutableStateFlow<List<T>>(emptyList())
     private val search = MutableStateFlow(SearchUiState())
 
     /** The list's top-bar search: open or not, and the typed query. */
@@ -54,11 +55,11 @@ class ListDetailViewModel(
 
     init {
         viewModelScope.launch {
-            combine(allBooks, search) { books, current -> books to current.query }
-                .collect { (books, query) ->
+            combine(allEntries, search) { entries, current -> entries to current.query }
+                .collect { (entries, query) ->
                     _uiState.update {
                         it.copy(
-                            books = searchBooks(books, query),
+                            entries = searchEntries(entries, query),
                             isSearchActive = query.isNotBlank()
                         )
                     }
@@ -68,11 +69,11 @@ class ListDetailViewModel(
             val list = lists.find { it.id == listId }
             _uiState.update { it.copy(name = list?.name ?: it.name) }
         }
-        observe(listBooks.observe(BookSort.DATE_FINISHED_DESC, null, null)) { books ->
-            allBooks.value = books
+        observe(listEntries.observe(BookSort.DATE_FINISHED_DESC, null, null)) { entries ->
+            allEntries.value = entries
         }
-        observe(personalBooks.observe(BookSort.DATE_FINISHED_DESC, null, null)) { books ->
-            _uiState.update { it.copy(personalBooks = books) }
+        observe(personalEntries.observe(BookSort.DATE_FINISHED_DESC, null, null)) { entries ->
+            _uiState.update { it.copy(personalEntries = entries) }
         }
         guarded {
             _uiState.update { it.copy(selfUid = currentMember().uid) }
@@ -98,7 +99,7 @@ class ListDetailViewModel(
         search.value = search.value.copy(query = query)
     }
 
-    /** Closes the search and clears its query, so every list book shows again. */
+    /** Closes the search and clears its query, so every list entry shows again. */
     fun onSearchClosed() {
         search.value = SearchUiState()
     }
@@ -107,8 +108,8 @@ class ListDetailViewModel(
 
     fun onCopyDismissed() = _uiState.update { it.copy(showCopyPicker = false) }
 
-    fun onCopyBook(bookId: String) = guarded {
-        personalBooks.findById(bookId)?.let { listBooks.save(it) }
+    fun onCopyEntry(entryId: String) = guarded {
+        personalEntries.findById(entryId)?.let { listEntries.save(it) }
         _uiState.update { it.copy(showCopyPicker = false) }
     }
 

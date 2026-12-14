@@ -195,10 +195,10 @@ class ListsScreenTest {
         var removed: String? = null
         composeTestRule.setContent {
             ListDetailScreen(
-                state = ListDetailUiState(
+                state = ListDetailUiState<Book>(
                     name = "Club",
                     members = listOf(ana),
-                    books = listOf(dune),
+                    entries = listOf(dune),
                     selfUid = "u1"
                 ),
                 onAddBook = {},
@@ -224,7 +224,7 @@ class ListsScreenTest {
         val unrated = rated.copy(id = "b2", title = "Emma", rating = null)
         composeTestRule.setContent {
             ListDetailScreen(
-                state = ListDetailUiState(name = "Club", books = listOf(rated, unrated)),
+                state = ListDetailUiState<Book>(name = "Club", entries = listOf(rated, unrated)),
                 onAddBook = {},
                 onBookClicked = {},
                 onRemoveMember = {},
@@ -241,7 +241,7 @@ class ListsScreenTest {
         assertEquals("list_detail_book_rating_x", ListsTags.bookRating("x"))
     }
 
-    private fun detail(state: ListDetailUiState) = composeTestRule.setContent {
+    private fun detail(state: ListDetailUiState<Book>) = composeTestRule.setContent {
         ListDetailScreen(
             state = state,
             onAddBook = {},
@@ -257,7 +257,7 @@ class ListsScreenTest {
     @Test
     fun detail_searchWithNoMatches_showsTheMessageAndKeepsMembersAndActions() {
         detail(
-            ListDetailUiState(
+            ListDetailUiState<Book>(
                 name = "Club",
                 members = listOf(Member("u2", "Ana")),
                 isSearchActive = true
@@ -277,7 +277,7 @@ class ListsScreenTest {
     /** PRESERVE: an empty list without a search shows no no-matches message. */
     @Test
     fun detail_noBooksWithoutASearch_showsNoMessage() {
-        detail(ListDetailUiState(name = "Club"))
+        detail(ListDetailUiState<Book>(name = "Club"))
 
         composeTestRule.onNodeWithTag(ListsTags.SEARCH_EMPTY).assertDoesNotExist()
         composeTestRule.onNodeWithText("No books match your search.").assertDoesNotExist()
@@ -288,7 +288,9 @@ class ListsScreenTest {
     fun detail_searchWithMatches_showsTheRowsAndNoMessage() {
         val dune =
             Book("b1", "Dune", "Frank Herbert", null, Rating(9), "", LocalDate.of(2026, 1, 15))
-        detail(ListDetailUiState(name = "Club", books = listOf(dune), isSearchActive = true))
+        detail(
+            ListDetailUiState<Book>(name = "Club", entries = listOf(dune), isSearchActive = true)
+        )
 
         composeTestRule.onNodeWithTag(ListsTags.book("b1")).assertExists()
         composeTestRule.onNodeWithTag(ListsTags.SEARCH_EMPTY).assertDoesNotExist()
@@ -318,10 +320,10 @@ class ListsScreenTest {
         var copied: String? = null
         composeTestRule.setContent {
             ListDetailScreen(
-                state = ListDetailUiState(
+                state = ListDetailUiState<Book>(
                     name = "Club",
                     showCopyPicker = true,
-                    personalBooks = listOf(dune)
+                    personalEntries = listOf(dune)
                 ),
                 onAddBook = {},
                 onBookClicked = {},
