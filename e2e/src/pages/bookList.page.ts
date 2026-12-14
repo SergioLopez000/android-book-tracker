@@ -74,7 +74,9 @@ class BookListPage extends BasePage {
 
   async requestRemove(title: string): Promise<void> {
     const id = await this.itemIdByTitle(title);
-    await this.tap(this.byTag(bookListTags.removeButton(id)));
+    const remove = this.byTag(bookListTags.removeButton(id));
+    await this.dragIntoView(this.itemTitle(title), () => remove);
+    await this.tap(remove);
   }
 
   async confirmDelete(): Promise<void> {
@@ -104,6 +106,7 @@ class BookListPage extends BasePage {
     const badge = $(
       `android=new UiSelector().resourceId("${bookListTags.ratingBadge(id)}").description("${description}")`,
     );
+    await this.dragIntoView(this.itemTitle(title), () => badge);
     await expect(badge).toExist();
   }
 
