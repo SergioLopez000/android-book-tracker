@@ -5,6 +5,7 @@ import com.librosleidos.domain.model.BookSort
 import com.librosleidos.domain.model.LoggedEntry
 import com.librosleidos.domain.model.filterAndSort
 import com.librosleidos.domain.port.EntryRepository
+import java.time.DateTimeException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -41,9 +42,13 @@ class FirestoreEntryRepository<T : LoggedEntry, D>(
     private fun observeAll(): Flow<List<T>> =
         remote.observe(collection).map { documents -> documents.mapNotNull { it.toEntryOrNull() } }
 
+    // A malformed document (bad value or a date outside LocalDate) is skipped alone,
+    // so one hand-edited document cannot stop the whole list from loading.
     private fun RemoteEntry<D>.toEntryOrNull(): T? = try {
         toDomain(dto, id)
     } catch (_: IllegalArgumentException) {
+        null
+    } catch (_: DateTimeException) {
         null
     }
 }
