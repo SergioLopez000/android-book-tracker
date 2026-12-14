@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
@@ -243,55 +244,55 @@ fun CountLine(
 }
 
 /**
- * The library body with its precedence: loading, then the search-empty
- * message (D9), then the filter-empty message (a minimum leaves nothing),
- * then the empty library, else [list].
+ * The body of the library list, emitted into the screen's `LazyColumn` after
+ * its header (S8) with the precedence: loading, then the search-empty message
+ * (D9), then the filter-empty message (a minimum leaves nothing), then the
+ * empty library, else [rows]. A message is one item, so it scrolls with the
+ * controls above it.
  */
-@Composable
-fun LibraryMessage(
+fun LazyListScope.libraryBody(
     isLoading: Boolean,
     isEmpty: Boolean,
     isSearchActive: Boolean,
     minRating: MinRatingFilter,
     copy: LibraryCopy,
     tags: LibraryTags,
-    modifier: Modifier = Modifier,
-    list: @Composable () -> Unit
+    rows: LazyListScope.() -> Unit
 ) {
-    Box(modifier = modifier.fillMaxWidth()) {
-        when {
-            isLoading -> CircularProgressIndicator(
-                modifier = Modifier
-                    .align(Alignment.Center)
-                    .testTag(tags.loading)
-            )
+    val message: (@Composable () -> Unit)? = when {
+        isLoading -> {
+            { CircularProgressIndicator(modifier = Modifier.testTag(tags.loading)) }
+        }
 
-            isEmpty && isSearchActive -> Text(
-                text = copy.searchEmpty,
-                modifier = Modifier
-                    .align(Alignment.Center)
-                    .padding(horizontal = 16.dp)
-                    .testTag(tags.searchEmpty)
-            )
+        isEmpty && isSearchActive -> {
+            { MessageText(copy.searchEmpty, tags.searchEmpty) }
+        }
 
-            isEmpty && minRating != MinRatingFilter.ALL -> Text(
-                text = copy.filterEmpty,
-                modifier = Modifier
-                    .align(Alignment.Center)
-                    .padding(horizontal = 16.dp)
-                    .testTag(tags.filterEmpty)
-            )
+        isEmpty && minRating != MinRatingFilter.ALL -> {
+            { MessageText(copy.filterEmpty, tags.filterEmpty) }
+        }
 
-            isEmpty -> Text(
-                text = copy.emptyLibrary,
-                modifier = Modifier
-                    .align(Alignment.Center)
-                    .testTag(tags.emptyState)
-            )
+        isEmpty -> {
+            { MessageText(copy.emptyLibrary, tags.emptyState) }
+        }
 
-            else -> list()
+        else -> null
+    }
+    if (message == null) {
+        rows()
+    } else {
+        item(key = "library_message") {
+            Box(
+                modifier = Modifier.fillMaxWidth().padding(vertical = 32.dp),
+                contentAlignment = Alignment.Center
+            ) { message() }
         }
     }
+}
+
+@Composable
+private fun MessageText(text: String, tag: String) {
+    Text(text = text, modifier = Modifier.padding(horizontal = 16.dp).testTag(tag))
 }
 
 /** Material "done" check mark (24dp), drawn locally: the app has no icons dependency. */

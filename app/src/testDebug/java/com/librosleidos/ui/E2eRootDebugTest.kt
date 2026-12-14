@@ -32,7 +32,7 @@ private val exposesTagsAsResourceId = SemanticsMatcher("testTagsAsResourceId == 
  * the delete dialog is a separate window and carries its own.
  */
 @RunWith(AndroidJUnit4::class)
-@Config(sdk = [34], application = SmokeTestApp::class)
+@Config(sdk = [34], application = SmokeTestApp::class, qualifiers = "w411dp-h891dp")
 class E2eRootDebugTest {
 
     @get:Rule

@@ -18,7 +18,7 @@ import org.robolectric.annotation.Config
  * Firebase and no network, lands on the library screen and never on sign-in.
  */
 @RunWith(AndroidJUnit4::class)
-@Config(sdk = [34], application = E2eApp::class)
+@Config(sdk = [34], application = E2eApp::class, qualifiers = "w411dp-h891dp")
 class E2eAppSmokeTest {
 
     @get:Rule

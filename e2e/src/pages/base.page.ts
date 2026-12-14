@@ -8,8 +8,6 @@ const TYPE_ATTEMPTS = 3;
 const TYPE_SETTLE_MS = 3_000;
 const REVEAL_SWIPES = 5;
 const REVEAL_PERCENT = 0.6;
-const DRAG_ATTEMPTS = 4;
-const DRAG_DISTANCE_PX = 250;
 
 /** Shared locator and interaction helpers. Selector strings live only in Page Objects and support code. */
 export abstract class BasePage {
@@ -50,30 +48,6 @@ export abstract class BasePage {
         if (await locate().isDisplayed()) return;
         if (!canScrollMore) break;
       }
-    }
-  }
-
-  /**
-   * Brings `locate()` on screen by dragging from `anchor` (an element already on screen, such as a row title)
-   * upwards. With the bottom bar and the filter rows the list viewport on the 320x640 emulator is only a few
-   * pixels tall, so `mobile: scrollGesture` on the list (60% of its bounds) cannot move it (CI run 49250558063:
-   * "RESULT false" in both directions). A drag that starts on the anchor and ends further up has no size limit.
-   * Does nothing when the element is already shown; the caller still waits for it, so a missing one still fails.
-   */
-  protected async dragIntoView(anchor: Element, locate: () => Element): Promise<void> {
-    for (let attempt = 0; attempt < DRAG_ATTEMPTS; attempt++) {
-      if (await locate().isDisplayed()) return;
-      const { x, y } = await anchor.getLocation();
-      const { width, height } = await anchor.getSize();
-      const startX = Math.round(x + width / 2);
-      const startY = Math.round(y + height / 2);
-      await browser.execute("mobile: dragGesture", {
-        startX,
-        startY,
-        endX: startX,
-        endY: Math.max(startY - DRAG_DISTANCE_PX, 1),
-        speed: 500,
-      });
     }
   }
 

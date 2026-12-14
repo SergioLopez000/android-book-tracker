@@ -1,6 +1,7 @@
 package com.librosleidos.ui.library
 
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.Text
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -112,14 +113,16 @@ class LibraryControlsTest {
         min: MinRatingFilter = MinRatingFilter.ALL
     ) {
         composeTestRule.setContent {
-            LibraryMessage(
-                isLoading = isLoading,
-                isEmpty = isEmpty,
-                isSearchActive = searching,
-                minRating = min,
-                copy = copy,
-                tags = tags
-            ) { Text("the list") }
+            LazyColumn {
+                libraryBody(
+                    isLoading = isLoading,
+                    isEmpty = isEmpty,
+                    isSearchActive = searching,
+                    minRating = min,
+                    copy = copy,
+                    tags = tags
+                ) { item { Text("the list") } }
+            }
         }
     }
 

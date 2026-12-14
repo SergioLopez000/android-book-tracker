@@ -23,9 +23,9 @@ import com.librosleidos.ui.e2eRoot
 import com.librosleidos.ui.library.CountLine
 import com.librosleidos.ui.library.DateRangeRow
 import com.librosleidos.ui.library.LibraryCopy
-import com.librosleidos.ui.library.LibraryMessage
 import com.librosleidos.ui.library.MinRatingChips
 import com.librosleidos.ui.library.SortChips
+import com.librosleidos.ui.library.libraryBody
 
 /**
  * The stateless movie library (movies-section design D14): the shared
@@ -49,49 +49,54 @@ fun MovieListScreen(
     onMovieClicked: (String) -> Unit = {}
 ) {
     val tags = MovieListTags.LIBRARY
-    Column(modifier = modifier.fillMaxSize()) {
-        TextButton(
-            onClick = onAddRequested,
-            modifier = Modifier.testTag(MovieListTags.ADD_BUTTON)
-        ) { Text("Add movie") }
+    LazyColumn(modifier = modifier.fillMaxSize().testTag(MovieListTags.LIST)) {
+        item(key = "library_header") {
+            Column {
+                TextButton(
+                    onClick = onAddRequested,
+                    modifier = Modifier.testTag(MovieListTags.ADD_BUTTON)
+                ) { Text("Add movie") }
 
-        DateRangeRow(
-            selected = state.dateRange,
-            onSelected = onDateRangeSelected,
-            copy = MovieLibraryCopy,
-            tags = tags
-        )
-        SortChips(selected = state.sort, onSelected = onSortSelected, tags = tags)
-        MinRatingChips(selected = state.minRating, onSelected = onMinRatingSelected, tags = tags)
+                DateRangeRow(
+                    selected = state.dateRange,
+                    onSelected = onDateRangeSelected,
+                    copy = MovieLibraryCopy,
+                    tags = tags
+                )
+                SortChips(selected = state.sort, onSelected = onSortSelected, tags = tags)
+                MinRatingChips(
+                    selected = state.minRating,
+                    onSelected = onMinRatingSelected,
+                    tags = tags
+                )
 
-        if (!state.isLoading) {
-            CountLine(
-                shown = state.movies.size,
-                total = state.totalCount,
-                minRating = state.minRating,
-                isSearchActive = state.isSearchActive,
-                copy = MovieLibraryCopy,
-                tags = tags
-            )
+                if (!state.isLoading) {
+                    CountLine(
+                        shown = state.movies.size,
+                        total = state.totalCount,
+                        minRating = state.minRating,
+                        isSearchActive = state.isSearchActive,
+                        copy = MovieLibraryCopy,
+                        tags = tags
+                    )
+                }
+            }
         }
 
-        LibraryMessage(
+        libraryBody(
             isLoading = state.isLoading,
             isEmpty = state.isEmpty,
             isSearchActive = state.isSearchActive,
             minRating = state.minRating,
             copy = MovieLibraryCopy,
-            tags = tags,
-            modifier = Modifier.weight(1f)
+            tags = tags
         ) {
-            LazyColumn(modifier = Modifier.fillMaxSize().testTag(MovieListTags.LIST)) {
-                items(items = state.movies, key = { it.id }) { movie ->
-                    MovieListItem(
-                        movie = movie,
-                        onRemoveRequested = onDeleteRequested,
-                        onClicked = onMovieClicked
-                    )
-                }
+            items(items = state.movies, key = { it.id }) { movie ->
+                MovieListItem(
+                    movie = movie,
+                    onRemoveRequested = onDeleteRequested,
+                    onClicked = onMovieClicked
+                )
             }
         }
     }

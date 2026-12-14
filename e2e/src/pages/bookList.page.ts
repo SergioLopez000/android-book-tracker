@@ -75,7 +75,6 @@ class BookListPage extends BasePage {
   async requestRemove(title: string): Promise<void> {
     const id = await this.itemIdByTitle(title);
     const remove = this.byTag(bookListTags.removeButton(id));
-    await this.dragIntoView(this.itemTitle(title), () => remove);
     await this.tap(remove);
   }
 
@@ -87,7 +86,9 @@ class BookListPage extends BasePage {
     await this.tap(this.cancelButton);
   }
 
+  /** The controls and the messages are items of the list (S8): scroll back to the one that is wanted. */
   async assertEmptyState(): Promise<void> {
+    await this.reveal(() => this.emptyState);
     await this.waitForVisible(this.emptyState);
   }
 
@@ -106,7 +107,7 @@ class BookListPage extends BasePage {
     const badge = $(
       `android=new UiSelector().resourceId("${bookListTags.ratingBadge(id)}").description("${description}")`,
     );
-    await this.dragIntoView(this.itemTitle(title), () => badge);
+    await this.reveal(() => badge);
     await expect(badge).toExist();
   }
 
@@ -133,12 +134,14 @@ class BookListPage extends BasePage {
     const message = $(
       `android=new UiSelector().resourceId("${bookListTags.searchEmpty}").text("No books match your search.")`,
     );
+    await this.reveal(() => message);
     await this.waitForVisible(message, ITEM_TIMEOUT_MS);
   }
 
   /** The count line above the rows, for example "1 of 2 books matching the search". */
   async assertCountLine(text: string): Promise<void> {
     const line = $(`android=new UiSelector().resourceId("${bookListTags.count}").text("${quote(text)}")`);
+    await this.reveal(() => line);
     await this.waitForVisible(line, ITEM_TIMEOUT_MS);
   }
 

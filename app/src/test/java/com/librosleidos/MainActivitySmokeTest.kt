@@ -4,6 +4,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextContains
@@ -19,8 +20,10 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
+import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.librosleidos.domain.model.MinRatingFilter
+import com.librosleidos.domain.model.Movie
 import com.librosleidos.ui.account.DeleteAccountMessages
 import com.librosleidos.ui.account.DeleteAccountTags
 import com.librosleidos.ui.auth.SignInTags
@@ -29,6 +32,8 @@ import com.librosleidos.ui.lists.ListsTags
 import com.librosleidos.ui.movieedit.MovieEditTags
 import com.librosleidos.ui.movies.MovieListTags
 import com.librosleidos.ui.navigation.Section
+import java.time.LocalDate
+import kotlinx.coroutines.runBlocking
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -64,6 +69,7 @@ class MainActivitySmokeTest {
     val composeTestRule = createAndroidComposeRule<MainActivity>()
 
     @Test
+    @Config(sdk = [34], application = SmokeTestApp::class, qualifiers = "w411dp-h891dp")
     fun appLaunches_assemblesDependencyGraphAndShowsEmptyState() {
         composeTestRule.waitUntil(timeoutMillis = 5_000) {
             composeTestRule
@@ -114,6 +120,7 @@ class MainActivitySmokeTest {
      * closes the search) through the real activity bar.
      */
     @Test
+    @Config(sdk = [34], application = SmokeTestApp::class, qualifiers = "w411dp-h891dp")
     fun myBooks_magnifierOpensTheField_andBackClosesItWithoutLeaving() {
         composeTestRule.waitUntil(timeoutMillis = 5_000) {
             composeTestRule.onAllNodesWithTag(BookListTags.SEARCH_BUTTON)
@@ -222,6 +229,7 @@ class MainActivitySmokeTest {
 
     /** Spec "Switch to Movies", "Switch to Lists", "Back from Movies", "Titles follow the section". */
     @Test
+    @Config(sdk = [34], application = SmokeTestApp::class, qualifiers = "w411dp-h891dp")
     fun sectionsShowTheirTitleAndContent_andBackReturnsToBooks() {
         open(Section.MOVIES)
         composeTestRule.onNodeWithText("My movies").assertExists()
@@ -316,5 +324,22 @@ class MainActivitySmokeTest {
         open(Section.LISTS)
         composeTestRule.onNodeWithTag(ListsTags.CREATE_BUTTON).performClick()
         composeTestRule.onNodeWithTag(ListsTags.CREATE_KIND_BOOKS).assertIsSelected()
+    }
+
+    /** S8: on a 320x640 phone with the bottom bar the first row is on screen. */
+    @Test
+    @Config(sdk = [34], application = SmokeTestApp::class, qualifiers = "w320dp-h640dp")
+    fun theFirstMovieRowIsVisibleOnASmallPhoneWithTheBottomBar() {
+        val app = ApplicationProvider.getApplicationContext<SmokeTestApp>()
+        runBlocking {
+            app.movies.save(
+                Movie("m1", "Past Lives", "", null, null, "", LocalDate.of(2025, 2, 22))
+            )
+        }
+        open(Section.MOVIES)
+        waitForTag(MovieListTags.item("m1"))
+
+        composeTestRule.onNodeWithTag(Section.MOVIES.tag).assertIsDisplayed()
+        composeTestRule.onNodeWithTag(MovieListTags.item("m1")).assertIsDisplayed()
     }
 }

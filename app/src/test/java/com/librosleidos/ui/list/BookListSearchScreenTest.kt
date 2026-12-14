@@ -2,8 +2,10 @@ package com.librosleidos.ui.list
 
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextEquals
@@ -145,7 +147,8 @@ class BookListSearchScreenTest {
         composeTestRule.onNodeWithTag("book_list_search_empty").assertTextEquals(noMatchesText)
         composeTestRule.onNodeWithText(filterEmptyText).assertDoesNotExist()
         composeTestRule.onNodeWithText(emptyLibraryText).assertDoesNotExist()
-        composeTestRule.onNodeWithTag("book_list").assertDoesNotExist()
+        // S8: the list always exists (header + message); it just has no rows.
+        composeTestRule.onAllNodes(hasTestTagPrefix("book_list_item_")).assertCountEquals(0)
         composeTestRule.onNodeWithTag("book_list_count")
             .assertTextEquals("0 of 3 books rated 8+ matching the search")
     }
@@ -215,5 +218,9 @@ class BookListSearchScreenTest {
                 closeButton = "book_list_search_close_button"
             )
         )
+    }
+
+    private fun hasTestTagPrefix(prefix: String) = SemanticsMatcher("tag starts with $prefix") {
+        it.config.getOrNull(SemanticsProperties.TestTag)?.startsWith(prefix) == true
     }
 }

@@ -6,6 +6,7 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertContentDescriptionEquals
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextEquals
@@ -268,7 +269,8 @@ class BookListScreenTest {
         setList(BookListUiState(books = emptyList(), isLoading = false, isEmpty = true))
 
         composeTestRule.onNodeWithTag("book_list_empty_state").assertExists()
-        composeTestRule.onNodeWithTag("book_list").assertDoesNotExist()
+        // S8: the list always exists (header + message); it just has no rows.
+        composeTestRule.onAllNodes(hasTestTagPrefix("book_list_item_")).assertCountEquals(0)
     }
 
     @Test
@@ -451,7 +453,8 @@ class BookListScreenTest {
         composeTestRule.onNodeWithTag("book_list_filter_empty").assertTextEquals(filterEmptyText)
         composeTestRule.onNodeWithText(emptyLibraryText).assertDoesNotExist()
         composeTestRule.onNodeWithTag("book_list_empty_state").assertDoesNotExist()
-        composeTestRule.onNodeWithTag("book_list").assertDoesNotExist()
+        // S8: the list always exists (header + message); it just has no rows.
+        composeTestRule.onAllNodes(hasTestTagPrefix("book_list_item_")).assertCountEquals(0)
     }
 
     @Test
@@ -683,5 +686,9 @@ class BookListScreenTest {
         assert(tagsStartingWith(itemPrefix) == listOf("u", "nine").map { itemPrefix + it }) {
             "expected date order again but was ${tagsStartingWith(itemPrefix)}"
         }
+    }
+
+    private fun hasTestTagPrefix(prefix: String) = SemanticsMatcher("tag starts with $prefix") {
+        it.config.getOrNull(SemanticsProperties.TestTag)?.startsWith(prefix) == true
     }
 }
