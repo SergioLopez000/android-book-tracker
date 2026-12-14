@@ -6,6 +6,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.librosleidos.domain.model.Book
 import java.time.Instant
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -121,7 +122,7 @@ class JoinScreenTest {
         var invite = false
         composeTestRule.setContent {
             ListDetailScreen(
-                state = ListDetailUiState(),
+                state = ListDetailUiState<Book>(),
                 onAddBook = {},
                 onBookClicked = {},
                 onRemoveMember = {},

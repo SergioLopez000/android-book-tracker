@@ -57,13 +57,13 @@ class ListDetailRouteTest {
     private val rayuela =
         Book("r", "Rayuela", "Julio Cortázar", null, null, "", LocalDate.of(2025, 2, 1))
 
-    private fun show(onBookClicked: (String) -> Unit = {}): ListDetailViewModel {
+    private fun show(onBookClicked: (String) -> Unit = {}): ListDetailViewModel<Book> {
         val lists = FakeLists(lists = listOf(SharedList("l1", "Club")), members = listOf(me, ana))
         val viewModel = ListDetailViewModel(
             listId = "l1",
             repository = lists,
-            listBooks = FakeBookRepository(seed = listOf(cien, rayuela)),
-            personalBooks = FakeBookRepository(),
+            listEntries = FakeBookRepository(seed = listOf(cien, rayuela)),
+            personalEntries = FakeBookRepository(),
             leaveOrRemove = LeaveOrRemoveMemberUseCase(lists),
             currentMember = { me }
         )
@@ -156,7 +156,7 @@ class ListDetailRouteTest {
     @Test
     fun openingAListBook_closesTheSearchBeforeNavigating() {
         val searchAtClick = mutableListOf<Pair<String, SearchUiState>>()
-        lateinit var viewModel: ListDetailViewModel
+        lateinit var viewModel: ListDetailViewModel<Book>
         viewModel =
             show(onBookClicked = { id -> searchAtClick += id to viewModel.searchState.value })
         search("cortazar")

@@ -38,6 +38,9 @@ object ListsTags {
     const val DELETE_CONFIRM_BUTTON = "lists_delete_confirm_button"
     const val DELETE_CANCEL_BUTTON = "lists_delete_cancel_button"
     const val ADD_BOOK_BUTTON = "list_detail_add_book_button"
+    const val ADD_MOVIE_BUTTON = "list_detail_add_movie_button"
+    const val LOADING = "list_detail_loading"
+    const val UNAVAILABLE = "list_detail_unavailable"
     const val COPY_BUTTON = "list_detail_copy_button"
     const val COPY_DIALOG = "list_detail_copy_dialog"
     const val INVITE_BUTTON = "list_detail_invite_button"
@@ -72,6 +75,10 @@ object ListsTags {
     fun book(id: String): String = "list_detail_book_$id"
 
     fun bookRating(id: String): String = "list_detail_book_rating_$id"
+
+    fun movie(id: String): String = "list_detail_movie_$id"
+
+    fun movieRating(id: String): String = "list_detail_movie_rating_$id"
 
     fun copyItem(id: String): String = "list_detail_copy_item_$id"
 }
