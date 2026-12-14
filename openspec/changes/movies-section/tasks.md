@@ -151,9 +151,9 @@ Files: `main/ui/library/LibraryControls.kt` (new), `main/ui/list/{BookListScreen
 
 Files: `main/ui/movies/{MovieListUiState,MovieListViewModel,MovieListScreen,MovieListRoute,MovieListTags}.kt`, tests `test/ui/movies/{MovieListViewModelTest,MovieListScreenTest,MovieListRouteTest}.kt`.
 
-- [ ] 8.1 RED: `MovieListViewModelTest` (fake `MovieRepository`, fixed clock): default All Time / Date / All; "Last Month" keeps the 10-day-old movie only; "8+" with `totalCount` = in-range size; search "villeneuve" narrows without re-querying; close restores; delete requested/cancelled/confirmed. Spec: ML "Sort Movies", "Filter Movies by Date Range", "Filter Movies by Minimum Rating", "Search Movies", "Delete Movie Entry".
-- [ ] 8.2 RED: `MovieListScreenTest`: row texts "Past Lives", "Celine Song · 2023", "Watched 2025-02-22", "Rating 8 of 10", review; partial lines "1999" / "Agnès Varda"; empty state "No movies yet. Add one to get started." with "Add movie"; filter-empty and search-empty texts; delete dialog "Delete movie?" and its text and actions; every `MovieListTags` value per ML "Movie Library Tags". `MovieListRouteTest`: registers "Search movies" in the host; Back closes an open search; opening a movie closes the search before `onMovieClicked`.
-- [ ] 8.3 GREEN: the five files (D14). TRIANGULATE: unrated badge "Not rated"; `MovieListTags.SEARCH` tags; 48dp targets.
+- [x] 8.1 RED: `MovieListViewModelTest` (fake `MovieRepository`, fixed clock): default All Time / Date / All; "Last Month" keeps the 10-day-old movie only; "8+" with `totalCount` = in-range size; search "villeneuve" narrows without re-querying; close restores; delete requested/cancelled/confirmed. Spec: ML "Sort Movies", "Filter Movies by Date Range", "Filter Movies by Minimum Rating", "Search Movies", "Delete Movie Entry".
+- [x] 8.2 RED: `MovieListScreenTest`: row texts "Past Lives", "Celine Song · 2023", "Watched 2025-02-22", "Rating 8 of 10", review; partial lines "1999" / "Agnès Varda"; empty state "No movies yet. Add one to get started." with "Add movie"; filter-empty and search-empty texts; delete dialog "Delete movie?" and its text and actions; every `MovieListTags` value per ML "Movie Library Tags". `MovieListRouteTest`: registers "Search movies" in the host; Back closes an open search; opening a movie closes the search before `onMovieClicked`.
+- [x] 8.3 GREEN: the five files (D14). TRIANGULATE: unrated badge "Not rated"; `MovieListTags.SEARCH` tags; 48dp targets.
 - [ ] 8.4 Verify and commit `feat(movies): movie library list, filters and search` + `Refs #11`.
 
 ---
