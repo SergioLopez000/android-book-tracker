@@ -25,10 +25,10 @@ import com.librosleidos.ui.e2eRoot
 import com.librosleidos.ui.library.CountLine
 import com.librosleidos.ui.library.DateRangeRow
 import com.librosleidos.ui.library.LibraryCopy
-import com.librosleidos.ui.library.LibraryMessage
 import com.librosleidos.ui.library.LibraryTags
 import com.librosleidos.ui.library.MinRatingChips
 import com.librosleidos.ui.library.SortChips
+import com.librosleidos.ui.library.libraryBody
 
 /**
  * Task 5.3 (design: container/presentational split). Stateless — the
@@ -54,6 +54,9 @@ import com.librosleidos.ui.library.SortChips
  * your search." before the filter-empty and empty-library messages.
  * Spec: "Search the Library".
  *
+ * S8: the add action, controls and count line are the first item of the
+ * list, so they scroll away with it and small phones keep the rows.
+ *
  * Movies-section D14: the controls, count line and messages are the shared
  * `ui/library` ones, fed the book copy and the `book_list` tags.
  */
@@ -70,57 +73,60 @@ fun BookListScreen(
     onAddRequested: () -> Unit = {},
     onBookClicked: (String) -> Unit = {}
 ) {
-    Column(modifier = modifier.fillMaxSize()) {
-        TextButton(
-            onClick = onAddRequested,
-            modifier = Modifier.testTag(BookListTags.ADD_BUTTON)
-        ) { Text("Add book") }
+    LazyColumn(modifier = modifier.fillMaxSize().testTag(BookListTags.LIST)) {
+        item(key = "library_header") {
+            Column {
+                TextButton(
+                    onClick = onAddRequested,
+                    modifier = Modifier.testTag(BookListTags.ADD_BUTTON)
+                ) { Text("Add book") }
 
-        DateRangeRow(
-            selected = state.dateRange,
-            onSelected = onDateRangeSelected,
-            copy = BookLibraryCopy,
-            tags = BookLibraryTags
-        )
+                DateRangeRow(
+                    selected = state.dateRange,
+                    onSelected = onDateRangeSelected,
+                    copy = BookLibraryCopy,
+                    tags = BookLibraryTags
+                )
 
-        SortChips(selected = state.sort, onSelected = onSortSelected, tags = BookLibraryTags)
+                SortChips(
+                    selected = state.sort,
+                    onSelected = onSortSelected,
+                    tags = BookLibraryTags
+                )
 
-        MinRatingChips(
-            selected = state.minRating,
-            onSelected = onMinRatingSelected,
-            tags = BookLibraryTags
-        )
+                MinRatingChips(
+                    selected = state.minRating,
+                    onSelected = onMinRatingSelected,
+                    tags = BookLibraryTags
+                )
 
-        if (!state.isLoading) {
-            CountLine(
-                shown = state.books.size,
-                total = state.totalCount,
-                minRating = state.minRating,
-                isSearchActive = state.isSearchActive,
-                copy = BookLibraryCopy,
-                tags = BookLibraryTags
-            )
+                if (!state.isLoading) {
+                    CountLine(
+                        shown = state.books.size,
+                        total = state.totalCount,
+                        minRating = state.minRating,
+                        isSearchActive = state.isSearchActive,
+                        copy = BookLibraryCopy,
+                        tags = BookLibraryTags
+                    )
+                }
+            }
         }
 
-        LibraryMessage(
+        libraryBody(
             isLoading = state.isLoading,
             isEmpty = state.isEmpty,
             isSearchActive = state.isSearchActive,
             minRating = state.minRating,
             copy = BookLibraryCopy,
-            tags = BookLibraryTags,
-            modifier = Modifier.weight(1f)
+            tags = BookLibraryTags
         ) {
-            LazyColumn(
-                modifier = Modifier.fillMaxSize().testTag(BookListTags.LIST)
-            ) {
-                items(items = state.books, key = { it.id }) { book ->
-                    BookListItem(
-                        book = book,
-                        onRemoveRequested = onDeleteRequested,
-                        onClicked = onBookClicked
-                    )
-                }
+            items(items = state.books, key = { it.id }) { book ->
+                BookListItem(
+                    book = book,
+                    onRemoveRequested = onDeleteRequested,
+                    onClicked = onBookClicked
+                )
             }
         }
     }

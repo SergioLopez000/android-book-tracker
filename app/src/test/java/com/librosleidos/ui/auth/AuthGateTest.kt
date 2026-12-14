@@ -21,7 +21,7 @@ import org.robolectric.annotation.Config
  * controllable in-memory gateway that starts signed in.
  */
 @RunWith(AndroidJUnit4::class)
-@Config(sdk = [34], application = SmokeTestApp::class)
+@Config(sdk = [34], application = SmokeTestApp::class, qualifiers = "w411dp-h891dp")
 class AuthGateTest {
 
     @get:Rule

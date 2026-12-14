@@ -12,6 +12,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.librosleidos.domain.model.BookSort
 import com.librosleidos.ui.lists.ListsTags
 import com.librosleidos.ui.movieedit.MovieEditTags
+import com.librosleidos.ui.navigation.Section
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -35,7 +36,7 @@ class MovieListDetailSmokeTest {
     }
 
     private fun openLists() {
-        composeTestRule.onNodeWithTag(ListsTags.OPEN_BUTTON).performClick()
+        composeTestRule.onNodeWithTag(Section.LISTS.tag).performClick()
         composeTestRule.waitForIdle()
     }
 
@@ -56,7 +57,12 @@ class MovieListDetailSmokeTest {
 
         composeTestRule.onNodeWithText("Copy from my movies").assertExists()
         composeTestRule.onNodeWithText("Add book").assertDoesNotExist()
+        // The section bar is hidden on the list detail and on the list movie edit.
+        composeTestRule.onNodeWithTag(Section.LISTS.tag).assertDoesNotExist()
         composeTestRule.onNodeWithTag(ListsTags.ADD_MOVIE_BUTTON).performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithText("Add movie").assertExists()
+        composeTestRule.onNodeWithTag(Section.LISTS.tag).assertDoesNotExist()
         composeTestRule.onNodeWithTag(MovieEditTags.TITLE_FIELD).performTextInput("Perfect Days")
         composeTestRule.onNodeWithTag(MovieEditTags.SAVE_BUTTON).performScrollTo().performClick()
         // The title also sits in the form's field, so wait for the detail's own row (it shows "Copy from my movies").

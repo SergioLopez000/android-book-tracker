@@ -1,5 +1,14 @@
 package com.librosleidos
 
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
@@ -7,13 +16,24 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.performTouchInput
+import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.librosleidos.domain.model.MinRatingFilter
+import com.librosleidos.domain.model.Movie
 import com.librosleidos.ui.account.DeleteAccountMessages
 import com.librosleidos.ui.account.DeleteAccountTags
 import com.librosleidos.ui.auth.SignInTags
 import com.librosleidos.ui.list.BookListTags
 import com.librosleidos.ui.lists.ListsTags
+import com.librosleidos.ui.movieedit.MovieEditTags
+import com.librosleidos.ui.movies.MovieListTags
+import com.librosleidos.ui.navigation.Section
+import java.time.LocalDate
+import kotlinx.coroutines.runBlocking
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -49,6 +69,7 @@ class MainActivitySmokeTest {
     val composeTestRule = createAndroidComposeRule<MainActivity>()
 
     @Test
+    @Config(sdk = [34], application = SmokeTestApp::class, qualifiers = "w411dp-h891dp")
     fun appLaunches_assemblesDependencyGraphAndShowsEmptyState() {
         composeTestRule.waitUntil(timeoutMillis = 5_000) {
             composeTestRule
@@ -74,7 +95,7 @@ class MainActivitySmokeTest {
             composeTestRule.onAllNodesWithTag(BookListTags.SEARCH_BUTTON)
                 .fetchSemanticsNodes().isNotEmpty()
         }
-        composeTestRule.onNodeWithText(appTitle).assertExists()
+        composeTestRule.onNodeWithText("My books").assertExists()
         composeTestRule.onNodeWithContentDescription("Search books").assertExists()
 
         composeTestRule.onNodeWithTag(BookListTags.ADD_BUTTON).performClick()
@@ -88,9 +109,9 @@ class MainActivitySmokeTest {
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithContentDescription("Search books").assertExists()
 
-        composeTestRule.onNodeWithTag(ListsTags.OPEN_BUTTON).performClick()
+        composeTestRule.onNodeWithTag(Section.LISTS.tag).performClick()
         composeTestRule.waitForIdle()
-        composeTestRule.onNodeWithText(appTitle).assertExists()
+        composeTestRule.onNodeWithText("Shared lists").assertExists()
         composeTestRule.onNodeWithContentDescription("Search books").assertDoesNotExist()
     }
 
@@ -99,6 +120,7 @@ class MainActivitySmokeTest {
      * closes the search) through the real activity bar.
      */
     @Test
+    @Config(sdk = [34], application = SmokeTestApp::class, qualifiers = "w411dp-h891dp")
     fun myBooks_magnifierOpensTheField_andBackClosesItWithoutLeaving() {
         composeTestRule.waitUntil(timeoutMillis = 5_000) {
             composeTestRule.onAllNodesWithTag(BookListTags.SEARCH_BUTTON)
@@ -132,7 +154,7 @@ class MainActivitySmokeTest {
             composeTestRule.activityRule.scenario.onActivity { dispatcher.onBackPressed() }
             composeTestRule.waitForIdle()
         }
-        composeTestRule.onNodeWithTag(ListsTags.OPEN_BUTTON).performClick()
+        composeTestRule.onNodeWithTag(Section.LISTS.tag).performClick()
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithContentDescription("Search books").assertDoesNotExist()
         composeTestRule.onNodeWithTag(ListsTags.CREATE_BUTTON).performClick()
@@ -170,5 +192,154 @@ class MainActivitySmokeTest {
         composeTestRule.waitUntil(timeoutMillis = 5_000) {
             composeTestRule.onAllNodesWithTag(SignInTags.SCREEN).fetchSemanticsNodes().isNotEmpty()
         }
+    }
+
+    private fun back() {
+        composeTestRule.activityRule.scenario.onActivity {
+            it.onBackPressedDispatcher.onBackPressed()
+        }
+        composeTestRule.waitForIdle()
+    }
+
+    private fun open(section: Section) {
+        composeTestRule.onNodeWithTag(section.tag).performClick()
+        composeTestRule.waitForIdle()
+    }
+
+    private fun hasTestTagPrefix(prefix: String) = SemanticsMatcher("tag starts with $prefix") {
+        it.config.getOrNull(SemanticsProperties.TestTag)?.startsWith(prefix) == true
+    }
+
+    private fun waitForTag(tag: String) = composeTestRule.waitUntil(timeoutMillis = 5_000) {
+        composeTestRule.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty()
+    }
+
+    private fun waitForText(text: String) = composeTestRule.waitUntil(timeoutMillis = 5_000) {
+        composeTestRule.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()
+    }
+
+    /** Spec section-navigation "Starts on Books", "No shared-lists button", "Section Titles". */
+    @Test
+    fun startsOnMyBooksWithBooksSelectedAndNoSharedListsButton() {
+        waitForText("My books")
+        composeTestRule.onNodeWithTag(Section.BOOKS.tag).assertIsSelected()
+        composeTestRule.onNodeWithTag(Section.MOVIES.tag).assertIsNotSelected()
+        composeTestRule.onNodeWithText("Shared lists").assertDoesNotExist()
+    }
+
+    /** Spec "Switch to Movies", "Switch to Lists", "Back from Movies", "Titles follow the section". */
+    @Test
+    @Config(sdk = [34], application = SmokeTestApp::class, qualifiers = "w411dp-h891dp")
+    fun sectionsShowTheirTitleAndContent_andBackReturnsToBooks() {
+        open(Section.MOVIES)
+        composeTestRule.onNodeWithText("My movies").assertExists()
+        composeTestRule.onNodeWithTag(Section.MOVIES.tag).assertIsSelected()
+        composeTestRule.onNodeWithContentDescription("Search movies").assertExists()
+        waitForText("No movies yet. Add one to get started.")
+        back()
+        composeTestRule.onNodeWithText("My books").assertExists()
+        composeTestRule.onNodeWithTag(Section.BOOKS.tag).assertIsSelected()
+
+        open(Section.LISTS)
+        composeTestRule.onNodeWithText("Shared lists").assertExists()
+        composeTestRule.onNodeWithTag(Section.LISTS.tag).assertIsSelected()
+        back()
+        composeTestRule.onNodeWithText("My books").assertExists()
+    }
+
+    /** Spec "Filters kept across a switch", "Sections are independent", "Search kept across a switch". */
+    @Test
+    fun eachSectionKeepsItsOwnFiltersAndSearch() {
+        composeTestRule.onNodeWithTag(BookListTags.minRating(MinRatingFilter.EIGHT_PLUS))
+            .performClick()
+        open(Section.MOVIES)
+        composeTestRule.onNodeWithTag(MovieListTags.LIBRARY.minRating(MinRatingFilter.ALL))
+            .assertIsSelected()
+        composeTestRule.onNodeWithTag(MovieListTags.SEARCH_BUTTON).performClick()
+        composeTestRule.onNodeWithTag(MovieListTags.SEARCH_FIELD).performTextInput("dune")
+        open(Section.LISTS)
+        open(Section.MOVIES)
+        composeTestRule.onNodeWithTag(MovieListTags.SEARCH_FIELD).assertTextContains("dune")
+        open(Section.BOOKS)
+        composeTestRule.onNodeWithTag(BookListTags.minRating(MinRatingFilter.EIGHT_PLUS))
+            .assertIsSelected()
+    }
+
+    /** Spec "Hidden on other screens", movie-entry add and edit titles, Movies apart from Books. */
+    @Test
+    @Config(sdk = [34], qualifiers = "w411dp-h2000dp") // a tall screen: the row must be on screen
+    fun movieAddAndEdit_hideTheBar_andStayInMovies() {
+        open(Section.MOVIES)
+        composeTestRule.onNodeWithTag(MovieListTags.ADD_BUTTON).performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag(Section.MOVIES.tag).assertDoesNotExist()
+        composeTestRule.onNodeWithText("Add movie").assertExists()
+        composeTestRule.onNodeWithTag(MovieEditTags.TITLE_FIELD).performTextInput("Dune")
+        composeTestRule.onNodeWithTag(MovieEditTags.SAVE_BUTTON).performScrollTo().performClick()
+        waitForTag(Section.MOVIES.tag)
+        waitForText("Dune")
+        composeTestRule.onNodeWithTag(Section.MOVIES.tag).assertIsSelected()
+
+        // The row's centre can fall on its Remove button, so tap near the top-left corner.
+        composeTestRule.onNode(hasTestTagPrefix("movie_list_item_"))
+            .performTouchInput { click(Offset(20f, 20f)) }
+        composeTestRule.waitForIdle()
+        waitForTag(MovieEditTags.TITLE_FIELD)
+        waitForText("Edit movie")
+        composeTestRule.onNodeWithTag(
+            MovieEditTags.TITLE_FIELD
+        ).performTextReplacement("Dune Part Two")
+        composeTestRule.onNodeWithTag(MovieEditTags.SAVE_BUTTON).performScrollTo().performClick()
+        waitForTag(Section.MOVIES.tag)
+        waitForText("Dune Part Two")
+
+        open(Section.BOOKS)
+        composeTestRule.onNodeWithText("Dune Part Two").assertDoesNotExist()
+    }
+
+    /** Spec "Hidden on other screens": the bar is not shown on a list detail. */
+    @Test
+    fun theBarIsHiddenOnAListDetail() {
+        open(Section.LISTS)
+        composeTestRule.onNodeWithTag(ListsTags.CREATE_BUTTON).performClick()
+        composeTestRule.onNodeWithTag(ListsTags.CREATE_NAME_FIELD).performTextInput("Club")
+        composeTestRule.onNodeWithTag(ListsTags.CREATE_CONFIRM_BUTTON).performClick()
+        waitForText("Club")
+        composeTestRule.onNodeWithText("Club").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag(Section.LISTS.tag).assertDoesNotExist()
+    }
+
+    /** Spec shared-book-lists "Create List": the dialog preselects the last library section. */
+    @Test
+    fun createListPreselectsTheKindOfTheLastSection() {
+        open(Section.MOVIES)
+        open(Section.LISTS)
+        composeTestRule.onNodeWithTag(ListsTags.CREATE_BUTTON).performClick()
+        composeTestRule.onNodeWithTag(ListsTags.CREATE_KIND_MOVIES).assertIsSelected()
+        composeTestRule.onNodeWithTag(ListsTags.CREATE_KIND_BOOKS).assertIsNotSelected()
+        composeTestRule.onNodeWithTag(ListsTags.CREATE_CANCEL_BUTTON).performClick()
+
+        open(Section.BOOKS)
+        open(Section.LISTS)
+        composeTestRule.onNodeWithTag(ListsTags.CREATE_BUTTON).performClick()
+        composeTestRule.onNodeWithTag(ListsTags.CREATE_KIND_BOOKS).assertIsSelected()
+    }
+
+    /** S8: on a 320x640 phone with the bottom bar the first row is on screen. */
+    @Test
+    @Config(sdk = [34], application = SmokeTestApp::class, qualifiers = "w320dp-h640dp")
+    fun theFirstMovieRowIsVisibleOnASmallPhoneWithTheBottomBar() {
+        val app = ApplicationProvider.getApplicationContext<SmokeTestApp>()
+        runBlocking {
+            app.movies.save(
+                Movie("m1", "Past Lives", "", null, null, "", LocalDate.of(2025, 2, 22))
+            )
+        }
+        open(Section.MOVIES)
+        waitForTag(MovieListTags.item("m1"))
+
+        composeTestRule.onNodeWithTag(Section.MOVIES.tag).assertIsDisplayed()
+        composeTestRule.onNodeWithTag(MovieListTags.item("m1")).assertIsDisplayed()
     }
 }

@@ -7,7 +7,7 @@ import androidx.compose.ui.graphics.vector.addPathNodes
 import androidx.compose.ui.unit.dp
 
 /** A 24dp icon from one Material path, drawn locally: the app has no icons dependency. */
-private fun materialIcon(name: String, pathData: String): ImageVector = ImageVector.Builder(
+internal fun materialIcon(name: String, pathData: String): ImageVector = ImageVector.Builder(
     name = name,
     defaultWidth = 24.dp,
     defaultHeight = 24.dp,

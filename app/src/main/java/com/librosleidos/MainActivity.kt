@@ -4,20 +4,29 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.NavGraph.Companion.findStartDestination
+import androidx.navigation.NavHostController
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.librosleidos.di.AppContainer
@@ -31,6 +40,7 @@ import com.librosleidos.ui.account.SignOutRoute
 import com.librosleidos.ui.auth.AuthGate
 import com.librosleidos.ui.auth.PasswordResetRoute
 import com.librosleidos.ui.auth.SignInRoute
+import com.librosleidos.ui.components.RegisterTopBarTitle
 import com.librosleidos.ui.components.SearchTopBar
 import com.librosleidos.ui.components.TopBarSearchHost
 import com.librosleidos.ui.e2eRoot
@@ -44,10 +54,13 @@ import com.librosleidos.ui.lists.ListDetailDestination
 import com.librosleidos.ui.lists.ListDetailRoute
 import com.librosleidos.ui.lists.ListDetailViewModel
 import com.librosleidos.ui.lists.ListsRoute
-import com.librosleidos.ui.lists.ListsTags
 import com.librosleidos.ui.lists.MovieListDetailRoute
 import com.librosleidos.ui.movieedit.MovieEditRoute
 import com.librosleidos.ui.movieedit.MovieEditViewModel
+import com.librosleidos.ui.movies.MovieListRoute
+import com.librosleidos.ui.movies.MovieListViewModel
+import com.librosleidos.ui.navigation.Section
+import com.librosleidos.ui.navigation.SectionBar
 import com.librosleidos.ui.theme.RinconDeLecturaTheme
 
 /**
@@ -62,8 +75,9 @@ import com.librosleidos.ui.theme.RinconDeLecturaTheme
  *
  * List search D5: one [TopBarSearchHost] is passed to the routes that offer
  * search; the bar shows the resumed destination's search, or only the title.
- * Movies D12: the title is the resumed destination's registered title, else
- * the app name (no destination registers one yet).
+ * Movies D11/D12: the signed-in graph sits in an inner Scaffold with the section bar
+ * (Books, Movies, Lists); the title is the resumed destination's registered title, else
+ * the app name.
  */
 class MainActivity : ComponentActivity() {
 
@@ -122,7 +136,7 @@ private object AccountRoutes {
 
 // Route names of the shared lists graph (an object, like SignedOutRoutes, to avoid new baseline entries).
 private object ListRoutes {
-    const val LISTS = "lists"
+    val LISTS = Section.LISTS.route
     const val ARG_LIST_ID = "listId"
     const val JOIN = "join-list"
     const val INVITE = "invite"
@@ -133,6 +147,21 @@ private object ListRoutes {
 private const val ROUTE_LIST = "list"
 private const val ROUTE_EDIT = "edit"
 private const val ARG_BOOK_ID = "bookId"
+
+// Route names of the movie edit destination (an object, like ListRoutes).
+private object MovieRoutes {
+    const val EDIT = "movies/edit"
+    const val ARG_MOVIE_ID = "movieId"
+}
+
+// A null movieId is add mode, like editRoute.
+private fun movieEditRoute(movieId: String?): String = if (movieId ==
+    null
+) {
+    MovieRoutes.EDIT
+} else {
+    "${MovieRoutes.EDIT}?${MovieRoutes.ARG_MOVIE_ID}=$movieId"
+}
 
 // A null bookId means add mode (design D11: nullable StringType argument).
 private fun editRoute(bookId: String?): String =
@@ -148,6 +177,24 @@ private fun listMovieEditRoute(listId: String, movieId: String?): String =
         if (movieId == null) "" else "?${ListRoutes.ARG_MOVIE_ID}=$movieId"
 
 @Composable
+private fun AccountRow(appContainer: AppContainer, onDeleteAccount: () -> Unit) {
+    SignOutRoute(factory = appContainer.signOutViewModelFactory())
+    TextButton(
+        onClick = onDeleteAccount,
+        modifier = Modifier.testTag(DeleteAccountTags.ENTRY_BUTTON)
+    ) {
+        Text("Delete account")
+    }
+}
+
+/** Takes the top-bar [title] for the resumed destination (an owner per destination). */
+@Composable
+private fun SectionTitle(searchHost: TopBarSearchHost, title: String) {
+    val owner = remember { Any() }
+    RegisterTopBarTitle(host = searchHost, owner = owner, title = title)
+}
+
+@Composable
 private fun LibrosLeidosNavHost(
     appContainer: AppContainer,
     uid: String,
@@ -155,24 +202,59 @@ private fun LibrosLeidosNavHost(
     searchHost: TopBarSearchHost
 ) {
     val navController = rememberNavController()
-    NavHost(navController = navController, startDestination = ROUTE_LIST) {
+    val route = navController.currentBackStackEntryAsState().value?.destination?.route
+    // The last library section visited (Books or Movies) decides the kind a new list starts with.
+    var lastLibrary by rememberSaveable { mutableStateOf(Section.BOOKS) }
+    LaunchedEffect(route) {
+        Section.fromRoute(route)?.takeIf { it != Section.LISTS }?.let { lastLibrary = it }
+    }
+    Scaffold(
+        contentWindowInsets = WindowInsets(0),
+        bottomBar = {
+            Section.fromRoute(route)?.let { current ->
+                SectionBar(selected = current, onSelect = { navController.switchTo(it) })
+            }
+        }
+    ) { innerPadding ->
+        LibrosLeidosDestinations(
+            appContainer,
+            uid,
+            reauthPrompt,
+            searchHost,
+            navController,
+            lastLibrary,
+            Modifier.padding(innerPadding)
+        )
+    }
+}
+
+// One entry per section: its state is saved and restored, Back from it returns to the start (Books).
+private fun NavHostController.switchTo(section: Section) {
+    navigate(section.route) {
+        popUpTo(graph.findStartDestination().id) { saveState = true }
+        launchSingleTop = true
+        restoreState = true
+    }
+}
+
+@Composable
+@Suppress("LongParameterList", "LongMethod")
+private fun LibrosLeidosDestinations(
+    appContainer: AppContainer,
+    uid: String,
+    reauthPrompt: ReauthPasswordPrompt,
+    searchHost: TopBarSearchHost,
+    navController: NavHostController,
+    lastLibrary: Section,
+    modifier: Modifier = Modifier
+) {
+    NavHost(navController = navController, startDestination = ROUTE_LIST, modifier = modifier) {
         composable(ROUTE_LIST) {
             val viewModel: BookListViewModel =
                 viewModel(factory = appContainer.bookListViewModelFactory())
+            SectionTitle(searchHost, "My books")
             Column {
-                SignOutRoute(factory = appContainer.signOutViewModelFactory())
-                TextButton(
-                    onClick = { navController.navigate(AccountRoutes.DELETE_ACCOUNT) },
-                    modifier = Modifier.testTag(DeleteAccountTags.ENTRY_BUTTON)
-                ) {
-                    Text("Delete account")
-                }
-                TextButton(
-                    onClick = { navController.navigate(ListRoutes.LISTS) },
-                    modifier = Modifier.testTag(ListsTags.OPEN_BUTTON)
-                ) {
-                    Text("Shared lists")
-                }
+                AccountRow(appContainer) { navController.navigate(AccountRoutes.DELETE_ACCOUNT) }
                 BookListRoute(
                     viewModel = viewModel,
                     searchHost = searchHost,
@@ -182,6 +264,38 @@ private fun LibrosLeidosNavHost(
                 )
             }
         }
+        composable(Section.MOVIES.route) {
+            val viewModel: MovieListViewModel =
+                viewModel(factory = appContainer.movieListViewModelFactory())
+            Column {
+                AccountRow(appContainer) { navController.navigate(AccountRoutes.DELETE_ACCOUNT) }
+                MovieListRoute(
+                    viewModel = viewModel,
+                    searchHost = searchHost,
+                    onAddRequested = { navController.navigate(movieEditRoute(null)) },
+                    onMovieClicked = { id -> navController.navigate(movieEditRoute(id)) },
+                    modifier = Modifier.weight(1f)
+                )
+            }
+        }
+        composable(
+            route = "${MovieRoutes.EDIT}?${MovieRoutes.ARG_MOVIE_ID}={${MovieRoutes.ARG_MOVIE_ID}}",
+            arguments = listOf(
+                navArgument(MovieRoutes.ARG_MOVIE_ID) {
+                    type = NavType.StringType
+                    nullable = true
+                }
+            )
+        ) { backStackEntry ->
+            val movieId = backStackEntry.arguments?.getString(MovieRoutes.ARG_MOVIE_ID)
+            MovieEditRoute(
+                viewModel = viewModel(factory = appContainer.movieEditViewModelFactory(movieId)),
+                onSaveCompleted = { navController.popBackStack() },
+                onCancelRequested = { navController.popBackStack() },
+                searchHost = searchHost,
+                isEdit = movieId != null
+            )
+        }
         composable(AccountRoutes.DELETE_ACCOUNT) {
             DeleteAccountRoute(
                 viewModel = viewModel(factory = appContainer.deleteAccountViewModelFactory(uid)),
@@ -190,10 +304,12 @@ private fun LibrosLeidosNavHost(
             )
         }
         composable(ListRoutes.LISTS) {
+            SectionTitle(searchHost, "Shared lists")
             ListsRoute(
                 viewModel = viewModel(factory = appContainer.listsViewModelFactory()),
                 onOpen = { id -> navController.navigate("${ListRoutes.LISTS}/$id") },
-                onJoinRequested = { navController.navigate(ListRoutes.JOIN) }
+                onJoinRequested = { navController.navigate(ListRoutes.JOIN) },
+                defaultKind = if (lastLibrary == Section.MOVIES) ListKind.MOVIES else ListKind.BOOKS
             )
         }
         composable(ListRoutes.JOIN) {
@@ -283,7 +399,9 @@ private fun LibrosLeidosNavHost(
                     factory = appContainer.movieEditViewModelFactory(movieId, listId)
                 ),
                 onSaveCompleted = { navController.popBackStack() },
-                onCancelRequested = { navController.popBackStack() }
+                onCancelRequested = { navController.popBackStack() },
+                searchHost = searchHost,
+                isEdit = movieId != null
             )
         }
         composable(
@@ -317,11 +435,10 @@ private fun LibrosLeidosNavHost(
             )
         ) { backStackEntry ->
             val bookId = backStackEntry.arguments?.getString(ARG_BOOK_ID)
-            val viewModel: BookEditViewModel = viewModel(
-                factory = appContainer.bookEditViewModelFactory(bookId)
-            )
             BookEditRoute(
-                viewModel = viewModel,
+                viewModel = viewModel<BookEditViewModel>(
+                    factory = appContainer.bookEditViewModelFactory(bookId)
+                ),
                 onSaveCompleted = { navController.popBackStack() },
                 onCancelRequested = { navController.popBackStack() }
             )
