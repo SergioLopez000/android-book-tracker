@@ -26,18 +26,29 @@ import androidx.compose.ui.text.input.ImeAction
  * The activity's top app bar (design D7, D12). Without a [spec] it shows only
  * [title]. A closed spec adds the magnifier ("Search books" by default); an
  * open one replaces the title with a focused single-line field and a "Close
- * search" action. Stateless: [TopBarSearchSpec] owns the open state and the
+ * search" action. An [action] shows before the magnifier while the search is
+ * closed (hidden while it is open). Stateless: [TopBarSearchSpec] owns the open state and the
  * query; its [SearchLabels] name the magnifier and the field (movies D12).
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SearchTopBar(title: String, spec: TopBarSearchSpec?, modifier: Modifier = Modifier) {
+fun SearchTopBar(
+    title: String,
+    spec: TopBarSearchSpec?,
+    modifier: Modifier = Modifier,
+    action: TopBarAction? = null
+) {
     TopAppBar(
         modifier = modifier,
         title = {
             if (spec?.isOpen == true) SearchField(spec) else Text(title)
         },
         actions = {
+            if (action != null && spec?.isOpen != true) {
+                IconButton(onClick = action.onClick, modifier = Modifier.testTag(action.tag)) {
+                    Icon(StatsIcon, contentDescription = action.label)
+                }
+            }
             when {
                 spec == null -> Unit
 
