@@ -53,9 +53,9 @@ Files: `A/domain/model/EntryStats.kt`, `A/domain/usecase/GetEntryStatsUseCase.kt
 
 Files: `A/ui/stats/{StatsUiState,StatsViewModel,StatsCopy,StatsTags}.kt`; tests `ui/stats/{StatsViewModelTest,StatsLabelTest}.kt`.
 
-- [ ] 2.1 RED: `statsLabel` → "2024: 12 books", "2023: 1 book", "2024: 3 movies", "2020: 1 movie". GREEN: `StatsCopy`, `statsLabel` (D4). Spec: LS "Statistics Accessibility".
-- [ ] 2.2 RED: `StatsViewModel` starts loading, then rows with `fraction` = count / max (12 of 12 → 1.0, 6 of 12 → 0.5, 1 of 12 → at least `MIN_BAR_FRACTION`); no entries → `isLoading = false`, empty rows; adding an entry updates rows. GREEN: `StatsUiState`, `StatsViewModel` (D8). Spec: LS "Proportional Bars", "Empty Statistics".
-- [ ] 2.3 RED/GREEN: `StatsTags("book_stats")` yields `book_stats`, `book_stats_loading`, `book_stats_empty_state`, `book_stats_row_2024`, `book_stats_bar_2024`, `book_stats_count_2024`, `book_stats_back_button`; the movie prefix likewise. Spec: LS "Statistics Tags".
+- [x] 2.1 RED: `statsLabel` → "2024: 12 books", "2023: 1 book", "2024: 3 movies", "2020: 1 movie". GREEN: `StatsCopy`, `statsLabel` (D4). Spec: LS "Statistics Accessibility".
+- [x] 2.2 RED: `StatsViewModel` starts loading, then rows with `fraction` = count / max (12 of 12 → 1.0, 6 of 12 → 0.5, 1 of 12 → at least `MIN_BAR_FRACTION`); no entries → `isLoading = false`, empty rows; adding an entry updates rows. GREEN: `StatsUiState`, `StatsViewModel` (D8). Spec: LS "Proportional Bars", "Empty Statistics".
+- [x] 2.3 RED/GREEN: `StatsTags("book_stats")` yields `book_stats`, `book_stats_loading`, `book_stats_empty_state`, `book_stats_row_2024`, `book_stats_bar_2024`, `book_stats_count_2024`, `book_stats_back_button`; the movie prefix likewise. Spec: LS "Statistics Tags".
 
 ## Slice 3 (PR3): Screen (~380 lines)
 
