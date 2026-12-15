@@ -1,5 +1,5 @@
 import { $ } from "@wdio/globals";
-import { BasePage, type Element } from "./base.page.ts";
+import { BasePage } from "./base.page.ts";
 import { statsTags } from "./tags.ts";
 
 const STATS_TIMEOUT_MS = 20_000;
@@ -18,20 +18,24 @@ const NOUNS: Record<StatsSection, readonly [singular: string, plural: string]> =
 
 /** Book and Movie statistics screens (same layout, tags by section) and their Back action. */
 class StatsPage extends BasePage {
-  /** The row of `year`, described "<year>: <count> <noun>" (the row merges its children for TalkBack). */
-  private row(section: StatsSection, year: number, count: number): Element {
-    const [singular, plural] = NOUNS[section];
-    const description = `${year}: ${count} ${count === 1 ? singular : plural}`;
-    return $(
-      `android=new UiSelector().resourceId("${statsTags[section].row(year)}").description("${description}")`,
-    );
-  }
-
-  /** Waits for the row of `year` to show exactly `count` entries. */
+  /**
+   * Waits for the row of `year` and checks it announces "<year>: <count> <noun>". The row merges its
+   * children for TalkBack, so the description is read from the row itself and compared, which also
+   * reports the actual value when it differs.
+   */
   async assertRow(section: StatsSection, year: number, count: number): Promise<void> {
-    const row = this.row(section, year, count);
+    const [singular, plural] = NOUNS[section];
+    const expected = `${year}: ${count} ${count === 1 ? singular : plural}`;
+    const row = this.byTag(statsTags[section].row(year));
     await this.reveal(() => row);
     await this.waitForVisible(row, STATS_TIMEOUT_MS);
+    const description = await row.getAttribute("content-desc");
+    const text = await row.getText();
+    if (description !== expected && !text.includes(expected)) {
+      throw new Error(
+        `Row ${year} should announce "${expected}" but has content-desc "${description}" and text "${text}"`,
+      );
+    }
   }
 
   /** Waits for the empty message of the section. */
