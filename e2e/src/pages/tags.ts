@@ -1,6 +1,6 @@
 /**
  * Mirror of the Kotlin test tags (`BookListTags.kt`, `BookEditTags.kt`, the search tags of `ListsTags.kt`,
- * `SectionNavigation.kt` (`Section`), `MovieListTags.kt` and `MovieEditTags.kt`).
+ * `SectionNavigation.kt` (`Section`), `MovieListTags.kt`, `MovieEditTags.kt` and `StatsTags.kt`).
  * Robolectric pins the Kotlin side; the e2e run pins this side. Renaming a tag
  * in the app is a breaking change for this suite.
  */
@@ -26,6 +26,7 @@ export const bookListTags = {
   deleteConfirmButton: "book_list_delete_confirm_button",
   deleteCancelButton: "book_list_delete_cancel_button",
   count: "book_list_count",
+  statsButton: "book_list_stats_button",
   searchButton: "book_list_search_button",
   searchField: "book_list_search_field",
   searchCloseButton: "book_list_search_close_button",
@@ -83,6 +84,7 @@ export const movieListTags = {
   emptyState: "movie_list_empty_state",
   filterEmpty: "movie_list_filter_empty",
   count: "movie_list_count",
+  statsButton: "movie_list_stats_button",
   searchButton: "movie_list_search_button",
   searchField: "movie_list_search_field",
   searchCloseButton: "movie_list_search_close_button",
@@ -117,4 +119,23 @@ export const movieEditTags = {
   notFound: "movie_edit_not_found",
   notFoundBackButton: "movie_edit_not_found_back_button",
   error: (field: MovieEditField): string => `movie_edit_error_${field}`,
+} as const;
+
+/** Tags of one Statistics screen, built from the section prefix like the Kotlin `StatsTags`. */
+function statsTagsOf(prefix: string) {
+  return {
+    list: prefix,
+    loading: `${prefix}_loading`,
+    emptyState: `${prefix}_empty_state`,
+    backButton: `${prefix}_back_button`,
+    row: (year: number): string => `${prefix}_row_${year}`,
+    bar: (year: number): string => `${prefix}_bar_${year}`,
+    count: (year: number): string => `${prefix}_count_${year}`,
+  } as const;
+}
+
+/** The Book and Movie statistics tags (`StatsTags.BOOKS`, `StatsTags.MOVIES`). */
+export const statsTags = {
+  books: statsTagsOf("book_stats"),
+  movies: statsTagsOf("movie_stats"),
 } as const;

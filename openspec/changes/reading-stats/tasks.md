@@ -84,10 +84,10 @@ Files: `A/MainActivity.kt`, `A/di/AppContainer.kt`, `A/ui/list/BookListRoute.kt`
 
 Files: `e2e/src/pages/{tags.ts,tags.test.ts,bookList.page.ts,movieList.page.ts,stats.page.ts}`, `e2e/src/tests/readingStats.e2e.ts`, `e2e/src/structure.test.ts`, `README.md`.
 
-- [ ] 6.1 RED: `tags.test.ts` pins every `*_stats_*` tag and `*_list_stats_button` against the Kotlin values; `structure.test.ts` adds the markers `book_stats` and `movie_stats` and requires `stats.page.ts`. GREEN: mirror in `tags.ts`. Spec: E2E "Test Tag Naming", "Page Objects".
-- [ ] 6.2 Page Objects: `statsButton` tap in the list pages; `stats.page.ts` (`assertRow(section, year, count)` checking the row description "{year}: {count} {noun}", `assertEmpty`, `back`). The year is the current year at run time. Spec: E2E "Page Objects".
-- [ ] 6.3 `readingStats.e2e.ts`, one behavior per test, each under 60 s: (a) Books empty → statistics icon → empty message → Back; (b) add a book → statistics → "{current year}: 1 book" → Back to the list; (c) Movies: add a movie → statistics → "{current year}: 1 movie"; (d) books and movies are counted apart (a movie does not appear in Book statistics). Spec: E2E "Statistics Flow".
-- [ ] 6.4 README: feature bullet (Spanish text stays Spanish) and the tag list if the README lists tags.
+- [x] 6.1 RED: `tags.test.ts` pins every `*_stats_*` tag and `*_list_stats_button` against the Kotlin values; `structure.test.ts` adds the markers `book_stats` and `movie_stats` and requires `stats.page.ts`. GREEN: mirror in `tags.ts`. Spec: E2E "Test Tag Naming", "Page Objects".
+- [x] 6.2 Page Objects: `statsButton` tap in the list pages; `stats.page.ts` (`assertRow(section, year, count)` checking the row description "{year}: {count} {noun}", `assertEmpty`, `back`). The year is the current year at run time. Spec: E2E "Page Objects".
+- [x] 6.3 `readingStats.e2e.ts`, one behavior per test, each under 60 s: (a) Books empty → statistics icon → empty message → Back; (b) add a book → statistics → "{current year}: 1 book" → Back to the list; (c) Movies: add a movie → statistics → "{current year}: 1 movie"; (d) books and movies are counted apart (a movie does not appear in Book statistics). Spec: E2E "Statistics Flow".
+- [x] 6.4 README: feature bullet (Spanish text stays Spanish) and the tag list if the README lists tags.
 
 ## After the slices
 

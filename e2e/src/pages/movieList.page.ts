@@ -72,6 +72,15 @@ class MovieListPage extends BasePage {
     throw new Error(`No list item with an id shows the title "${title}"`);
   }
 
+  private get statsButton(): Element {
+    return this.byTag(movieListTags.statsButton);
+  }
+
+  /** Taps the top-bar statistics icon ("Show movie statistics"). */
+  async openStatistics(): Promise<void> {
+    await this.tap(this.statsButton);
+  }
+
   async tapAdd(): Promise<void> {
     await this.tap(this.addButton);
   }
