@@ -82,7 +82,7 @@ Revert the slice PRs in reverse order. No data, rules or port changed, so nothin
 
 ## Open Questions
 
-Each has a recommended default; the defaults become decisions if the user approves the plan without answering.
+Resolved 2026-12-14: the user accepted the default of every question below (1–7). The defaults are the decisions.
 
 1. **Scope of the count.** Do the statistics follow the list's current date range, minimum rating and search? Default: no, they count ALL entries of the section (a yearly summary that changes with a chip is confusing). Alternative: follow the list's filters.
 2. **Current year.** Default: the current year is shown like any other year even though it is partial (no "so far" marker), because every year with an entry is shown. Alternative: mark it "(so far)".
