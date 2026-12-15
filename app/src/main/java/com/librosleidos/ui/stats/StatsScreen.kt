@@ -78,8 +78,10 @@ private fun StatsRowItem(row: StatsRow, copy: StatsCopy, tags: StatsTags) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .testTag(tags.row(row.year))
-            .semantics(mergeDescendants = true) { contentDescription = label },
+            .clearAndSetSemantics {
+                testTag = tags.row(row.year)
+                contentDescription = label
+            },
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(text = row.year.toString(), modifier = Modifier.width(YEAR_WIDTH))
