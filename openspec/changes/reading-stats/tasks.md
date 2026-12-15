@@ -41,13 +41,13 @@ Files: `A/domain/model/EntryStats.kt`, `A/domain/usecase/GetEntryStatsUseCase.kt
 
 ### 1.1 `countByYear` (D1)
 
-- [ ] 1.1.1 RED: with a test-only `LoggedEntry`: dates 2024-01-05, 2024-12-31, 2023-06-01 → `[YearCount(2024, 2), YearCount(2023, 1)]` (most recent first, input order irrelevant); entries in 2024 and 2020 → no 2021–2023 rows; empty list → empty; one entry → one row; a book dated 2024-12-31 and one 2025-01-01 land in different years. Fails: no `countByYear`. Spec: LS "Per-Year Count".
-- [ ] 1.1.2 GREEN: `YearCount`, `countByYear` (group by `loggedOn.year`, sort descending).
+- [x] 1.1.1 RED: with a test-only `LoggedEntry`: dates 2024-01-05, 2024-12-31, 2023-06-01 → `[YearCount(2024, 2), YearCount(2023, 1)]` (most recent first, input order irrelevant); entries in 2024 and 2020 → no 2021–2023 rows; empty list → empty; one entry → one row; a book dated 2024-12-31 and one 2025-01-01 land in different years. Fails: no `countByYear`. Spec: LS "Per-Year Count".
+- [x] 1.1.2 GREEN: `YearCount`, `countByYear` (group by `loggedOn.year`, sort descending).
 
 ### 1.2 Use case (D1, D2)
 
-- [ ] 1.2.1 RED: with a fake `EntryRepository` holding 3 entries, `GetEntryStatsUseCase(repo)()` emits the counts; adding an entry re-emits; the fake records `observe(sort, minRating = null, fromEpochDay = null)` (no filter applied); a `Book` and a `Movie` repository work through the same use case. Fails: no use case. Spec: LS "Statistics Count All Entries of the Section".
-- [ ] 1.2.2 GREEN: `GetEntryStatsUseCase`. TRIANGULATE: two sections stay independent (different repositories).
+- [x] 1.2.1 RED: with a fake `EntryRepository` holding 3 entries, `GetEntryStatsUseCase(repo)()` emits the counts; adding an entry re-emits; the fake records `observe(sort, minRating = null, fromEpochDay = null)` (no filter applied); a `Book` and a `Movie` repository work through the same use case. Fails: no use case. Spec: LS "Statistics Count All Entries of the Section".
+- [x] 1.2.2 GREEN: `GetEntryStatsUseCase`. TRIANGULATE: two sections stay independent (different repositories).
 
 ## Slice 2 (PR2): State and ViewModel (~300 lines)
 
