@@ -37,7 +37,7 @@ Authored changed lines (production + tests + docs), excluding generated files.
 
 ## Slice 1 (PR1): Domain count (~220 lines)
 
-Files: `A/domain/model/EntryStats.kt`, `A/domain/usecase/GetEntryStatsUseCase.kt`; tests `domain/model/EntryStatsTest.kt`, `domain/usecase/GetEntryStatsUseCaseTest.kt`.
+Files: `A/domain/model/YearCount.kt` (named after the class for detekt/ktlint; the plan said `EntryStats.kt`, L8), `A/domain/usecase/GetEntryStatsUseCase.kt`; tests `domain/model/EntryStatsTest.kt`, `domain/usecase/GetEntryStatsUseCaseTest.kt`.
 
 ### 1.1 `countByYear` (D1)
 
@@ -77,7 +77,7 @@ Files: `A/ui/components/{TopBarSearch,SearchTopBar,StatsIcons}.kt`; tests `ui/co
 Files: `A/MainActivity.kt`, `A/di/AppContainer.kt`, `A/ui/list/BookListRoute.kt`, `A/ui/movies/MovieListRoute.kt`; tests `SmokeTest`-style navigation tests.
 
 - [x] 5.1 RED: Books shows `book_list_stats_button` with description "Show book statistics"; tapping it shows the Book statistics screen titled "Book statistics" with the book counts; movies likewise ("Show movie statistics", "Movie statistics", `movie_stats_*`). Fails: no route. Spec: LS "Statistics Top-Bar Action", "Separate Book and Movie Statistics".
-- [x] 5.2 RED: no bottom bar on either statistics route; Back (system and the "Back" button) returns to the section with its minimum-rating chip and sort unchanged; with the Books search open and a query, the search field and query are intact after Back. Spec: SN "Bottom Navigation Bar", LS "Statistics Navigation".
+- [x] 5.2 RED: no bottom bar on either statistics route; Back (system and the "Back" button) returns to the section with its minimum-rating chip and sort unchanged; with the Books search open and a query, the search field and query are intact after Back (deviation, L16: not testable by design, the icon is hidden while the search is open, Q7). Spec: SN "Bottom Navigation Bar", LS "Statistics Navigation".
 - [x] 5.3 RED: statistics ignore the list's filters (select "8+" on Books; the stats still count every book); the icon is shown with an empty section. GREEN: `StatsRoutes`, `composable` entries with `SectionTitle`, factories `bookStatsViewModelFactory()`/`movieStatsViewModelFactory()`, `onStatsRequested` in the library routes (D6, D7). PRESERVE: existing navigation, search and bottom bar tests green. Spec: LS "Statistics Count All Entries of the Section", SN "Section Titles".
 
 ## Slice 6 (PR6): E2e and docs (~330 lines)
@@ -85,12 +85,13 @@ Files: `A/MainActivity.kt`, `A/di/AppContainer.kt`, `A/ui/list/BookListRoute.kt`
 Files: `e2e/src/pages/{tags.ts,tags.test.ts,bookList.page.ts,movieList.page.ts,stats.page.ts}`, `e2e/src/tests/readingStats.e2e.ts`, `e2e/src/structure.test.ts`, `README.md`.
 
 - [x] 6.1 RED: `tags.test.ts` pins every `*_stats_*` tag and `*_list_stats_button` against the Kotlin values; `structure.test.ts` adds the markers `book_stats` and `movie_stats` and requires `stats.page.ts`. GREEN: mirror in `tags.ts`. Spec: E2E "Test Tag Naming", "Page Objects".
-- [x] 6.2 Page Objects: `statsButton` tap in the list pages; `stats.page.ts` (`assertRow(section, year, count)` checking the row description "{year}: {count} {noun}", `assertEmpty`, `back`). The year is the current year at run time. Spec: E2E "Page Objects".
-- [x] 6.3 `readingStats.e2e.ts`, one behavior per test, each under 60 s: (a) Books empty → statistics icon → empty message → Back; (b) add a book → statistics → "{current year}: 1 book" → Back to the list; (c) Movies: add a movie → statistics → "{current year}: 1 movie"; (d) books and movies are counted apart (a movie does not appear in Book statistics). Spec: E2E "Statistics Flow".
+- [x] 6.2 Page Objects: `statsButton` tap in the list pages; `stats.page.ts` (`assertRow(section, year, count)` checking the resource id and the row description (L19-L22: a first version matched a combined selector and an intermediate one read the row by tag; both failed because the row had two accessibility nodes; fixed with `clearAndSetSemantics { testTag; contentDescription }` in `StatsRowItem`, back to resourceId + description) "{year}: {count} {noun}", `assertEmpty`, `back`). The year is the current year at run time. Spec: E2E "Page Objects".
+- [x] 6.3 `readingStats.e2e.ts`, one behavior per test, each under 60 s: (a) Books empty → statistics icon → empty message → Back; (b) add a book → statistics → "{current year}: 1 book" → Back to the list; (c) Movies: add a movie → statistics → "{current year}: 1 movie"; (d) books and movies are counted apart (a movie does not appear in Book statistics). Shipped as 4 short tests (L18). Spec: E2E "Statistics Flow".
 - [x] 6.4 README: feature bullet (Spanish text stays Spanish) and the tag list if the README lists tags.
 
 ## After the slices
 
-- [ ] 7.1 **[USER]** Manual exploratory test in **dev** (both sections: empty, several years, many years, TalkBack on a row, 320 dp width, search open then statistics, Back keeps filters); record it in a comment on #18; add the `qa:approved` label.
-- [ ] 7.2 Verify report (`verify-report.md`), then archive: sync the delta specs into `openspec/specs/` and move the change to `openspec/changes/archive/YYYY-MM-DD-reading-stats/` with an archive report.
+- [x] 7.1 **[USER]** (passed, L24: debug build of dev `2cba20ad` on a Galaxy A54 (SM-A546B); `qa:approved` set and comment on #18) Manual exploratory test in **dev** (both sections: empty, several years, many years, TalkBack on a row, 320 dp width, search open then statistics, Back keeps filters); record it in a comment on #18; add the `qa:approved` label.
+- [x] 7.2 (done in `docs/archive-reading-stats`, archived as `2026-12-15-reading-stats`) Verify report (`verify-report.md`), then archive: sync the delta specs into `openspec/specs/` and move the change to `openspec/changes/archive/YYYY-MM-DD-reading-stats/` with an archive report.
 - [ ] 7.3 **[USER]** Promotion dev → staging (no rules deploy needed).
+  - Left open at archive: the promotion is the next step after the archive PR (L24); it has not happened yet.
