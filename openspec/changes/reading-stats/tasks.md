@@ -61,9 +61,9 @@ Files: `A/ui/stats/{StatsUiState,StatsViewModel,StatsCopy,StatsTags}.kt`; tests 
 
 Files: `A/ui/stats/{StatsScreen,StatsRoute}.kt`; tests `ui/stats/StatsScreenTest.kt` (Robolectric Compose).
 
-- [ ] 3.1 RED: rows show year and count; the row's content description is "2024: 12 books"; the bar of the busiest year fills its track and a half-count bar is half as wide (bounds); the bar has no semantics of its own; rows are in the given order (most recent first). GREEN: `StatsScreen` rows with `LazyColumn` (D3, D4). Spec: LS "Per-Year Count", "Proportional Bars", "Statistics Accessibility".
-- [ ] 3.2 RED: empty state shows "No books to count yet. Add one to see your statistics." (movies copy likewise) and no rows; loading shows only the indicator; "Back" calls `onBack`. GREEN: empty/loading/Back (D8, D9). Spec: LS "Empty Statistics".
-- [ ] 3.3 RED/GREEN: `StatsRoute` wires ViewModel state to the screen and registers nothing in the top bar. TRIANGULATE: a 40-year history scrolls (last row reachable) at the 320 dp width without clipping the count.
+- [x] 3.1 RED: rows show year and count; the row's content description is "2024: 12 books"; the bar of the busiest year fills its track and a half-count bar is half as wide (bounds); the bar has no semantics of its own; rows are in the given order (most recent first). GREEN: `StatsScreen` rows with `LazyColumn` (D3, D4). Spec: LS "Per-Year Count", "Proportional Bars", "Statistics Accessibility".
+- [x] 3.2 RED: empty state shows "No books to count yet. Add one to see your statistics." (movies copy likewise) and no rows; loading shows only the indicator; "Back" calls `onBack`. GREEN: empty/loading/Back (D8, D9). Spec: LS "Empty Statistics".
+- [x] 3.3 RED/GREEN: `StatsRoute` wires ViewModel state to the screen and registers nothing in the top bar. TRIANGULATE: a 40-year history scrolls (last row reachable) at the 320 dp width without clipping the count.
 
 ## Slice 4 (PR4): Top-bar action slot (~300 lines)
 
