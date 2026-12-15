@@ -23,11 +23,13 @@ const SELECTOR_MARKERS = [
   "movie_list_",
   "movie_edit_",
   "section_nav_",
+  "book_stats",
+  "movie_stats",
 ];
 const ALLOWED_DIRS = [join(srcDir, "pages"), join(srcDir, "support")];
 
 test("every Page Object exists", () => {
-  for (const name of ["bookList", "bookEdit", "movieList", "movieEdit", "sectionNav"]) {
+  for (const name of ["bookList", "bookEdit", "movieList", "movieEdit", "sectionNav", "stats"]) {
     assert.ok(existsSync(join(srcDir, "pages", `${name}.page.ts`)), `${name}.page.ts is missing`);
   }
 });
@@ -68,5 +70,13 @@ test("the movie section flow is one of the scanned specs", () => {
   assert.ok(
     specs.includes(join(srcDir, "tests", "movieSection.e2e.ts")),
     "src/tests/movieSection.e2e.ts is missing",
+  );
+});
+
+test("the statistics flow is one of the scanned specs", () => {
+  const specs = listTsFiles(join(srcDir, "tests"));
+  assert.ok(
+    specs.includes(join(srcDir, "tests", "readingStats.e2e.ts")),
+    "src/tests/readingStats.e2e.ts is missing",
   );
 });

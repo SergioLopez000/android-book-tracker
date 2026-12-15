@@ -64,6 +64,15 @@ class BookListPage extends BasePage {
     throw new Error(`No list item with an id shows the title "${title}"`);
   }
 
+  private get statsButton(): Element {
+    return this.byTag(bookListTags.statsButton);
+  }
+
+  /** Taps the top-bar statistics icon ("Show book statistics"). */
+  async openStatistics(): Promise<void> {
+    await this.tap(this.statsButton);
+  }
+
   async tapAdd(): Promise<void> {
     await this.tap(this.addButton);
   }

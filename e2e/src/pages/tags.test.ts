@@ -11,6 +11,7 @@ import {
   movieEditTags,
   movieListTags,
   sectionNavTags,
+  statsTags,
 } from "./tags.ts";
 import * as tags from "./tags.ts";
 
@@ -156,4 +157,22 @@ test("the movie edit tags mirror MovieEditTags.kt", () => {
   assert.equal(movieEditTags.error("year"), "movie_edit_error_year");
   assert.equal(movieEditTags.error("rating"), "movie_edit_error_rating");
   assert.equal(movieEditTags.error("date_watched"), "movie_edit_error_date_watched");
+});
+
+test("the statistics tags mirror StatsTags.kt", () => {
+  for (const [section, prefix] of [["books", "book_stats"], ["movies", "movie_stats"]] as const) {
+    const t = statsTags[section];
+    assert.equal(t.list, prefix);
+    assert.equal(t.loading, `${prefix}_loading`);
+    assert.equal(t.emptyState, `${prefix}_empty_state`);
+    assert.equal(t.backButton, `${prefix}_back_button`);
+    assert.equal(t.row(2024), `${prefix}_row_2024`);
+    assert.equal(t.bar(2024), `${prefix}_bar_2024`);
+    assert.equal(t.count(2024), `${prefix}_count_2024`);
+  }
+});
+
+test("the statistics icons mirror BookListTags.kt and MovieListTags.kt", () => {
+  assert.equal(bookListTags.statsButton, "book_list_stats_button");
+  assert.equal(movieListTags.statsButton, "movie_list_stats_button");
 });
