@@ -21,7 +21,7 @@ class SmokeTestApp : LibrosLeidosApp() {
 
     val authGateway = InMemoryAuthGateway(initial = AuthState.SignedIn("smoke-user"))
 
-    private val books = InMemoryBookRepository()
+    val books = InMemoryBookRepository()
 
     /** The personal movie store and the shared lists, exposed so a smoke test can inspect where a save landed. */
     val movies = InMemoryEntryRepository<Movie>()

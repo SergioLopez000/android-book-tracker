@@ -23,6 +23,7 @@ object MovieListTags {
     const val FILTER_EMPTY = "movie_list_filter_empty"
     const val COUNT = "movie_list_count"
     const val SEARCH_BUTTON = "movie_list_search_button"
+    const val STATS_BUTTON = "movie_list_stats_button"
     const val SEARCH_FIELD = "movie_list_search_field"
     const val SEARCH_CLOSE_BUTTON = "movie_list_search_close_button"
     const val SEARCH_EMPTY = "movie_list_search_empty"

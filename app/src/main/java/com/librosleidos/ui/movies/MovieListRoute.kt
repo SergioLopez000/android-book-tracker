@@ -6,9 +6,11 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import com.librosleidos.ui.components.RegisterTopBarAction
 import com.librosleidos.ui.components.RegisterTopBarSearch
 import com.librosleidos.ui.components.RegisterTopBarTitle
 import com.librosleidos.ui.components.SearchLabels
+import com.librosleidos.ui.components.TopBarAction
 import com.librosleidos.ui.components.TopBarSearchHost
 import com.librosleidos.ui.components.TopBarSearchSpec
 
@@ -31,13 +33,23 @@ fun MovieListRoute(
     modifier: Modifier = Modifier,
     searchHost: TopBarSearchHost? = null,
     onAddRequested: () -> Unit = {},
-    onMovieClicked: (String) -> Unit = {}
+    onMovieClicked: (String) -> Unit = {},
+    onStatsRequested: () -> Unit = {}
 ) {
     val state by viewModel.uiState.collectAsState()
     val search by viewModel.searchState.collectAsState()
     // A per-destination identity: passing the ViewModel on to another composable trips lint.
     val titleOwner = remember { Any() }
     RegisterTopBarTitle(host = searchHost, owner = titleOwner, title = "My movies")
+    RegisterTopBarAction(
+        host = searchHost,
+        action = TopBarAction(
+            owner = titleOwner,
+            onClick = onStatsRequested,
+            tag = MovieListTags.STATS_BUTTON,
+            label = "Show movie statistics"
+        )
+    )
     RegisterTopBarSearch(
         host = searchHost,
         spec = TopBarSearchSpec(

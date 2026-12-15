@@ -4,8 +4,11 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import com.librosleidos.ui.components.RegisterTopBarAction
 import com.librosleidos.ui.components.RegisterTopBarSearch
+import com.librosleidos.ui.components.TopBarAction
 import com.librosleidos.ui.components.TopBarSearchHost
 import com.librosleidos.ui.components.TopBarSearchSpec
 
@@ -31,10 +34,22 @@ fun BookListRoute(
     modifier: Modifier = Modifier,
     searchHost: TopBarSearchHost? = null,
     onAddRequested: () -> Unit = {},
-    onBookClicked: (String) -> Unit = {}
+    onBookClicked: (String) -> Unit = {},
+    onStatsRequested: () -> Unit = {}
 ) {
     val state by viewModel.uiState.collectAsState()
     val search by viewModel.searchState.collectAsState()
+    // A per-destination identity: passing the ViewModel on to another composable trips lint.
+    val actionOwner = remember { Any() }
+    RegisterTopBarAction(
+        host = searchHost,
+        action = TopBarAction(
+            owner = actionOwner,
+            onClick = onStatsRequested,
+            tag = BookListTags.STATS_BUTTON,
+            label = "Show book statistics"
+        )
+    )
     RegisterTopBarSearch(
         host = searchHost,
         spec = TopBarSearchSpec(
