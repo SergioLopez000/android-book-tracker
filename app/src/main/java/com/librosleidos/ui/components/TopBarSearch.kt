@@ -42,6 +42,13 @@ class TopBarSearchSpec(
 )
 
 /**
+ * An icon action a destination places in the top bar before the search
+ * magnifier (reading-stats D5). [owner] identifies the registering destination;
+ * [label] is the icon's accessibility description.
+ */
+class TopBarAction(val owner: Any, val onClick: () -> Unit, val tag: String, val label: String)
+
+/**
  * The activity-level slot: the search of the resumed destination, if any
  * (design D5). `MainActivity` owns one and passes it explicitly to the routes
  * that offer search (an explicit dependency rather than a `CompositionLocal`,
@@ -49,6 +56,9 @@ class TopBarSearchSpec(
  */
 class TopBarSearchHost {
     var current: TopBarSearchSpec? by mutableStateOf(null)
+
+    /** The resumed destination's action icon, if any (reading-stats D5). */
+    var action: TopBarAction? by mutableStateOf(null)
 
     /** The resumed destination's title, if any; the bar shows the app name otherwise (D12). */
     var title: String? by mutableStateOf(null)
@@ -88,6 +98,22 @@ fun RegisterTopBarSearch(host: TopBarSearchHost?, spec: TopBarSearchSpec) {
         onResume = { host.current = spec },
         onRelease = { if (host.current?.owner === spec.owner) host.current = null },
         onRefresh = { if (host.current?.owner === spec.owner) host.current = spec }
+    )
+}
+
+/**
+ * Places [action] in the top bar while the current lifecycle owner is RESUMED,
+ * with the same owner-checked release as [RegisterTopBarSearch]. A no-op
+ * without a [host].
+ */
+@Composable
+fun RegisterTopBarAction(host: TopBarSearchHost?, action: TopBarAction) {
+    if (host == null) return
+    RegisterWhileResumed(
+        host = host,
+        onResume = { host.action = action },
+        onRelease = { if (host.action?.owner === action.owner) host.action = null },
+        onRefresh = { if (host.action?.owner === action.owner) host.action = action }
     )
 }
 

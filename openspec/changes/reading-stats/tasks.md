@@ -69,8 +69,8 @@ Files: `A/ui/stats/{StatsScreen,StatsRoute}.kt`; tests `ui/stats/StatsScreenTest
 
 Files: `A/ui/components/{TopBarSearch,SearchTopBar,StatsIcons}.kt`; tests `ui/components/{TopBarActionTest,SearchTopBarTest}.kt` (extend).
 
-- [ ] 4.1 RED: `SearchTopBar(title, spec, action)` with an action and a closed search shows the action icon (description = label, tag) before the magnifier; with the search open only "Close search" shows (no action); without an action the bar is identical to today. PRESERVE: all existing search tests unchanged. Spec: LS "Statistics Top-Bar Action".
-- [ ] 4.2 RED: `RegisterTopBarAction` places the action while RESUMED, releases only if it still owns the slot (a leaving screen never clears the next one's action), no-op without a host. GREEN: `TopBarAction`, `TopBarSearchHost.action`, `RegisterTopBarAction`, `StatsIcon` (D5). TRIANGULATE: two owners alternate.
+- [x] 4.1 RED: `SearchTopBar(title, spec, action)` with an action and a closed search shows the action icon (description = label, tag) before the magnifier; with the search open only "Close search" shows (no action); without an action the bar is identical to today. PRESERVE: all existing search tests unchanged. Spec: LS "Statistics Top-Bar Action".
+- [x] 4.2 RED: `RegisterTopBarAction` places the action while RESUMED, releases only if it still owns the slot (a leaving screen never clears the next one's action), no-op without a host. GREEN: `TopBarAction`, `TopBarSearchHost.action`, `RegisterTopBarAction`, `StatsIcon` (D5). TRIANGULATE: two owners alternate.
 
 ## Slice 5 (PR5): Wiring (~380 lines)
 
