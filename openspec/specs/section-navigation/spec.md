@@ -8,7 +8,7 @@ Switch between the Books, Movies and Lists sections of the signed-in app through
 
 ### Requirement: Bottom Navigation Bar
 
-While signed in, the app MUST show a bottom navigation bar with exactly three items, in this order: "Books", "Movies" and "Lists". The bar MUST be shown on the three section destinations (the book library, the movie library and the lists screen) and MUST NOT be shown on any other screen (book or movie edit, list detail, invite, join, delete account) or while signed out. Selecting an item MUST show its destination and mark that item as selected. The lists screen MUST be reached through the "Lists" item; the "Shared lists" button on the book library MUST be removed. The app MUST open on "Books".
+While signed in, the app MUST show a bottom navigation bar with exactly three items, in this order: "Books", "Movies" and "Lists". The bar MUST be shown on the three section destinations (the book library, the movie library and the lists screen) and MUST NOT be shown on any other screen (book or movie edit, list detail, invite, join, delete account, the book and movie statistics) or while signed out. Selecting an item MUST show its destination and mark that item as selected. The lists screen MUST be reached through the "Lists" item; the "Shared lists" button on the book library MUST be removed. The app MUST open on "Books".
 
 #### Scenario: Switch to Movies
 - GIVEN a signed-in user on the book library
@@ -22,7 +22,7 @@ While signed in, the app MUST show a bottom navigation bar with exactly three it
 
 #### Scenario: Hidden on other screens
 - GIVEN the bottom bar is shown on the movie library
-- WHEN the user opens a movie, or opens a list's detail
+- WHEN the user opens a movie, opens a list's detail, or opens the Movie statistics
 - THEN the bottom bar is not shown
 
 #### Scenario: Starts on Books
@@ -75,7 +75,7 @@ The system Back from the movie library or from the lists screen MUST return to t
 
 ### Requirement: Section Titles
 
-The top app bar MUST show "My books" on the book library, "My movies" on the movie library and "Shared lists" on the lists screen. Every screen that exists before this change MUST keep its current title (the app name); the movie edit screen titles come from `movie-entry`.
+The top app bar MUST show "My books" on the book library, "My movies" on the movie library and "Shared lists" on the lists screen. It MUST show "Book statistics" on the Book statistics screen and "Movie statistics" on the Movie statistics screen. Every other screen that exists before this change MUST keep its current title (the app name); the movie edit screen titles come from `movie-entry`.
 
 #### Scenario: Titles follow the section
 - GIVEN a signed-in user
@@ -86,6 +86,11 @@ The top app bar MUST show "My books" on the book library, "My movies" on the mov
 - GIVEN the user opens a book's edit screen
 - WHEN the top app bar is shown
 - THEN it shows the app name
+
+#### Scenario: Statistics titles
+- GIVEN the user opens the statistics from the book library, then from the movie library
+- WHEN the top app bar is shown on each statistics screen
+- THEN it reads "Book statistics", then "Movie statistics", and the library's title returns after Back
 
 ### Requirement: Section Navigation Accessibility
 
