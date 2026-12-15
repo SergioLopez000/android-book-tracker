@@ -22,6 +22,7 @@ object BookListTags {
     const val FILTER_EMPTY = "book_list_filter_empty"
     const val COUNT = "book_list_count"
     const val SEARCH_BUTTON = "book_list_search_button"
+    const val STATS_BUTTON = "book_list_stats_button"
     const val SEARCH_FIELD = "book_list_search_field"
     const val SEARCH_CLOSE_BUTTON = "book_list_search_close_button"
     const val SEARCH_EMPTY = "book_list_search_empty"

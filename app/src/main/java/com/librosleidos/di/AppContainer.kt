@@ -24,6 +24,7 @@ import com.librosleidos.domain.usecase.GetBookByIdUseCase
 import com.librosleidos.domain.usecase.GetBooksUseCase
 import com.librosleidos.domain.usecase.GetEntriesUseCase
 import com.librosleidos.domain.usecase.GetEntryByIdUseCase
+import com.librosleidos.domain.usecase.GetEntryStatsUseCase
 import com.librosleidos.domain.usecase.JoinListUseCase
 import com.librosleidos.domain.usecase.LeaveOrRemoveMemberUseCase
 import com.librosleidos.domain.usecase.SaveBookUseCase
@@ -43,6 +44,7 @@ import com.librosleidos.ui.lists.ListKindViewModel
 import com.librosleidos.ui.lists.ListsViewModel
 import com.librosleidos.ui.movieedit.MovieEditViewModel
 import com.librosleidos.ui.movies.MovieListViewModel
+import com.librosleidos.ui.stats.StatsViewModel
 import java.time.Clock
 import kotlinx.coroutines.flow.first
 
@@ -145,6 +147,16 @@ class AppContainer(
             GetBookByIdUseCase(books),
             bookId
         )
+    }
+
+    /** Statistics of the personal books (reading-stats D7); no filter applies. */
+    fun bookStatsViewModelFactory(): ViewModelProvider.Factory = viewModelFactory {
+        StatsViewModel(GetEntryStatsUseCase(bookRepository))
+    }
+
+    /** Statistics of the personal movies, apart from the books. */
+    fun movieStatsViewModelFactory(): ViewModelProvider.Factory = viewModelFactory {
+        StatsViewModel(GetEntryStatsUseCase(movieRepository))
     }
 
     fun movieListViewModelFactory(): ViewModelProvider.Factory = viewModelFactory {

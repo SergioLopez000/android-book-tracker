@@ -61,6 +61,10 @@ import com.librosleidos.ui.movies.MovieListRoute
 import com.librosleidos.ui.movies.MovieListViewModel
 import com.librosleidos.ui.navigation.Section
 import com.librosleidos.ui.navigation.SectionBar
+import com.librosleidos.ui.stats.StatsCopy
+import com.librosleidos.ui.stats.StatsRoute
+import com.librosleidos.ui.stats.StatsTags
+import com.librosleidos.ui.stats.StatsViewModel
 import com.librosleidos.ui.theme.RinconDeLecturaTheme
 
 /**
@@ -94,7 +98,8 @@ class MainActivity : ComponentActivity() {
                     topBar = {
                         SearchTopBar(
                             title = searchHost.title ?: stringResource(R.string.app_name),
-                            spec = searchHost.current
+                            spec = searchHost.current,
+                            action = searchHost.action
                         )
                     }
                 ) { contentPadding ->
@@ -142,6 +147,12 @@ private object ListRoutes {
     const val INVITE = "invite"
     const val MOVIES = "movies"
     const val ARG_MOVIE_ID = "movieId"
+}
+
+// Route names of the statistics destinations (reading-stats D7): not sections, so no bottom bar.
+private object StatsRoutes {
+    const val BOOKS = "stats/books"
+    const val MOVIES = "stats/movies"
 }
 
 private const val ROUTE_LIST = "list"
@@ -260,6 +271,7 @@ private fun LibrosLeidosDestinations(
                     searchHost = searchHost,
                     onAddRequested = { navController.navigate(editRoute(null)) },
                     onBookClicked = { id -> navController.navigate(editRoute(id)) },
+                    onStatsRequested = { navController.navigate(StatsRoutes.BOOKS) },
                     modifier = Modifier.weight(1f)
                 )
             }
@@ -274,9 +286,34 @@ private fun LibrosLeidosDestinations(
                     searchHost = searchHost,
                     onAddRequested = { navController.navigate(movieEditRoute(null)) },
                     onMovieClicked = { id -> navController.navigate(movieEditRoute(id)) },
+                    onStatsRequested = { navController.navigate(StatsRoutes.MOVIES) },
                     modifier = Modifier.weight(1f)
                 )
             }
+        }
+        composable(StatsRoutes.BOOKS) {
+            val copy = StatsCopy.BOOKS
+            SectionTitle(searchHost, copy.title)
+            StatsRoute(
+                viewModel = viewModel<StatsViewModel<Book>>(
+                    factory = appContainer.bookStatsViewModelFactory()
+                ),
+                copy = copy,
+                tags = StatsTags.BOOKS,
+                onBack = { navController.popBackStack() }
+            )
+        }
+        composable(StatsRoutes.MOVIES) {
+            val copy = StatsCopy.MOVIES
+            SectionTitle(searchHost, copy.title)
+            StatsRoute(
+                viewModel = viewModel<StatsViewModel<Movie>>(
+                    factory = appContainer.movieStatsViewModelFactory()
+                ),
+                copy = copy,
+                tags = StatsTags.MOVIES,
+                onBack = { navController.popBackStack() }
+            )
         }
         composable(
             route = "${MovieRoutes.EDIT}?${MovieRoutes.ARG_MOVIE_ID}={${MovieRoutes.ARG_MOVIE_ID}}",
