@@ -5,8 +5,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /**
- * Shared plumbing for the Phase 4 adapters (REFACTOR: extracted from
- * duplicated code in [OpenLibraryMetadataSource] and [GoogleBooksMetadataSource]).
+ * Shared plumbing for remote JSON and query-string adapters ([OpenLibraryMetadataSource]).
  */
 
 /** Maps every element of a possibly-null [JSONArray] of objects; `null` maps to an empty list. */

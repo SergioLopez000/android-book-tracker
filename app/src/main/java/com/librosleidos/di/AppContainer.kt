@@ -47,26 +47,9 @@ import java.time.Clock
 import kotlinx.coroutines.flow.first
 
 /**
- * Task 7.1 (design D1: manual `AppContainer` on `Application` +
- * `viewModelFactory`; design D2/D3: `ChainedMetadataSource(OpenLibrary,
- * GoogleBooks)` gated by `BuildConfig.GOOGLE_BOOKS_API_KEY`).
- *
- * Assembles the full dependency graph — [CloudServices] (auth, book
- * repository and local cache); [HttpUrlConnectionClient]
- * -> [OpenLibraryMetadataSource] + [GoogleBooksMetadataSource] ->
- * [ChainedMetadataSource]; all 5 use cases — and exposes two
- * `ViewModelProvider.Factory` instances that `MainActivity`'s NavHost uses
- * to construct [BookListViewModel] / [BookEditViewModel], matching the
- * manual-DI approach already used by Phase 5/6's Route files (`viewModel`
- * is constructor-injected there, not looked up).
- *
- * Pure wiring — every dependency is passed straight to a constructor with no
- * conditional branch of its own (the only gate, "is the Google Books key
- * blank", already lives and is tested inside
- * [GoogleBooksMetadataSource.search], Phase 4) — so this class is
- * TDD-exempt scaffold per the tasks doc's own rule, same as Phase 1. The
- * runtime-harness smoke test (task 7.3) proves the whole graph assembles
- * without crashing.
+ * Manual `AppContainer` on `Application` + `viewModelFactory`; metadata lookup chains
+ * [OpenLibraryMetadataSource] (direct) with [CloudServices.metadataFallback] (the authenticated
+ * metadata-proxy callable in production, offline fake in e2e/smoke).
  */
 @Suppress("TooManyFunctions")
 class AppContainer(

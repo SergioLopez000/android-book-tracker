@@ -7,8 +7,8 @@ import com.librosleidos.domain.port.BookMetadataSource
  * Task 4.3 (design D3). Composite adapter: tries [primary] first, advancing
  * to [fallback] only when the primary source fails OR returns no matches.
  * Never advances once the primary already has at least one match (spec:
- * "Search Open Library First"). The wired instance is
- * `ChainedMetadataSource(OpenLibraryMetadataSource(...), GoogleBooksMetadataSource(...))`.
+ * "Search Open Library First"). The wired instance chains
+ * `OpenLibraryMetadataSource` with `CloudServices.metadataFallback`.
  *
  * Total failure (both sources fail) is left as [Result.failure] here — it
  * is [com.librosleidos.domain.usecase.SearchBookMetadataUseCase] (already

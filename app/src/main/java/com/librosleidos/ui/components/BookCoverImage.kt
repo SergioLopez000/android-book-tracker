@@ -11,9 +11,8 @@ import coil3.compose.AsyncImage
  * Task 3.5 (design D11). Renders a book's cover via Coil's [AsyncImage].
  * `coverUrl` is validated locally (blank or non-https) *before* it ever
  * reaches [AsyncImage] — Coil is not consulted at all for an invalid URL,
- * carrying forward the MVP's https-only threat-matrix rule
- * ([com.librosleidos.data.remote.GoogleBooksMetadataSource]'s
- * `toSecureCoverUrl`) as a second line of defense at render time. `null`
+ * carrying forward the https-only threat-matrix rule
+ * ([com.librosleidos.data.remote.CallableMetadataSource]) as a second line of defense at render time. `null`
  * or an invalid `coverUrl` shows [CoverPlaceholder] instead.
  *
  * Spec: "Missing or failed cover image" (list), "Cover shown while
