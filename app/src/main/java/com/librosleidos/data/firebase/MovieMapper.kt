@@ -12,6 +12,8 @@ private object MovieField {
     const val RATING = "rating"
     const val REVIEW = "review"
     const val DATE_WATCHED = "dateWatchedEpochDay"
+    const val POSTER_URL = "posterUrl"
+    const val POSTER_URL_MAX_LENGTH = 300
     const val UPDATED_AT = "updatedAt"
 }
 
@@ -21,7 +23,8 @@ fun Movie.toDto(): MovieDto = MovieDto(
     year = year?.toLong(),
     rating = rating?.value?.toLong(),
     review = review,
-    dateWatchedEpochDay = dateWatched.toEpochDay()
+    dateWatchedEpochDay = dateWatched.toEpochDay(),
+    posterUrl = posterUrl
 )
 
 /** Throws [IllegalArgumentException] for a stored rating outside 1..10, so the repository skips it. */
@@ -32,7 +35,8 @@ fun MovieDto.toDomain(id: String): Movie = Movie(
     year = year?.let(::toIntOrReject),
     rating = rating?.let { Rating(toIntOrReject(it)) },
     review = review,
-    dateWatched = LocalDate.ofEpochDay(dateWatchedEpochDay)
+    dateWatched = LocalDate.ofEpochDay(dateWatchedEpochDay),
+    posterUrl = posterUrl
 )
 
 // Range-check the Long first: toInt() would silently truncate, e.g. 4294967303 to 7.
@@ -54,6 +58,7 @@ fun MovieDto.toFields(updatedAt: Any): Map<String, Any?> = buildMap {
     rating?.let { put(MovieField.RATING, it) }
     put(MovieField.REVIEW, review)
     put(MovieField.DATE_WATCHED, dateWatchedEpochDay)
+    posterUrl?.let { put(MovieField.POSTER_URL, it) }
     put(MovieField.UPDATED_AT, updatedAt)
 }
 
@@ -61,7 +66,9 @@ fun MovieDto.toFields(updatedAt: Any): Map<String, Any?> = buildMap {
  * Reads a stored movie. Unknown fields (and `updatedAt`) are ignored; a
  * missing required field or a wrongly typed one yields `null`, so one
  * malformed document never breaks the listener. An absent or null `year` or
- * `rating` means unset; a non-integer one skips the document.
+ * `rating` means unset; a non-integer one skips the document. A stored
+ * `posterUrl` that is not a valid poster URL (see [isValidPosterUrl]) reads as
+ * unset and the movie still loads.
  */
 fun Map<String, Any?>.toMovieDto(): MovieDto? = MovieDto(
     title = this[MovieField.TITLE] as? String ?: return null,
@@ -69,8 +76,15 @@ fun Map<String, Any?>.toMovieDto(): MovieDto? = MovieDto(
     year = optionalInteger(this[MovieField.YEAR]).getOrElse { return null },
     rating = optionalInteger(this[MovieField.RATING]).getOrElse { return null },
     review = this[MovieField.REVIEW] as? String ?: return null,
-    dateWatchedEpochDay = (this[MovieField.DATE_WATCHED] as? Number)?.toLong() ?: return null
+    dateWatchedEpochDay = (this[MovieField.DATE_WATCHED] as? Number)?.toLong() ?: return null,
+    posterUrl = (this[MovieField.POSTER_URL] as? String)?.takeIf(::isValidPosterUrl)
 )
+
+private val POSTER_URL = Regex("^https://image\\.tmdb\\.org/t/p/[A-Za-z0-9/_.-]+$")
+
+/** The same check as the Firestore rules (`validMovie()`): https, host image.tmdb.org, at most 300 characters. */
+fun isValidPosterUrl(url: String): Boolean =
+    url.length <= MovieField.POSTER_URL_MAX_LENGTH && POSTER_URL.matches(url)
 
 /** Null or absent → success(null); Long or Int → its value; anything else → failure. */
 private fun optionalInteger(stored: Any?): Result<Long?> = when (stored) {

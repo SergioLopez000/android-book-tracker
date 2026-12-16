@@ -4,10 +4,10 @@ import java.time.LocalDate
 
 /**
  * A persisted (or about-to-be-persisted) watched movie (movies-section design
- * D2), entered by hand: there is no poster and no metadata lookup (S3).
+ * D2). [posterUrl] is an optional TMDB poster URL (metadata-proxy D16).
  *
  * `id` is a client-generated, non-empty UUID string. [director] may be empty,
- * [year] is `null` when unset and [rating] is `null` when the movie is
+ * [year] and [posterUrl] are `null` when unset and [rating] is `null` when the movie is
  * unrated. Validation of raw form input lives in
  * [com.librosleidos.domain.usecase.SaveMovieUseCase].
  *
@@ -22,7 +22,8 @@ data class Movie(
     val year: Int?,
     override val rating: Rating?,
     val review: String,
-    val dateWatched: LocalDate
+    val dateWatched: LocalDate,
+    val posterUrl: String? = null
 ) : LoggedEntry {
     override val loggedOn: LocalDate get() = dateWatched
     override val searchFields: List<String> get() = listOf(title, director)

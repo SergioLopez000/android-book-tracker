@@ -195,4 +195,78 @@ class MovieMapperTest {
                 repository.observe(BookSort.DATE_FINISHED_DESC, null, null).first()
             )
         }
+
+    private val poster = "https://image.tmdb.org/t/p/w185/abc_1-2.jpg"
+
+    @Test
+    fun `a poster url round trips and is written unchanged under posterUrl`() {
+        val movie = pastLives.copy(posterUrl = poster)
+
+        assertEquals(poster, stored(movie)["posterUrl"])
+        assertEquals(movie, stored(movie).toMovieDto()!!.toDomain("m-1"))
+        assertEquals(
+            movie,
+            MovieCodec.decode(MovieCodec.encode(movie.toDto(), "x"))!!.toDomain("m-1")
+        )
+        assertEquals(poster, movie.copy(title = "Other").posterUrl)
+    }
+
+    @Test
+    fun `a movie without a poster has no posterUrl key and reads as null`() {
+        val fields = stored()
+
+        assertFalse(fields.containsKey("posterUrl"))
+        assertEquals(
+            setOf(
+                "title",
+                "director",
+                "year",
+                "rating",
+                "review",
+                "dateWatchedEpochDay",
+                "updatedAt"
+            ),
+            fields.keys
+        )
+        assertNull(fields.toMovieDto()!!.toDomain("m-1").posterUrl)
+        assertNull((fields + ("posterUrl" to null)).toMovieDto()!!.toDomain("m-1").posterUrl)
+    }
+
+    @Test
+    fun `a stored poster that is not a valid tmdb url is dropped and the movie still loads`() {
+        val invalid = listOf(
+            42L,
+            true,
+            "",
+            "http://image.tmdb.org/t/p/w185/a.jpg",
+            "https://evil.example/t/p/w185/a.jpg",
+            "https://image.tmdb.org.evil.example/t/p/a.jpg",
+            "https://image.tmdb.org@evil.example/t/p/a.jpg",
+            "https://image.tmdb.org/t/p/a.jpg?x=1",
+            "https://image.tmdb.org/t/p/a b.jpg",
+            "https://image.tmdb.org/t/p/" + "a".repeat(300)
+        )
+        for (value in invalid) {
+            val movie = (stored() + ("posterUrl" to value)).toMovieDto()!!.toDomain("m-1")
+            assertNull("$value", movie.posterUrl)
+            assertEquals(pastLives, movie)
+        }
+        val max = "https://image.tmdb.org/t/p/" + "a".repeat(300 - 27)
+        assertEquals(max, (stored() + ("posterUrl" to max)).toMovieDto()!!.posterUrl)
+    }
+
+    @Test
+    fun `the movie repository keeps the poster on save and observe`() = runTest {
+        val remote = FakeEntriesRemote<MovieDto>()
+        val repository = FirestoreMovieRepository(remote, "lists/l/movies")
+        val movie = pastLives.copy(posterUrl = poster)
+
+        repository.save(movie)
+
+        assertEquals(poster, remote.stored("lists/l/movies", "m-1")!!.posterUrl)
+        assertEquals(
+            listOf(movie),
+            repository.observe(BookSort.DATE_FINISHED_DESC, null, null).first()
+        )
+    }
 }
