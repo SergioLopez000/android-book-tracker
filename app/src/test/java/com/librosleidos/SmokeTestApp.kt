@@ -10,6 +10,7 @@ import com.librosleidos.e2e.InMemoryBookRepository
 import com.librosleidos.e2e.InMemoryEntryRepository
 import com.librosleidos.e2e.InMemoryInviteRepository
 import com.librosleidos.e2e.InMemoryLocalCache
+import com.librosleidos.e2e.InMemoryMovieMetadataSource
 import com.librosleidos.e2e.InMemorySharedListRepository
 
 /**
@@ -38,6 +39,7 @@ class SmokeTestApp : LibrosLeidosApp() {
         invites = InMemoryInviteRepository(lists),
         accountDeletion = { InMemoryAccountDeletion(authGateway) },
         localCache = InMemoryLocalCache(books, movies),
-        metadataFallback = InMemoryBookMetadataSource()
+        metadataFallback = InMemoryBookMetadataSource(),
+        movieMetadata = InMemoryMovieMetadataSource()
     )
 }

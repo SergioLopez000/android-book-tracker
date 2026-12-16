@@ -28,6 +28,7 @@ import com.librosleidos.domain.usecase.LeaveOrRemoveMemberUseCase
 import com.librosleidos.domain.usecase.SaveBookUseCase
 import com.librosleidos.domain.usecase.SaveMovieUseCase
 import com.librosleidos.domain.usecase.SearchBookMetadataUseCase
+import com.librosleidos.domain.usecase.SearchMovieMetadataUseCase
 import com.librosleidos.domain.usecase.SignOutUseCase
 import com.librosleidos.ui.account.DeleteAccountViewModel
 import com.librosleidos.ui.account.SignOutViewModel
@@ -89,6 +90,9 @@ class AppContainer(
     private val getBooksUseCase = GetBooksUseCase(bookRepository)
     private val deleteBookUseCase = DeleteBookUseCase(bookRepository)
     private val searchBookMetadataUseCase = SearchBookMetadataUseCase(metadataSource)
+
+    /** Movie lookup over the proxy callable; the screen arrives in a later slice. */
+    val searchMovieMetadataUseCase = SearchMovieMetadataUseCase(cloudServices.movieMetadata)
     private val signOutUseCase = SignOutUseCase(authGateway, localCache)
 
     fun signInViewModelFactory(): ViewModelProvider.Factory = viewModelFactory {
