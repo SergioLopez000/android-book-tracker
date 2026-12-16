@@ -53,14 +53,24 @@ internal fun parseBookMetadataItems(payload: Any?): List<BookMetadata> {
     return items.mapNotNull { rawItem ->
         val entry = rawItem as? Map<*, *> ?: return@mapNotNull null
         val title = (entry["title"] as? String)?.trim()?.takeIf { it.isNotEmpty() }
+            ?.take(Limits.MAX_TEXT_LENGTH)
             ?: return@mapNotNull null
-        val author = (entry["author"] as? String)?.trim().orEmpty()
+        val author = (entry["author"] as? String)?.trim().orEmpty().take(Limits.MAX_TEXT_LENGTH)
         val coverUrl = (entry["coverUrl"] as? String)?.trim()?.takeIf { isHttpsCoverUrl(it) }
         BookMetadata(title = title, author = author, coverUrl = coverUrl)
     }
 }
 
-private fun isHttpsCoverUrl(url: String): Boolean {
-    val uri = runCatching { URI(url) }.getOrNull() ?: return false
-    return uri.scheme?.lowercase() == "https" && !uri.host.isNullOrBlank()
+private fun isHttpsCoverUrl(url: String): Boolean = url.length <= Limits.MAX_COVER_URL_LENGTH &&
+    url.startsWith("https://") &&
+    runCatching { URI(url) }.getOrNull()?.let { uri ->
+        uri.scheme == "https" &&
+            uri.rawUserInfo == null &&
+            uri.userInfo == null &&
+            !uri.host.isNullOrBlank()
+    } == true
+
+private object Limits {
+    const val MAX_TEXT_LENGTH = 300
+    const val MAX_COVER_URL_LENGTH = 2048
 }

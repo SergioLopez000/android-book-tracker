@@ -1,13 +1,19 @@
 package com.librosleidos.data.remote
 
+import com.librosleidos.domain.model.AuthResult
 import com.librosleidos.domain.model.AuthState
 import com.librosleidos.domain.model.BookMetadata
+import com.librosleidos.domain.port.AuthGateway
 import com.librosleidos.domain.usecase.SearchBookMetadataUseCase
 import com.librosleidos.ui.auth.FakeAuthGateway
 import java.io.IOException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.TimeoutCancellationException
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
@@ -189,4 +195,71 @@ class CallableMetadataSourceTest {
             assertEquals("Parent coroutine cancelled", caught.message)
         }
     }
+
+    @Test
+    fun `drops coverUrl with userinfo, uppercase scheme, missing host or overlong URL`() = runTest {
+        val hostileUrls = listOf(
+            "https://user:pass@books.google.com/cover.jpg",
+            "https://books.google.com@evil.example/cover.jpg",
+            "HTTPS://books.google.com/cover.jpg",
+            "https:///cover.jpg",
+            "https://",
+            "https://bad host/cover.jpg",
+            "://bad",
+            "https://books.google.com/" + "a".repeat(2048)
+        )
+        val callable = FakeMetadataCallable {
+            mapOf(
+                "items" to hostileUrls.mapIndexed { idx, url ->
+                    mapOf(
+                        "title" to "Book $idx " + "t".repeat(310),
+                        "author" to "a".repeat(310),
+                        "coverUrl" to url
+                    )
+                }
+            )
+        }
+        val source = CallableMetadataSource(callable, signedInAuth())
+
+        val items = source.search("books").getOrThrow()
+
+        assertEquals(hostileUrls.size, items.size)
+        items.forEach { item ->
+            assertNull("Expected hostile coverUrl dropped: ${item.coverUrl}", item.coverUrl)
+            assertEquals(300, item.title.length)
+            assertEquals(300, item.author.length)
+        }
+    }
+
+    @Test
+    fun `cancellation while waiting on authState rethrows CancellationException with zero calls`() =
+        runTest {
+            val neverAuth = object : AuthGateway {
+                override val authState: Flow<AuthState> = flow { awaitCancellation() }
+                override suspend fun signOut() = Unit
+                override suspend fun signInWithEmail(email: String, password: String) =
+                    AuthResult.Success
+                override suspend fun register(email: String, password: String) = AuthResult.Success
+                override suspend fun sendPasswordReset(email: String) = AuthResult.Success
+                override suspend fun signInWithGoogle() = AuthResult.Success
+            }
+            val callable = FakeMetadataCallable { error("Should not be called") }
+            val source = CallableMetadataSource(callable, neverAuth)
+            var rethrown: CancellationException? = null
+
+            val job = launch {
+                try {
+                    source.search("dune")
+                } catch (cancelled: CancellationException) {
+                    rethrown = cancelled
+                    throw cancelled
+                }
+            }
+            testScheduler.runCurrent()
+            job.cancel(CancellationException("Auth wait cancelled"))
+            testScheduler.runCurrent()
+
+            assertEquals("Auth wait cancelled", rethrown?.message)
+            assertTrue(callable.queries.isEmpty())
+        }
 }
