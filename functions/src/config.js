@@ -1,6 +1,6 @@
 "use strict";
 
-// Single source of truth for the limits and deployment options of searchBookMetadata.
+// Single source of truth for the limits and deployment options of the metadata callables.
 module.exports = Object.freeze({
   REGION: "europe-southwest1",
   RATE_LIMIT_MAX_CALLS: 60,
@@ -10,6 +10,8 @@ module.exports = Object.freeze({
   QUERY_MIN_LENGTH: 2,
   QUERY_MAX_LENGTH: 200,
   MAX_RESULTS: 20,
+  MAX_MOVIE_RESULTS: 5,
+  TMDB_LANGUAGE: "es-ES",
   MAX_TEXT_LENGTH: 300,
   UPSTREAM_TIMEOUT_MS: 5000,
   MAX_INSTANCES: 2,
