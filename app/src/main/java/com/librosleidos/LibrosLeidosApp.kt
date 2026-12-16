@@ -27,6 +27,7 @@ import com.librosleidos.data.firebase.UidScopedInviteRepository
 import com.librosleidos.data.firebase.UidScopedSharedListRepository
 import com.librosleidos.data.firebase.appCheckProviderFactory
 import com.librosleidos.data.remote.CallableMetadataSource
+import com.librosleidos.data.remote.CallableMovieMetadataSource
 import com.librosleidos.di.ActivityHolder
 import com.librosleidos.di.AppContainer
 import com.librosleidos.di.CloudServices
@@ -99,7 +100,14 @@ open class LibrosLeidosApp : Application() {
                     listsFor(uid).movieRepositoryFor(listId)
                 }
             },
-            metadataFallback = CallableMetadataSource(FirebaseMetadataCallable(), auth)
+            metadataFallback = CallableMetadataSource(
+                FirebaseMetadataCallable(FirebaseMetadataCallable.BOOK_CALLABLE),
+                auth
+            ),
+            movieMetadata = CallableMovieMetadataSource(
+                FirebaseMetadataCallable(FirebaseMetadataCallable.MOVIE_CALLABLE),
+                auth
+            )
         )
     }
 }

@@ -12,6 +12,7 @@ import com.librosleidos.data.firebase.UidScopedBookRepository
 import com.librosleidos.data.firebase.UidScopedEntryRepository
 import com.librosleidos.data.firebase.UidScopedSharedListRepository
 import com.librosleidos.data.remote.CallableMetadataSource
+import com.librosleidos.data.remote.CallableMovieMetadataSource
 import com.librosleidos.data.remote.OpenLibraryMetadataSource
 import com.librosleidos.domain.model.Book
 import com.librosleidos.domain.model.BookSort
@@ -35,6 +36,7 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
@@ -171,5 +173,13 @@ class AppContainerTest {
         assertTrue(fallback is CallableMetadataSource)
         assertTrue(container.metadataSource.primary is OpenLibraryMetadataSource)
         assertSame(fallback, container.metadataSource.fallback)
+    }
+
+    @Test
+    fun `the default cloud services expose the callable movie metadata source`() {
+        val services = (context as LibrosLeidosApp).cloudServices()
+
+        assertTrue(services.movieMetadata is CallableMovieMetadataSource)
+        assertNotNull(AppContainer(services).searchMovieMetadataUseCase)
     }
 }
