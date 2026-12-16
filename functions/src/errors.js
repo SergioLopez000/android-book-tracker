@@ -1,6 +1,6 @@
 "use strict";
 
-// The closed set of error codes a client can ever see from searchBookMetadata.
+// The closed set of error codes a client can ever see from the metadata callables.
 const CODES = Object.freeze([
   "unauthenticated",
   "invalid-argument",
@@ -13,7 +13,7 @@ const GENERIC_MESSAGES = Object.freeze({
   unauthenticated: "Authentication is required.",
   "invalid-argument": "The request is invalid.",
   "resource-exhausted": "Too many requests. Try again later.",
-  unavailable: "The book search is temporarily unavailable.",
+  unavailable: "The metadata search is temporarily unavailable.",
   internal: "Internal error.",
 });
 
