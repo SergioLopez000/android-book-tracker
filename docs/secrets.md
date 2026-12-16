@@ -82,7 +82,7 @@ The Android app holds no provider key. The Cloud Function `searchBookMetadata` i
 4. Deploy the functions.
 5. TTL policy: `firebase/firestore.indexes.json` declares it on `metadataRateLimits.expiresAt`. If the deploy did not apply it, run `gcloud firestore fields ttls update expiresAt --collection-group=metadataRateLimits --enable-ttl`.
 6. App Check: register the debug token of each development device in the Firebase console, otherwise debug builds are rejected.
-7. Region: the callables and the kill switch run in `europe-southwest1`; if that region is unavailable, pick another and change it in one place (`functions/src/config.js`).
+7. Region: the callables and the kill switch run in `europe-southwest1` (`REGION` in `functions/src/config.js`). The 1st-gen Auth `onDelete` trigger `deleteMetadataRateLimit` cannot deploy there (403 on `locations/europe-southwest1` at the first deploy, 2026-12-16), so it runs in `europe-west1` (`AUTH_TRIGGER_REGION`); it only deletes one Firestore document.
 8. Rotation: add a new secret version, redeploy, verify a search works, then disable the old version. Destroy it only after verification.
 
 ### TMDB token (`TMDB_READ_ACCESS_TOKEN`)
