@@ -4,7 +4,7 @@ Single inventory of every secret and credential of the project: who owns it, whe
 
 ## Rules
 
-- Secret values live only in the stores named in the inventory (repository secrets, environment stores of the hosting provider, `local.properties` for local development). Never in the repository, a Dockerfile `ENV`/`ARG`, a workflow file or a log.
+- Secret values live only in the stores named in the inventory (repository secrets, Secret Manager for the Cloud Functions, environment stores of the hosting provider). Never in the repository, a Dockerfile `ENV`/`ARG`, a workflow file or a log.
 - Workflows reference only the secrets allow-listed in `scripts/check-secrets-contract.sh` (`ALLOWED_SECRETS`). Every allow-listed name must have a row in the inventory below.
 - The owner of every row is `SergioLopez000`.
 - Firebase holds no secret in the repository. The committed `app/google-services.json` is an inert placeholder (project `demo-libros`, zero project number, placeholder API key and OAuth client) that only lets CI compile and test without credentials. The real `google-services.json` lives in `app/src/{debug,release}/`, is git-ignored and is never committed. Firebase client configuration is not a secret by itself; access is enforced by Firestore rules and App Check. CI uses no Firebase credential: the `rules-tests` job runs only against the local emulator with the `demo-libros` project.
@@ -18,9 +18,10 @@ Single inventory of every secret and credential of the project: who owns it, whe
 | `GATEKEEPER_APP_ID` | GitHub App ID | `SergioLopez000` | `issues:write`, `pull_requests:write`, `contents:read`, `checks:read` | Repository secret | none | Static App identifier | retired: replaced by the repository variable `GATEKEEPER_CLIENT_ID` (not a secret); delete this secret |
 | `GATEKEEPER_PRIVATE_KEY` | GitHub App private key | `SergioLopez000` | GitHub App installation token minting | Repository secret | `promote.yml` | 365 days or on leak | active |
 | `GITHUB_TOKEN` | Automatic token | `SergioLopez000` | Per job `permissions:` | Provided by GitHub Actions (referenced as `github.token`) | All workflows | Automatic, per run | active |
-| `GOOGLE_BOOKS_API_KEY` | Provider API key | `SergioLopez000` | Books API | `local.properties` (local); would ship inside the APK | Android app (Google Books fallback, disabled while blank) | None while not provisioned; see the runbook before creating one | not provisioned; superseded by `GOOGLE_BOOKS_SERVER_API_KEY` (#29), which removes this client key |
+| `GOOGLE_BOOKS_API_KEY` | Provider API key | `SergioLopez000` | none | none (removed) | none | n/a | retired: client key and BuildConfig plumbing removed by #29 |
 | `ANDROID_RELEASE_KEYSTORE` | Signing keystore | `SergioLopez000` | Release builds | Offline backup plus encrypted store | Release pipeline | Never rotated; compromise procedure below | planned: created by #26 |
-| `GOOGLE_BOOKS_SERVER_API_KEY` | Provider API key | `SergioLopez000` | Books API, server side | Environment store of the host | Backend | 365 days or on leak | retired; the backend was removed |
+| `GOOGLE_BOOKS_SERVER_API_KEY` | Provider API key | `SergioLopez000` | Books API only | Secret Manager (defineSecret) | `searchBookMetadata` | 365 days or on leak | planned: created by #29 |
+| `TMDB_READ_ACCESS_TOKEN` | Provider read access token | `SergioLopez000` | TMDB read-only API, server side | Secret Manager (defineSecret) | `searchMovieMetadata` | 365 days or on leak | planned: created by #29 |
 
 ## Environments
 
@@ -71,13 +72,36 @@ Single inventory of every secret and credential of the project: who owns it, whe
 2. Store the App's Client ID (`Iv23…`, on the App's General settings page) in the repository variable `GATEKEEPER_CLIENT_ID` (Settings, Secrets and variables, Actions, Variables) and the generated PEM key in the repository secret `GATEKEEPER_PRIVATE_KEY`. `actions/create-github-app-token` v3 takes it as `client-id`; the numeric App ID input `app-id` is deprecated.
 3. On rotation or leak, generate a new private key in the GitHub App settings, update `GATEKEEPER_PRIVATE_KEY`, revoke the old key, and record the rotation date in the Inventory row.
 
-### Google Books key (`GOOGLE_BOOKS_API_KEY`)
+### Server Books key (`GOOGLE_BOOKS_SERVER_API_KEY`)
 
-No key has been created. With a blank `GOOGLE_BOOKS_API_KEY`, `GoogleBooksMetadataSource` returns no results without calling Google, so metadata search uses Open Library only. Prefer the server-side key from #29 over creating a client key.
+The Android app holds no provider key. The Cloud Function `searchBookMetadata` is the only consumer; the former client key (`GOOGLE_BOOKS_API_KEY`) is gone from the app and from `local.properties`.
 
-If a client key is ever created before #29, it ships inside the APK and must be treated as leaked from day one:
+1. Upgrade the Firebase project to Blaze and create the budget alert first (see Spending cap below).
+2. Google Cloud Console, APIs & Services, Credentials: create the key in a project owned by `SergioLopez000` and restrict it to the Books API only.
+3. Run `firebase functions:secrets:set GOOGLE_BOOKS_SERVER_API_KEY` and paste the value at the prompt (never as an argument).
+4. Deploy the functions.
+5. TTL policy: `firebase/firestore.indexes.json` declares it on `metadataRateLimits.expiresAt`. If the deploy did not apply it, run `gcloud firestore fields ttls update expiresAt --collection-group=metadataRateLimits --enable-ttl`.
+6. App Check: register the debug token of each development device in the Firebase console, otherwise debug builds are rejected.
+7. Region: the callables and the kill switch run in `europe-southwest1`; if that region is unavailable, pick another and change it in one place (`functions/src/config.js`).
+8. Rotation: add a new secret version, redeploy, verify a search works, then disable the old version. Destroy it only after verification.
 
-1. Google Cloud Console, APIs & Services, Credentials: create the key in a project owned by `SergioLopez000` and record the project here.
-2. API restrictions: restrict the key to the Books API only.
-3. Application restrictions: leave them at None. The app calls the REST API directly and does not send the `X-Android-Package` and `X-Android-Cert` headers, so an Android-app restriction would reject every request. Add that restriction only after the app sends those headers.
-4. Revoking the key requires shipping a new APK, so rotation waits for #29.
+### TMDB token (`TMDB_READ_ACCESS_TOKEN`)
+
+Consumer: `searchMovieMetadata` only.
+
+1. Create a TMDB account owned by `SergioLopez000` and request API access.
+2. Copy the TMDB read access token (the long Bearer token, not the short API key).
+3. Run `firebase functions:secrets:set TMDB_READ_ACCESS_TOKEN` and paste it at the prompt, then deploy.
+4. Rotation: add a new secret version, redeploy, verify a movie search works, then disable the old version.
+5. Attribution note: the app must show TMDB attribution where its data or posters are shown, as the TMDB terms require (the exact wording is a UI task).
+
+### Spending cap (hard cap on Blaze)
+
+A Cloud Billing budget notifies a Pub/Sub topic; a function then unlinks billing from the project, so the worst case is a stopped proxy, never a bill.
+
+- **Budget**: US$1 per month, filtered to the project, publishing to the topic `billing-budget-alerts`.
+- **Function**: `disableBillingOnBudget` runs as the service account `billing-killswitch@<project>.iam.gserviceaccount.com`. It needs Project Billing Manager (`roles/billing.projectManager`) on the project and Billing Account Administrator (`roles/billing.admin`) on the billing account, because unlinking needs permission on the account. Only the budget service publishes to the topic.
+- **What stops** when billing is disabled: Cloud Functions (every callable and the kill switch itself), Secret Manager reads, Pub/Sub and Eventarc, and Artifact Registry builds. The app falls back to Open Library and manual movie entry. Firestore, Auth and App Check keep running within the no-cost quota (confirm in dev). Google may delete resources after a grace period when billing stays disabled: treat the secrets as possibly lost.
+- **Lag caveat**: budget data arrives hours late. The cap is a ceiling on damage, not an instant stop; `maxInstances`, the per-user limit and App Check reduce the risk meanwhile.
+- **Re-enable**: in the Console (Billing) link the project to the billing account again, or run `gcloud billing projects link <project> --billing-account=<id>`; raise the budget or wait for the next month (the budget keeps notifying while spend is over it, so relinking with the same amount disables billing again); redeploy the functions and re-set any missing secret.
+- **Arming**: the function ships unarmed. With `KILLSWITCH_ARMED` not equal to `true` (default `false`, a plain functions parameter, not a secret) it only logs its decision. Test it with a Pub/Sub message while unarmed, then set `KILLSWITCH_ARMED` to `true` and redeploy to arm it.

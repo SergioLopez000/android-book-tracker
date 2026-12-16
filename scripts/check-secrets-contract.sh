@@ -6,8 +6,9 @@
 #   2. every workflow and job declares `permissions:`; no write-all / read-all
 #   3. drift guard: docs/secrets.md lists every secrets.* name used by workflows and
 #      every ALLOWED_SECRETS entry, has the required headings and owner SergioLopez000;
-#      the GOOGLE_BOOKS_API_KEY row says not provisioned / superseded by
-#      GOOGLE_BOOKS_SERVER_API_KEY (#29) and the runbook keeps the Android-app warning
+#      the GOOGLE_BOOKS_API_KEY row is retired, the server Books key and TMDB token rows
+#      are planned Secret Manager rows, and the runbook covers the server key, the TMDB
+#      token and the spending cap (no client-key wording)
 #   4. a job that uses PROJECT_TOKEN holds no write permission; token-expiry.yml has no
 #      pull_request / pull_request_target trigger
 # Prints one `FAIL: ...` line per violation and exits non-zero. Never prints a secret value.
@@ -140,20 +141,48 @@ else
     name="$(awk -F'|' '{ n = $2; gsub(/[ `]/, "", n); print n }' <<<"$row")"
     grep -Fq "$owner_token" <<<"$owner" || fail "inventory: row $name lacks the owner \`SergioLopez000\`"
   done <<<"$rows"
-  # Google Books key gated: no client key exists, superseded by the server key (#29).
+  # Planned Secret Manager rows (#29) and the retired client Books key.
   # shellcheck disable=SC2016
   gb_key='`GOOGLE_BOOKS_API_KEY`'
-  # shellcheck disable=SC2016
-  gb_superseded='superseded by `GOOGLE_BOOKS_SERVER_API_KEY` (#29)'
+  gb_retired='retired: client key and BuildConfig plumbing removed by #29'
   gb_row="$(grep -F "$gb_key" <<<"$rows" || true)"
   if [ -z "$gb_row" ]; then
     fail "inventory: GOOGLE_BOOKS_API_KEY row is missing from docs/secrets.md"
-  elif ! grep -Fq 'not provisioned' <<<"$gb_row" ||
-    ! grep -Fq "$gb_superseded" <<<"$gb_row"; then
-    fail "inventory: row GOOGLE_BOOKS_API_KEY must state not provisioned and superseded by GOOGLE_BOOKS_SERVER_API_KEY (#29)"
+  else
+    if grep -Fq 'not provisioned' <<<"$gb_row" || grep -Fq 'superseded' <<<"$gb_row"; then
+      fail "inventory: row GOOGLE_BOOKS_API_KEY keeps the old wording (not provisioned / superseded)"
+    fi
+    grep -Fq "$gb_retired" <<<"$gb_row" ||
+      fail "inventory: row GOOGLE_BOOKS_API_KEY must be marked '$gb_retired'"
   fi
-  grep -Fq 'Android-app restriction would reject' "$inventory_doc" ||
-    fail "inventory: docs/secrets.md runbook lost the Android-app restriction warning for the Google Books key"
+  check_planned_row() {
+    local name="$1" consumer="$2" row
+    row="$(grep -F "\`$name\`" <<<"$rows" || true)"
+    if [ -z "$row" ]; then
+      fail "inventory: $name row is missing from docs/secrets.md"
+    elif ! grep -Fq 'Secret Manager (defineSecret)' <<<"$row" ||
+      ! grep -Fq "\`$consumer\`" <<<"$row" ||
+      ! grep -Fq 'planned: created by #29' <<<"$row"; then
+      fail "inventory: $name row must have location Secret Manager (defineSecret), consumer $consumer and status planned: created by #29"
+    fi
+  }
+  check_planned_row GOOGLE_BOOKS_SERVER_API_KEY searchBookMetadata
+  check_planned_row TMDB_READ_ACCESS_TOKEN searchMovieMetadata
+  # Old client-key wording must be gone from the whole document.
+  grep -Fq 'Android-app restriction' "$inventory_doc" &&
+    fail "inventory: docs/secrets.md still carries the Android-app restriction warning of the retired client key"
+  grep -Fq 'GoogleBooksMetadataSource' "$inventory_doc" &&
+    fail "inventory: docs/secrets.md still names GoogleBooksMetadataSource"
+  # Server runbook phrases (server Books key, TMDB token, spending cap) inside ## Runbook.
+  runbook="$(awk '/^## / { in_rb = ($0 ~ /^## Runbook[[:space:]]*$/); next } in_rb { print }' "$inventory_doc")"
+  # shellcheck disable=SC2016 # literal $ and @ in phrases
+  for phrase in 'Blaze' 'budget alert' 'Books API' 'firebase functions:secrets:set GOOGLE_BOOKS_SERVER_API_KEY' \
+    'new secret version' 'disable the old version' 'firebase functions:secrets:set TMDB_READ_ACCESS_TOKEN' \
+    'TMDB read access token' 'attribution' 'US$1' 'billing-budget-alerts' 'billing-killswitch@' \
+    'Project Billing Manager' 'Billing Account Administrator' 'What stops' 'Lag caveat' 'Re-enable' \
+    'Arming' 'KILLSWITCH_ARMED'; do
+    grep -Fq "$phrase" <<<"$runbook" || fail "inventory: docs/secrets.md runbook lacks '$phrase'"
+  done
 fi
 
 if [ "$failures" -ne 0 ]; then
