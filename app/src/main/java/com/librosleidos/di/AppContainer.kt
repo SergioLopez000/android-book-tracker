@@ -3,9 +3,7 @@ package com.librosleidos.di
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewmodel.CreationExtras
-import com.librosleidos.BuildConfig
 import com.librosleidos.data.remote.ChainedMetadataSource
-import com.librosleidos.data.remote.GoogleBooksMetadataSource
 import com.librosleidos.data.remote.HttpUrlConnectionClient
 import com.librosleidos.data.remote.OpenLibraryMetadataSource
 import com.librosleidos.domain.model.AuthState
@@ -100,13 +98,9 @@ class AppContainer(
 
     private val httpClient = HttpUrlConnectionClient()
     private val openLibrarySource = OpenLibraryMetadataSource(httpClient)
-    private val googleBooksSource = GoogleBooksMetadataSource(
-        httpClient = httpClient,
-        apiKey = BuildConfig.GOOGLE_BOOKS_API_KEY
-    )
-    private val metadataSource = ChainedMetadataSource(
+    internal val metadataSource = ChainedMetadataSource(
         primary = openLibrarySource,
-        fallback = googleBooksSource
+        fallback = cloudServices.metadataFallback
     )
 
     private val getBooksUseCase = GetBooksUseCase(bookRepository)

@@ -12,11 +12,14 @@ import kotlinx.coroutines.flow.flowOf
  * [calls] and answered with [result]; setting [gate] suspends the call until it
  * is completed, to observe the loading state.
  */
-class FakeAuthGateway(var result: AuthResult = AuthResult.Success) : AuthGateway {
+class FakeAuthGateway(
+    var result: AuthResult = AuthResult.Success,
+    initialState: AuthState = AuthState.SignedOut
+) : AuthGateway {
     val calls = mutableListOf<String>()
     var gate: CompletableDeferred<Unit>? = null
 
-    override val authState: Flow<AuthState> = flowOf(AuthState.SignedOut)
+    override val authState: Flow<AuthState> = flowOf(initialState)
 
     override suspend fun signOut() = Unit
 

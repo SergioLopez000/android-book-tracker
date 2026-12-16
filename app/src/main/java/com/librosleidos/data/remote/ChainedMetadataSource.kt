@@ -17,8 +17,8 @@ import com.librosleidos.domain.port.BookMetadataSource
  * composite needing to swallow the failure itself.
  */
 class ChainedMetadataSource(
-    private val primary: BookMetadataSource,
-    private val fallback: BookMetadataSource
+    internal val primary: BookMetadataSource,
+    internal val fallback: BookMetadataSource
 ) : BookMetadataSource {
 
     override suspend fun search(query: String): Result<List<BookMetadata>> {

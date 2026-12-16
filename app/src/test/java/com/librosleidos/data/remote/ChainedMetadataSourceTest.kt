@@ -1,7 +1,9 @@
 package com.librosleidos.data.remote
 
+import com.librosleidos.domain.model.AuthState
 import com.librosleidos.domain.model.BookMetadata
 import com.librosleidos.domain.port.BookMetadataSource
+import com.librosleidos.ui.auth.FakeAuthGateway
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -77,4 +79,30 @@ class ChainedMetadataSourceTest {
 
         assertTrue(result.isFailure)
     }
+
+    @Test
+    fun `Open Library primary works while signed out and never invokes the callable fallback`() =
+        runTest {
+            var callableInvocations = 0
+            val callableFallback = CallableMetadataSource(
+                callable = object : MetadataCallable {
+                    override suspend fun call(query: String): Any? {
+                        callableInvocations += 1
+                        return mapOf("items" to emptyList<Any>())
+                    }
+                },
+                auth = FakeAuthGateway(initialState = AuthState.SignedOut)
+            )
+            val primaryWithMatch = FakeBookMetadataSource(Result.success(listOf(dune)))
+            val chainedWithMatch = ChainedMetadataSource(primaryWithMatch, callableFallback)
+
+            assertEquals(listOf(dune), chainedWithMatch.search("dune").getOrThrow())
+            assertEquals(0, callableInvocations)
+
+            val primaryEmpty = FakeBookMetadataSource(Result.success(emptyList()))
+            val chainedEmpty = ChainedMetadataSource(primaryEmpty, callableFallback)
+
+            assertEquals(emptyList<BookMetadata>(), chainedEmpty.search("unknown").getOrThrow())
+            assertEquals(0, callableInvocations)
+        }
 }
