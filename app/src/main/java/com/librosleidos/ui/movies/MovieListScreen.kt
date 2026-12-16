@@ -2,9 +2,11 @@ package com.librosleidos.ui.movies
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
@@ -18,6 +20,7 @@ import com.librosleidos.domain.model.BookSort
 import com.librosleidos.domain.model.DateRangeFilter
 import com.librosleidos.domain.model.MinRatingFilter
 import com.librosleidos.domain.model.Movie
+import com.librosleidos.ui.components.MoviePosterImage
 import com.librosleidos.ui.components.RatingBadge
 import com.librosleidos.ui.e2eRoot
 import com.librosleidos.ui.library.CountLine
@@ -132,13 +135,32 @@ private fun MovieListItem(
     onRemoveRequested: (String) -> Unit,
     onClicked: (String) -> Unit
 ) {
-    Column(
+    Row(
         modifier = Modifier
             .fillMaxWidth()
             .testTag(MovieListTags.item(movie.id))
             .clickable { onClicked(movie.id) }
             .padding(16.dp)
     ) {
+        // Decorative: the row text announces the movie. Fixed size, no layout shift.
+        MoviePosterImage(
+            posterUrl = movie.posterUrl,
+            contentDescription = null,
+            modifier = Modifier.size(PosterWidth, PosterHeight)
+                .testTag(MovieListTags.poster(movie.id))
+        )
+        Column(modifier = Modifier.weight(1f).padding(start = 12.dp)) {
+            MovieDetails(movie, onRemoveRequested)
+        }
+    }
+}
+
+private val PosterWidth = 56.dp
+private val PosterHeight = 84.dp
+
+@Composable
+private fun MovieDetails(movie: Movie, onRemoveRequested: (String) -> Unit) {
+    Column {
         Text(text = movie.title)
         movie.creditLine()?.let { Text(text = it) }
         Text(text = "Watched ${movie.dateWatched}")

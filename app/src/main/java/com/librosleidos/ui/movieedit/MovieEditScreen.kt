@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -35,6 +36,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import com.librosleidos.ui.components.MoviePosterImage
 import com.librosleidos.ui.components.RatingSlider
 import com.librosleidos.ui.components.RatingSliderTestTags
 import java.time.Instant
@@ -63,6 +65,7 @@ fun MovieEditScreen(
     onSaveRequested: () -> Unit,
     onCancelRequested: () -> Unit,
     modifier: Modifier = Modifier,
+    onPosterCleared: () -> Unit = {},
     today: LocalDate = LocalDate.now()
 ) {
     if (state.notFound) {
@@ -118,6 +121,8 @@ fun MovieEditScreen(
             label = { Text("Comment") }
         )
 
+        state.posterUrl?.let { PosterPreview(state.title, it, onPosterCleared) }
+
         Row {
             TextButton(
                 onClick = onCancelRequested,
@@ -131,6 +136,26 @@ fun MovieEditScreen(
         }
     }
 }
+
+/** The stored poster, announced "<title> poster", with its "Remove poster" action. */
+@Composable
+private fun PosterPreview(title: String, posterUrl: String, onCleared: () -> Unit) {
+    Column {
+        MoviePosterImage(
+            posterUrl = posterUrl,
+            contentDescription = "${title.ifBlank { "Movie" }} poster",
+            modifier = Modifier.padding(top = 8.dp).size(PosterWidth, PosterHeight)
+                .testTag(MovieEditTags.POSTER)
+        )
+        TextButton(
+            onClick = onCleared,
+            modifier = Modifier.testTag(MovieEditTags.POSTER_CLEAR_BUTTON)
+        ) { Text("Remove poster") }
+    }
+}
+
+private val PosterWidth = 92.dp
+private val PosterHeight = 138.dp
 
 private val EditRatingTags = RatingSliderTestTags(
     slider = MovieEditTags.RATING_SLIDER,

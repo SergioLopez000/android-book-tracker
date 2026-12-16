@@ -122,6 +122,7 @@ test("the movie list builders embed the string id, filter, rating and sort", () 
   assert.equal(movieListTags.item(UUID), `movie_list_item_${UUID}`);
   assert.equal(movieListTags.removeButton(UUID), `movie_list_remove_button_${UUID}`);
   assert.equal(movieListTags.ratingBadge("a_b-1"), "movie_list_rating_badge_a_b-1");
+  assert.equal(movieListTags.poster(UUID), `movie_list_poster_${UUID}`);
   assert.notEqual(movieListTags.ratingBadge("a"), movieListTags.ratingBadge("b"));
   assert.equal(movieListTags.filter("last_month"), "movie_list_filter_last_month");
   assert.equal(movieListTags.filter("last_year"), "movie_list_filter_last_year");
@@ -143,6 +144,8 @@ test("the movie edit tags mirror MovieEditTags.kt", () => {
   assert.equal(movieEditTags.directorField, "movie_edit_director_field");
   assert.equal(movieEditTags.yearField, "movie_edit_year_field");
   assert.equal(movieEditTags.dateField, "movie_edit_date_field");
+  assert.equal(movieEditTags.poster, "movie_edit_poster");
+  assert.equal(movieEditTags.posterClearButton, "movie_edit_poster_clear_button");
   assert.equal(movieEditTags.dateDialog, "movie_edit_date_dialog");
   assert.equal(movieEditTags.dateConfirmButton, "movie_edit_date_confirm_button");
   assert.equal(movieEditTags.reviewField, "movie_edit_review_field");

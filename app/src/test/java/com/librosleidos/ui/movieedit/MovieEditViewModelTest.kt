@@ -293,4 +293,54 @@ class MovieEditViewModelTest {
             MovieEditField.entries.map(MovieEditTags::error)
         )
     }
+
+    private val poster = "https://image.tmdb.org/t/p/w185/abc.jpg"
+
+    @Test
+    fun `add mode has no poster`() {
+        assertNull(viewModel().uiState.value.posterUrl)
+    }
+
+    @Test
+    fun `edit mode holds the stored poster and keeps it when only the review changes`() {
+        val repository = FakeMovieRepository(listOf(storedMovie.copy(posterUrl = poster)))
+        val vm = viewModel(repository, movieId = "m7")
+        assertEquals(poster, vm.uiState.value.posterUrl)
+
+        vm.onReviewChanged("Changed.")
+        vm.onSaveRequested()
+
+        assertEquals(poster, repository.stored.single().posterUrl)
+        assertEquals("Changed.", repository.stored.single().review)
+    }
+
+    @Test
+    fun `clearing the poster saves the movie without one`() {
+        val repository = FakeMovieRepository(listOf(storedMovie.copy(posterUrl = poster)))
+        val vm = viewModel(repository, movieId = "m7")
+
+        vm.onPosterCleared()
+        assertNull(vm.uiState.value.posterUrl)
+        vm.onSaveRequested()
+
+        assertNull(repository.stored.single().posterUrl)
+    }
+
+    @Test
+    fun `a stored poster outside the allowlist is dropped on load and not saved back`() {
+        val repository =
+            FakeMovieRepository(listOf(storedMovie.copy(posterUrl = "https://evil.example/x.jpg")))
+        val vm = viewModel(repository, movieId = "m7")
+        assertNull(vm.uiState.value.posterUrl)
+
+        vm.onSaveRequested()
+
+        assertNull(repository.stored.single().posterUrl)
+    }
+
+    @Test
+    fun `poster tags match the movie entry spec`() {
+        assertEquals("movie_edit_poster", MovieEditTags.POSTER)
+        assertEquals("movie_edit_poster_clear_button", MovieEditTags.POSTER_CLEAR_BUTTON)
+    }
 }

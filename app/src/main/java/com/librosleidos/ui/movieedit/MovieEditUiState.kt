@@ -14,6 +14,8 @@ data class MovieEditUiState(
     val year: String = "",
     val rating: Int? = null,
     val review: String = "",
+    /** The poster kept with the movie; only an allowlisted URL, null for none. */
+    val posterUrl: String? = null,
     val dateWatched: LocalDate,
     val fieldErrors: Map<MovieEditField, String> = emptyMap(),
     val isSaving: Boolean = false,
