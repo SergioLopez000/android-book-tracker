@@ -33,11 +33,13 @@ service cloud.firestore {
 
     // A movie (personal or list copy): exactly the declared fields. year and rating are optional and
     // omitted when unset (null is denied). The year may reach the server year + 1, so a device a few
-    // hours ahead on 31 December is not denied; the app enforces the current year.
+    // hours ahead on 31 December is not denied; the app enforces the current year. posterUrl is optional
+    // (movies without it stay valid): a string of at most 300 characters, HTTPS on the exact host
+    // image.tmdb.org (no userinfo, query, fragment, space or backslash), never null.
     function validMovie() {
       let data = request.resource.data;
       return data.keys().hasOnly([
-          'title', 'director', 'year', 'rating', 'review', 'dateWatchedEpochDay', 'updatedAt'
+          'title', 'director', 'year', 'rating', 'review', 'dateWatchedEpochDay', 'updatedAt', 'posterUrl'
         ])
         && data.keys().hasAll(['title', 'director', 'review', 'dateWatchedEpochDay', 'updatedAt'])
         && data.title is string && data.title.size() <= 300
@@ -46,6 +48,9 @@ service cloud.firestore {
         && (!('year' in data)
           || (data.year is int && data.year >= 1888 && data.year <= request.time.year() + 1))
         && (!('rating' in data) || (data.rating is int && data.rating >= 1 && data.rating <= 10))
+        && (!('posterUrl' in data)
+          || (data.posterUrl is string && data.posterUrl.size() <= 300
+            && data.posterUrl.matches('^https://image\\.tmdb\\.org/t/p/[A-Za-z0-9/_.-]+$')))
         && data.dateWatchedEpochDay is int
         && data.updatedAt == request.time;
     }
