@@ -2,7 +2,7 @@ package com.librosleidos.data.remote
 
 /**
  * Minimal outbound HTTP port (Phase 4). Kept deliberately small so
- * [OpenLibraryMetadataSource] and [GoogleBooksMetadataSource] are testable
+ * [OpenLibraryMetadataSource] is testable
  * against a fake implementation — no real network access in unit tests, and
  * no HTTP framework dependency for a single-user, low-volume lookup feature
  * (see apply-progress PR4 for the "why not Retrofit/OkHttp" rationale).

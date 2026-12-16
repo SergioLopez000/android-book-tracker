@@ -2,6 +2,7 @@ package com.librosleidos.di
 
 import com.librosleidos.domain.port.AccountDeletion
 import com.librosleidos.domain.port.AuthGateway
+import com.librosleidos.domain.port.BookMetadataSource
 import com.librosleidos.domain.port.BookRepository
 import com.librosleidos.domain.port.InviteRepository
 import com.librosleidos.domain.port.LocalCache
@@ -29,5 +30,6 @@ class CloudServices(
     val listMovies: (listId: String) -> MovieRepository,
     val invites: InviteRepository,
     val accountDeletion: (uid: String) -> AccountDeletion,
-    val localCache: LocalCache
+    val localCache: LocalCache,
+    val metadataFallback: BookMetadataSource
 )

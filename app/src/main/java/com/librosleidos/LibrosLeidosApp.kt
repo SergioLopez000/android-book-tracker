@@ -6,6 +6,7 @@ import com.librosleidos.data.firebase.CredentialManagerGoogleProvider
 import com.librosleidos.data.firebase.FirebaseAccountDeletion
 import com.librosleidos.data.firebase.FirebaseAuthGateway
 import com.librosleidos.data.firebase.FirebaseAuthRemote
+import com.librosleidos.data.firebase.FirebaseMetadataCallable
 import com.librosleidos.data.firebase.FirebaseReauthRemote
 import com.librosleidos.data.firebase.FirestoreAccountRemote
 import com.librosleidos.data.firebase.FirestoreBookRepository
@@ -25,6 +26,7 @@ import com.librosleidos.data.firebase.UidScopedEntryRepository
 import com.librosleidos.data.firebase.UidScopedInviteRepository
 import com.librosleidos.data.firebase.UidScopedSharedListRepository
 import com.librosleidos.data.firebase.appCheckProviderFactory
+import com.librosleidos.data.remote.CallableMetadataSource
 import com.librosleidos.di.ActivityHolder
 import com.librosleidos.di.AppContainer
 import com.librosleidos.di.CloudServices
@@ -96,7 +98,8 @@ open class LibrosLeidosApp : Application() {
                 UidScopedEntryRepository(auth.authState) { uid ->
                     listsFor(uid).movieRepositoryFor(listId)
                 }
-            }
+            },
+            metadataFallback = CallableMetadataSource(FirebaseMetadataCallable(), auth)
         )
     }
 }

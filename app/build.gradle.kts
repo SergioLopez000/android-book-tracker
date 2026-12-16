@@ -1,5 +1,3 @@
-import java.util.Properties
-
 plugins {
     // AGP 9.0+ ships built-in Kotlin support; the separate
     // `org.jetbrains.kotlin.android` plugin is no longer applied here
@@ -9,17 +7,6 @@ plugins {
     alias(libs.plugins.kover)
     alias(libs.plugins.google.services)
 }
-
-// Google Books API key is optional. It is read from a git-ignored
-// `local.properties` so a fresh clone builds and tests green without it
-// (Google Books fallback is then simply disabled — see design D2).
-val localProperties = Properties().apply {
-    val localPropertiesFile = rootProject.file("local.properties")
-    if (localPropertiesFile.exists()) {
-        localPropertiesFile.inputStream().use { load(it) }
-    }
-}
-val googleBooksApiKey: String = localProperties.getProperty("GOOGLE_BOOKS_API_KEY", "")
 
 android {
     namespace = "com.librosleidos"
@@ -37,8 +24,6 @@ android {
         versionName = "1.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-
-        buildConfigField("String", "GOOGLE_BOOKS_API_KEY", "\"$googleBooksApiKey\"")
 
         // The manifest names its Application through this placeholder so the
         // e2e build type can swap in E2eApp (design D9).
@@ -137,6 +122,7 @@ dependencies {
     implementation(platform(libs.firebase.bom))
     implementation(libs.firebase.auth)
     implementation(libs.firebase.firestore)
+    implementation(libs.firebase.functions)
     implementation(libs.firebase.appcheck.playintegrity)
     debugImplementation(libs.firebase.appcheck.debug)
     // The e2e variant compiles the debug sources, which name the debug provider.

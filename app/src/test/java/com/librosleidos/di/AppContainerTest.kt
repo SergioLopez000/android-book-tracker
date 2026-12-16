@@ -11,10 +11,13 @@ import com.librosleidos.data.firebase.FirestoreLocalCache
 import com.librosleidos.data.firebase.UidScopedBookRepository
 import com.librosleidos.data.firebase.UidScopedEntryRepository
 import com.librosleidos.data.firebase.UidScopedSharedListRepository
+import com.librosleidos.data.remote.CallableMetadataSource
+import com.librosleidos.data.remote.OpenLibraryMetadataSource
 import com.librosleidos.domain.model.Book
 import com.librosleidos.domain.model.BookSort
 import com.librosleidos.domain.model.LoggedEntry
 import com.librosleidos.domain.model.Movie
+import com.librosleidos.domain.port.BookMetadataSource
 import com.librosleidos.domain.port.EntryRepository
 import com.librosleidos.e2e.InMemoryBookRepository
 import com.librosleidos.e2e.InMemoryEntryRepository
@@ -33,6 +36,7 @@ import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -155,5 +159,17 @@ class AppContainerTest {
         val services = E2eApp().cloudServices()
 
         assertTrue(services.sharedLists is InMemorySharedListRepository)
+    }
+
+    @Test
+    fun `the default container chains Open Library primary with the callable metadata fallback`() {
+        val app = context as LibrosLeidosApp
+        val services = app.cloudServices()
+        val container = AppContainer(services)
+
+        val fallback: BookMetadataSource = services.metadataFallback
+        assertTrue(fallback is CallableMetadataSource)
+        assertTrue(container.metadataSource.primary is OpenLibraryMetadataSource)
+        assertSame(fallback, container.metadataSource.fallback)
     }
 }

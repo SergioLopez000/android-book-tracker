@@ -4,6 +4,7 @@ import com.librosleidos.di.CloudServices
 import com.librosleidos.domain.model.Movie
 import com.librosleidos.e2e.InMemoryAccountDeletion
 import com.librosleidos.e2e.InMemoryAuthGateway
+import com.librosleidos.e2e.InMemoryBookMetadataSource
 import com.librosleidos.e2e.InMemoryBookRepository
 import com.librosleidos.e2e.InMemoryEntryRepository
 import com.librosleidos.e2e.InMemoryInviteRepository
@@ -32,7 +33,8 @@ class E2eApp : LibrosLeidosApp() {
             listMovies = lists::moviesOf,
             invites = InMemoryInviteRepository(lists),
             accountDeletion = { InMemoryAccountDeletion(auth) },
-            localCache = InMemoryLocalCache(books, movies)
+            localCache = InMemoryLocalCache(books, movies),
+            metadataFallback = InMemoryBookMetadataSource()
         )
     }
 }
