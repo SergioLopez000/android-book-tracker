@@ -40,6 +40,16 @@ const HOSTILE = [
   ["host only", "https://image.tmdb.org"],
   ["empty path under /t/p/", PREFIX],
   ["empty string", ""],
+  ["unescaped-dot look-alike host", "https://imagextmdb.org/t/p/x.jpg"],
+  ["unescaped-dot look-alike TLD", "https://image.tmdbxorg/t/p/x.jpg"],
+  ["explicit port", "https://image.tmdb.org:443/t/p/x.jpg"],
+  ["percent-encoded path", "https://image.tmdb.org/t/p/%2e%2e/x.jpg"],
+  ["percent-encoded host", "https://image.tmdb.org%2eevil.com/t/p/x.jpg"],
+  ["unicode look-alike host", "https://\u0456mage.tmdb.org/t/p/x.jpg"],
+  ["non-ASCII in path", "https://image.tmdb.org/t/p/x\u0430.jpg"],
+  ["userinfo before host", "https://u:p@image.tmdb.org/t/p/x.jpg"],
+  ["second line with another host", "https://image.tmdb.org/t/p/x.jpg\nhttps://evil.example/x.jpg"],
+  ["scheme-relative", "//image.tmdb.org/t/p/x.jpg"],
 ];
 
 // Wrong types: denied by the real rules (and by any relaxed copy that keeps the type check).
