@@ -4,7 +4,9 @@ import coil3.ColorImage
 import coil3.ImageLoader
 import coil3.SingletonImageLoader
 import coil3.annotation.DelicateCoilApi
+import coil3.intercept.Interceptor
 import coil3.test.FakeImageLoaderEngine
+import java.util.concurrent.atomic.AtomicInteger
 import org.junit.rules.TestWatcher
 import org.junit.runner.Description
 
@@ -24,11 +26,24 @@ class CoilTestRule : TestWatcher() {
         .default(ColorImage())
         .build()
 
+    private val requests = AtomicInteger()
+
+    /** How many image requests reached the loader since the test started (placeholders make none). */
+    val requestCount: Int get() = requests.get()
+
     @OptIn(DelicateCoilApi::class)
     override fun starting(description: Description) {
         SingletonImageLoader.setSafe { context ->
             ImageLoader.Builder(context)
-                .components { add(engine) }
+                .components {
+                    add(
+                        Interceptor { chain ->
+                            requests.incrementAndGet()
+                            chain.proceed()
+                        }
+                    )
+                    add(engine)
+                }
                 .build()
         }
     }
