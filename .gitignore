@@ -20,6 +20,9 @@
 /firebase/node_modules/
 /functions/node_modules/
 /functions/.secret.local
+/functions/.env
+/functions/.env.*
+!/functions/.env.example
 firebase-debug.log
 firestore-debug.log
 ui-debug.log

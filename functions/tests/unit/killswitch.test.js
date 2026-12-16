@@ -407,3 +407,19 @@ test("createBillingClient surfaces HTTP and token failures without leaking token
   });
   await assert.rejects(() => clientEmptyToken.getBillingInfo("demo-libros"));
 });
+
+test("decideKill ignores amounts inherited from the prototype chain", () => {
+  const inherited = Object.create({ costAmount: 10, budgetAmount: 1 });
+  const decision = decideKill(inherited);
+  assert.equal(decision.action, "ignore");
+});
+
+test("createBillingClient rejects non-object 200 OK payload on getBillingInfo so Pub/Sub retries", async () => {
+  for (const badJson of [null, [], "text", 123]) {
+    const client = createBillingClient({
+      authClient: { async getAccessToken() { return "token"; } },
+      fetchFn: async () => ({ ok: true, status: 200, async json() { return badJson; } }),
+    });
+    await assert.rejects(() => client.getBillingInfo("demo-libros"));
+  }
+});

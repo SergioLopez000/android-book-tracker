@@ -89,6 +89,9 @@ function decideKill(message) {
     return { action: "ignore", reason: "malformed_message" };
   }
 
+  if (!Object.hasOwn(payload, "costAmount") || !Object.hasOwn(payload, "budgetAmount")) {
+    return { action: "ignore", reason: "non_numeric_amounts" };
+  }
   const { costAmount, budgetAmount } = payload;
   if (typeof costAmount !== "number" || typeof budgetAmount !== "number") {
     return { action: "ignore", reason: "non_numeric_amounts" };
@@ -156,7 +159,10 @@ function createBillingClient({ authClient, fetchFn = (...args) => fetch(...args)
       } catch {
         throw new BillingApiError(response.status);
       }
-      return { billingEnabled: Boolean(isPlainObject(payload) && payload.billingEnabled === true) };
+      if (!isPlainObject(payload)) {
+        throw new BillingApiError(response.status);
+      }
+      return { billingEnabled: payload.billingEnabled === true };
     },
     async disableBilling(projectId) {
       await requestBillingInfo(projectId, {
