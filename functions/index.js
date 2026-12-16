@@ -17,7 +17,7 @@ const { createSearchHandler, createMovieSearchHandler } = require("./src/handler
 const { createLimiter } = require("./src/limiter");
 const { createUserDeletionHandler } = require("./src/deletion");
 const { createBillingClient, createKillSwitchHandler } = require("./src/killswitch");
-const { REGION, RATE_LIMIT_MAX_CALLS, RATE_LIMIT_WINDOW_SECONDS } = require("./src/config");
+const { AUTH_TRIGGER_REGION, RATE_LIMIT_MAX_CALLS, RATE_LIMIT_WINDOW_SECONDS } = require("./src/config");
 
 // Wiring only. The Admin SDK connects lazily, so requiring this module opens no connection.
 const db = getFirestore(initializeApp());
@@ -56,6 +56,6 @@ exports.disableBillingOnBudget = onMessagePublished(killSwitchOptions, handleBud
 
 // 2nd gen has no Auth user-deletion trigger, so this one is 1st gen.
 exports.deleteMetadataRateLimit = functionsV1
-  .region(REGION)
+  .region(AUTH_TRIGGER_REGION)
   .auth.user()
   .onDelete(createUserDeletionHandler({ db }));

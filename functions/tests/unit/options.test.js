@@ -38,7 +38,7 @@ test("index exports the searchBookMetadata callable with those options and no si
 });
 
 // The 1st-gen endpoint getter needs a project id; a demo id keeps the test offline.
-test("index exports deleteMetadataRateLimit as a 1st-gen Auth onDelete trigger in europe-southwest1", (t) => {
+test("index exports deleteMetadataRateLimit as a 1st-gen Auth onDelete trigger in the 1st-gen region europe-west1", (t) => {
   const previous = process.env.GCLOUD_PROJECT;
   process.env.GCLOUD_PROJECT = "demo-libros";
   t.after(() => {
@@ -47,8 +47,10 @@ test("index exports deleteMetadataRateLimit as a 1st-gen Auth onDelete trigger i
   });
   const endpoint = require("../../index").deleteMetadataRateLimit.__endpoint;
   assert.equal(endpoint.platform, "gcfv1");
-  assert.deepEqual(endpoint.region, [config.REGION]);
-  assert.deepEqual(endpoint.region, ["europe-southwest1"]);
+  // 1st gen cannot deploy in europe-southwest1 (403 on locations/europe-southwest1, first deploy
+  // 2026-12-16), so this trigger uses the nearest 1st-gen region (design D6 fallback).
+  assert.deepEqual(endpoint.region, [config.AUTH_TRIGGER_REGION]);
+  assert.deepEqual(endpoint.region, ["europe-west1"]);
   assert.equal(endpoint.eventTrigger.eventType, "providers/firebase.auth/eventTypes/user.delete");
   assert.equal(endpoint.callableTrigger, undefined);
 });
