@@ -1,10 +1,13 @@
-# Proposal: Google Books Metadata Proxy
+# Proposal: Metadata Proxy (Google Books and TMDB) on Firebase Blaze
 
-Issue: #29. Inputs: `exploration.md`, `research.md` (rev 2).
+Issue: #29. Inputs: `exploration.md`, `research.md` (rev 2), `odd/tasks/metadata-proxy-blaze.md` (S1 to S6).
 
+> Amended 2026-12-15: the change was paused on 2026-12-09 (Spark plan) and resumes on Blaze with a hard spending cap and a TMDB movie lookup. See `apply-progress.md` "Resumed 2026-12-15". Everything stays on Firebase (no Cloudflare, no other platform).
 ## Intent
 
 Google Books needs an identifier, and a key in the APK can be extracted. The client key was never provisioned, so the fallback is off in every build. A server-held key behind an authenticated callable turns the fallback back on and ships no provider key in the app.
+
+The movies section (#11) deferred its TMDB lookup to this proxy. The user chose Firebase Blaze with a hard spending cap ("haz la 1"): the same callable platform serves TMDB, the TMDB token lives in Secret Manager, and a budget kill switch guarantees the worst case is a stopped proxy, never a bill.
 
 ## Scope
 
@@ -13,18 +16,28 @@ Google Books needs an identifier, and a key in the APK can be extracted. The cli
 - The callable requires a signed-in user and App Check, applies a per-user rate limit, and calls only the Volumes endpoint with validated, server-built parameters. The key is never logged.
 - Android: a callable adapter behind `BookMetadataSource`. Open Library stays direct and primary. Failures degrade to empty results. The `GOOGLE_BOOKS_API_KEY` local.properties/BuildConfig plumbing is removed.
 - CI: a gating functions test job, a gating check that no provider key ships in the release APK, and a Dependabot entry for `functions/`.
-- `docs/secrets.md` and its contract checker/fixtures are updated together. A runbook covers the server key restricted to the Books API.
+- `docs/secrets.md` and its contract checker/fixtures are updated together. A runbook covers the server key restricted to the Books API and the TMDB token.
+- **Hard spending cap** (design D12): a Cloud Billing budget (proposed US$1) publishes to a Pub/Sub topic; a small function (`disableBillingOnBudget`) disables billing on the project when the cost exceeds the budget (Google's documented pattern). Documented permissions, what stops, how to re-enable.
+- **TMDB movie search** (design D13): a second callable `searchMovieMetadata` with the same checks (signed-in user, App Check, shared per-user rate limit, validation, controlled errors). HTTPS only to `api.themoviedb.org`; posters only from `image.tmdb.org`; result mapped to title, year, director and poster URL; the read-access token held in Secret Manager.
+- **TTL restore** (design D14): the `metadataRateLimits.expiresAt` TTL override removed in #178 comes back in `firestore.indexes.json`.
+- Android: the movie form (`MovieEditScreen`) gets a title lookup that mirrors the book one (replaces movie-entry "No Metadata Lookup"); the APK check also fails on TMDB markers.
 
 ### Out of Scope
 - Proxying Open Library (its 3 req/s limit would become global from shared egress).
-- TMDB (#11), caching (unless needed), the removed backend.
+- Caching (unless needed), the removed backend, any non-Firebase platform.
+- Persisting the poster in the movie document (see open question 3; default: not persisted in this change).
+- Per-user TMDB tokens (BYOK) and a TMDB key in the APK (options 2 and 3 of L3, rejected by the user).
 
 ## Capabilities
 
 ### New Capabilities
 - `metadata-proxy`: the callable's contract (auth, App Check, rate limit, allowlist, input validation, secret handling, error mapping).
 
+- `spending-cap`: the budget kill switch contract (trigger, safety, recovery). Delta added in this amendment.
+
 ### Modified Capabilities
+- `metadata-proxy`: the delta now covers two callables (`searchBookMetadata`, `searchMovieMetadata`) and the TMDB contract.
+- `movie-entry`: "No Metadata Lookup" is replaced by a lookup requirement mirroring the book one.
 - `book-metadata-lookup`: Google Books fallback goes through the callable, needs a signed-in user, and still degrades gracefully.
 - `ci-pipeline`: `ci-gate` needs the functions job and the APK key check. Updates the Secret Inventory Document (server key row and runbook), Dependabot Configuration and the contract checks.
 - `firestore-security-rules`: only if design keeps rate-limit state in Firestore (explicit deny plus a rules test).
@@ -51,7 +64,11 @@ Left for sdd-design: Node 24 vs 22 (research favors 24), `consumeAppCheckToken`,
 
 | Risk | Likelihood | Mitigation |
 |------|------------|------------|
-| Blaze plan not enabled at deploy | Med | Prerequisite and runbook. The app degrades to empty results meanwhile |
+| Blaze plan not enabled at deploy | Med | Ordered [USER] list in `tasks.md`; the app degrades to empty results meanwhile |
+| Budget alerts lag (cost data can arrive hours late), so spend can overshoot the cap before billing is disabled | Med | Low `maxInstances`, per-user limit, App Check; the budget is a ceiling on damage, not an instant stop (D12) |
+| Kill switch disables billing and stops Functions; secrets may be removed after a grace period | Low | Recovery runbook (re-link billing, redeploy, re-set secrets); the app degrades to Open Library and manual entry |
+| Kill switch misfires or its service account is over-privileged | Low | Dedicated service account, acts only on the expected budget message, unit-tested (D12) |
+| TMDB token leak or attribution rules | Low | Secret Manager only; APK scan; TMDB attribution text in the runbook if required by their terms |
 | App Check rejects debug/sideloaded builds | Med | Register a debug token. Fallback only |
 | Proxy abuse or cost | Low | Auth, App Check, rate limit, `maxInstances`, budget alert |
 | Secrets contract drift fails `ci-gate` | Med | Doc, checker and fixtures change in one PR |
@@ -63,11 +80,25 @@ Revert the chained PRs in reverse order. If the function is deployed, run `fireb
 
 ## Dependencies
 
-- Firebase Blaze plan (the user confirms before deploy). A Books API key restricted to the Books API.
+- Firebase Blaze plan with a card (the user does it; ordered list in `tasks.md`). A Books API key restricted to the Books API. A TMDB account and API read-access token. A Cloud Billing budget, its Pub/Sub topic and the billing permissions for the kill-switch service account.
 
 ## Success Criteria
 
 - [ ] The release APK carries no provider key (gating check, with a positive control).
 - [ ] Calls with no auth, no App Check, or over the rate limit are rejected by the callable (tested).
 - [ ] Google Books results appear when Open Library is empty. Callable failures yield empty results.
-- [ ] `ci-gate` requires the functions tests and the key check. Each chained PR stays under 800 lines.
+- [ ] `ci-gate` requires the functions tests and the key check. Each chained PR stays under 800 lines (target ~400 authored).
+- [ ] A movie title search on the add movie screen prefills title, year and director and shows the poster from `image.tmdb.org`; no TMDB key or token is in the APK (check with positive control).
+- [ ] When the budget is exceeded, a function disables billing on the project (unit-tested; end-to-end proved by the user with a test budget message or a temporary tiny budget).
+- [ ] The TTL override on `metadataRateLimits.expiresAt` is deployed and visible in the console.
+
+## Open Questions (the user answers; each has a recommended default that the slices assume)
+
+1. **Budget amount.** Default: **US$1** per month on the billing account, filtered to this project. Normal use of this app stays in the free tiers, so a higher amount only raises the worst case. Alerts lag, so real overshoot can exceed the number slightly.
+2. **Keep Google Books as the book fallback, or Open Library only?** Default: **keep Google Books** (code and specs exist, costs nothing within free tiers). If Open Library only: drop `searchBookMetadata`, the Books key and the book-side slices; TMDB and the kill switch are unaffected.
+3. **Posters: store the URL in the movie or not?** Default: **do not store**. The result list and the form show the poster as a transient preview and prefill title, year and director. Storing needs a `posterUrl` field in `Movie`, Firestore rules and sync, plus list UI: a separate change. Note S5 says poster "prefilled"; the default reads that as shown in the form.
+4. **Rate-limit numbers.** Default: keep **60 requests per hour per user, shared** by both callables (one `metadataRateLimits/{uid}` record). Separate budgets would double the abuse ceiling for no benefit at this scale.
+5. **One callable or two?** Default: **two** (`searchBookMetadata`, `searchMovieMetadata`), see D13.
+6. **Region.** Default: **`europe-southwest1`** for both callables and the kill switch (co-located with Firestore; the 1st-gen Auth trigger availability stays a [USER] check). Fallback: the nearest region where it works.
+7. **TMDB language.** Default: `en-US` titles (copy is English). Say if Spanish titles are wanted (`es-ES`).
+8. **Director lookup depth.** Default: credits for the top 5 results only (D13). More results mean more upstream calls per search.
