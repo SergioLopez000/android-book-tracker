@@ -3,6 +3,7 @@ package com.librosleidos.ui.movieedit
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.librosleidos.domain.model.Movie
+import com.librosleidos.domain.model.isAllowedPosterUrl
 import com.librosleidos.domain.usecase.GetEntryByIdUseCase
 import com.librosleidos.domain.usecase.SaveMovieOutcome
 import com.librosleidos.domain.usecase.SaveMovieRejection
@@ -32,6 +33,7 @@ sealed interface MovieEditEffect {
  * current year written in the year message; pass the same clock as
  * [saveMovie]'s.
  */
+@Suppress("TooManyFunctions")
 class MovieEditViewModel(
     private val saveMovie: SaveMovieUseCase,
     private val getMovieById: GetEntryByIdUseCase<Movie>,
@@ -66,6 +68,7 @@ class MovieEditViewModel(
                 year = movie.year?.toString().orEmpty(),
                 rating = movie.rating?.value,
                 review = movie.review,
+                posterUrl = movie.posterUrl?.takeIf(::isAllowedPosterUrl),
                 dateWatched = movie.dateWatched
             )
         }
@@ -92,6 +95,10 @@ class MovieEditViewModel(
 
     fun onReviewChanged(review: String) {
         _uiState.update { it.copy(review = review) }
+    }
+
+    fun onPosterCleared() {
+        _uiState.update { it.copy(posterUrl = null) }
     }
 
     fun onDateWatchedChanged(dateWatched: LocalDate) {
@@ -147,7 +154,8 @@ private fun MovieEditUiState.toRequest() = SaveMovieRequest(
     year = year.toIntOrNull(),
     rating = rating,
     review = review,
-    dateWatched = dateWatched
+    dateWatched = dateWatched,
+    posterUrl = posterUrl
 )
 
 private fun yearMessage(currentYear: Int): String =

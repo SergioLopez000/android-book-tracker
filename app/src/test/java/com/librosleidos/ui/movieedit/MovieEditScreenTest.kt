@@ -18,6 +18,7 @@ import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.librosleidos.ui.CoilTestRule
 import java.time.LocalDate
 import java.time.ZoneOffset
 import org.junit.Assert.assertEquals
@@ -38,6 +39,9 @@ class MovieEditScreenTest {
 
     @get:Rule
     val composeTestRule = createComposeRule()
+
+    @get:Rule
+    val coilTestRule = CoilTestRule()
 
     private val today = LocalDate.of(2025, 3, 1)
     private val picked = LocalDate.of(2025, 2, 22)
@@ -186,5 +190,46 @@ class MovieEditScreenTest {
         composeTestRule.onNodeWithTag(MovieEditTags.NOT_FOUND_BACK_BUTTON).performClick()
         assertTrue(cancelled)
         composeTestRule.onNodeWithTag(MovieEditTags.TITLE_FIELD).assertDoesNotExist()
+    }
+
+    private val posterUrl = "https://image.tmdb.org/t/p/w185/abc.jpg"
+    private var posterCleared = false
+
+    private fun showWithPoster(url: String?) {
+        composeTestRule.setContent {
+            MovieEditScreen(
+                state = MovieEditUiState(title = "Alien", posterUrl = url, dateWatched = today),
+                onTitleChanged = {},
+                onDirectorChanged = {},
+                onYearChanged = {},
+                onDateWatchedChanged = {},
+                onRatingChanged = {},
+                onReviewChanged = {},
+                onSaveRequested = {},
+                onCancelRequested = {},
+                onPosterCleared = { posterCleared = true },
+                today = today
+            )
+        }
+    }
+
+    @Test
+    fun poster_isAnnouncedWithTheTitleAndCanBeRemoved() {
+        showWithPoster(posterUrl)
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithTag(MovieEditTags.POSTER).performScrollTo().assertExists()
+        composeTestRule.onNodeWithContentDescription("Alien poster").assertExists()
+        composeTestRule.onNodeWithTag(MovieEditTags.POSTER_CLEAR_BUTTON).performScrollTo()
+            .assertTextContains("Remove poster").performClick()
+        assertTrue(posterCleared)
+    }
+
+    @Test
+    fun noPoster_showsNeitherThePreviewNorTheRemoveAction() {
+        showWithPoster(null)
+
+        composeTestRule.onNodeWithTag(MovieEditTags.POSTER).assertDoesNotExist()
+        composeTestRule.onNodeWithTag(MovieEditTags.POSTER_CLEAR_BUTTON).assertDoesNotExist()
     }
 }

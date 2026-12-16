@@ -45,4 +45,7 @@ object MovieListTags {
     fun removeButton(id: String): String = LIBRARY.removeButton(id)
 
     fun ratingBadge(id: String): String = LIBRARY.ratingBadge(id)
+
+    /** The poster of a row, or its placeholder. */
+    fun poster(id: String): String = "movie_list_poster_$id"
 }

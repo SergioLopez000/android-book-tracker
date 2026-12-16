@@ -18,6 +18,8 @@ object MovieEditTags {
     const val REVIEW_FIELD = "movie_edit_review_field"
     const val CANCEL_BUTTON = "movie_edit_cancel_button"
     const val SAVE_BUTTON = "movie_edit_save_button"
+    const val POSTER = "movie_edit_poster"
+    const val POSTER_CLEAR_BUTTON = "movie_edit_poster_clear_button"
     const val NOT_FOUND = "movie_edit_not_found"
     const val NOT_FOUND_BACK_BUTTON = "movie_edit_not_found_back_button"
 
