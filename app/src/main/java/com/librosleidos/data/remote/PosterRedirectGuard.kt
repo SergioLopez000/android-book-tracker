@@ -33,10 +33,11 @@ internal class PosterRedirectGuard(private val pinnedHost: String) : Interceptor
     }
 
     private fun allows(next: HttpUrl, pinned: Boolean) =
-        !pinned || (next.isHttps && next.host == pinnedHost)
+        !pinned || (next.isHttps && next.host == pinnedHost && next.port == HTTPS_PORT)
 
     private companion object {
         const val MAX_REDIRECTS = 5
+        const val HTTPS_PORT = 443
     }
 }
 

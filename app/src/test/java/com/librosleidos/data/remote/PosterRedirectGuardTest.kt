@@ -84,4 +84,22 @@ class PosterRedirectGuardTest {
         get(client(mapOf(start to end)), start).use { assertEquals(200, it.code) }
         assertEquals(listOf(start, end), requested)
     }
+
+    @Test
+    fun `poster redirect to another port on the same host is not followed`() {
+        val start = "https://image.tmdb.org/t/p/w185/a.jpg"
+        assertBlocked(client(mapOf(start to "https://image.tmdb.org:8443/t/p/w185/b.jpg")), start)
+        assertEquals(listOf(start), requested)
+    }
+
+    @Test
+    fun `poster redirect tricks are not followed`() {
+        val start = "https://image.tmdb.org/t/p/w185/a.jpg"
+        listOf(
+            "https://image.tmdb.org./x.jpg",
+            "https://image.tmdb.org@evil.example/x.jpg",
+            "//evil.example/x.jpg",
+            "ftp://image.tmdb.org/x.jpg"
+        ).forEach { assertBlocked(client(mapOf(start to it)), start) }
+    }
 }

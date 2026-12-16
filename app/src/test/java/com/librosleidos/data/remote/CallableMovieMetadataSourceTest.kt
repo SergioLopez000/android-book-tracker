@@ -61,14 +61,14 @@ class CallableMovieMetadataSourceTest {
     }
 
     @Test
-    fun `poster on another port is dropped like the shared allowlist`() = runTest {
+    fun `poster with any explicit port is dropped like the Firestore rules`() = runTest {
         val result = parse(
             mapOf("title" to "A", "posterUrl" to "https://image.tmdb.org:8443/t/p/w185/a.jpg"),
             mapOf("title" to "B", "posterUrl" to "https://image.tmdb.org:443/t/p/w185/b.jpg")
         )
 
         assertEquals(
-            listOf(null, "https://image.tmdb.org:443/t/p/w185/b.jpg"),
+            listOf(null, null),
             result.map {
                 it.posterUrl
             }
