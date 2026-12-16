@@ -5,7 +5,8 @@ const { ProxyError } = require("./errors");
 
 const SEARCH_ENDPOINT = "https://api.themoviedb.org/3/search/movie";
 const POSTER_BASE = "https://image.tmdb.org/t/p/w185";
-const POSTER_PATH = /^\/[A-Za-z0-9_-]+\.(jpg|png)$/;
+// Bounded so the stored URL stays well inside the 300-character limit of the Firestore rules (D16).
+const POSTER_PATH = /^\/[A-Za-z0-9_-]{1,100}\.(jpg|png)$/;
 const FIRST_FILM_YEAR = 1888;
 
 // Search only: host and path are constants and the query is only ever a parameter value.

@@ -113,3 +113,25 @@ test("the token never appears in responses or logs; logs name the callable, code
   await assert.rejects(leak.handler(AUTHED));
   assert.equal(JSON.stringify(leak.logs).includes(TOKEN), false);
 });
+
+test("alternating books and movies cannot exceed one shared allowance", async () => {
+  const { createSearchHandler } = require("../../src/handler");
+  let calls = 0;
+  let upstream = 0;
+  const limiter = { consume: async () => ({ allowed: ++calls <= 4 }) };
+  const fetchFn = async () => (upstream++, { ok: true, status: 200, json: async () => ({}) });
+  const logger = { warn() {}, error() {} };
+  const movies = createMovieSearchHandler({ fetchFn, getToken: () => TOKEN, limiter, logger });
+  const books = createSearchHandler({ fetchFn, getApiKey: () => "k", limiter, logger });
+  const codes = [];
+  for (let i = 0; i < 8; i++) {
+    codes.push(await (i % 2 ? movies : books)(AUTHED).then(() => "ok", (e) => e.code));
+  }
+  assert.deepEqual(codes, ["ok", "ok", "ok", "ok", ...Array(4).fill("resource-exhausted")]);
+  assert.equal(upstream, 4);
+});
+
+test("the unavailable message is the documented neutral text shared by both callables", () => {
+  const { ProxyError } = require("../../src/errors");
+  assert.equal(new ProxyError("unavailable").message, "The metadata search is temporarily unavailable.");
+});

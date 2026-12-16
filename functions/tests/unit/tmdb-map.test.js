@@ -59,3 +59,10 @@ test("zero, missing or malformed results give an empty list", () => {
     assert.deepEqual(map(payload), []);
   }
 });
+
+test("posterUrl never exceeds 300 characters; an over-long poster_path is omitted", () => {
+  assert.equal("posterUrl" in one({ title: "T", poster_path: "/" + "a".repeat(100000) + ".jpg" })[0], false);
+  assert.equal("posterUrl" in one({ title: "T", poster_path: "/" + "a".repeat(300) + ".jpg" })[0], false);
+  const longest = one({ title: "T", poster_path: "/" + "a".repeat(100) + ".jpg" })[0];
+  assert.ok(longest.posterUrl.length <= 300);
+});
