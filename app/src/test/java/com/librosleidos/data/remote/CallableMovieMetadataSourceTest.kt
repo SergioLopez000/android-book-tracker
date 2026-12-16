@@ -49,15 +49,30 @@ class CallableMovieMetadataSourceTest {
     }
 
     @Test
-    fun `signed-out returns empty with zero calls`() = runTest {
+    fun `signed-out fails with zero calls`() = runTest {
         val callable = FakeCallable { error("must not be called") }
         val source = CallableMovieMetadataSource(
             callable,
             FakeAuthGateway(initialState = AuthState.SignedOut)
         )
 
-        assertEquals(emptyList<MovieMetadata>(), source.search("dune").getOrThrow())
+        assertTrue(source.search("dune").isFailure)
         assertTrue(callable.queries.isEmpty())
+    }
+
+    @Test
+    fun `poster on another port is dropped like the shared allowlist`() = runTest {
+        val result = parse(
+            mapOf("title" to "A", "posterUrl" to "https://image.tmdb.org:8443/t/p/w185/a.jpg"),
+            mapOf("title" to "B", "posterUrl" to "https://image.tmdb.org:443/t/p/w185/b.jpg")
+        )
+
+        assertEquals(
+            listOf(null, "https://image.tmdb.org:443/t/p/w185/b.jpg"),
+            result.map {
+                it.posterUrl
+            }
+        )
     }
 
     @Test

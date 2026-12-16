@@ -153,14 +153,21 @@ class AppContainer(
         listId: String? = null
     ): ViewModelProvider.Factory = viewModelFactory {
         if (listId == null) {
-            MovieEditViewModel(saveMovieUseCase, getMovieByIdUseCase, clock, movieId)
+            MovieEditViewModel(
+                saveMovieUseCase,
+                getMovieByIdUseCase,
+                clock,
+                movieId,
+                searchMovieMetadataUseCase
+            )
         } else {
             val movies = listMovies(listId)
             MovieEditViewModel(
                 SaveMovieUseCase(movies, clock = clock),
                 GetEntryByIdUseCase(movies),
                 clock,
-                movieId
+                movieId,
+                searchMovieMetadataUseCase
             )
         }
     }

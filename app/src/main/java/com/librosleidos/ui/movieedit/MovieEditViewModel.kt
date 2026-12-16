@@ -3,14 +3,17 @@ package com.librosleidos.ui.movieedit
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.librosleidos.domain.model.Movie
+import com.librosleidos.domain.model.MovieMetadata
 import com.librosleidos.domain.model.isAllowedPosterUrl
 import com.librosleidos.domain.usecase.GetEntryByIdUseCase
 import com.librosleidos.domain.usecase.SaveMovieOutcome
 import com.librosleidos.domain.usecase.SaveMovieRejection
 import com.librosleidos.domain.usecase.SaveMovieRequest
 import com.librosleidos.domain.usecase.SaveMovieUseCase
+import com.librosleidos.domain.usecase.SearchMovieMetadataUseCase
 import java.time.Clock
 import java.time.LocalDate
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -27,7 +30,7 @@ sealed interface MovieEditEffect {
 
 /**
  * Movie form logic (movies-section design D13), mirroring
- * [com.librosleidos.ui.edit.BookEditViewModel] without metadata search.
+ * [com.librosleidos.ui.edit.BookEditViewModel], with the title lookup on the add screen.
  * Spec: movie-entry "Add Movie Manually", "Validate Movie Fields", "Edit
  * Existing Movie". [clock] gives today (the default date watched) and the
  * current year written in the year message; pass the same clock as
@@ -38,11 +41,18 @@ class MovieEditViewModel(
     private val saveMovie: SaveMovieUseCase,
     private val getMovieById: GetEntryByIdUseCase<Movie>,
     private val clock: Clock = Clock.systemDefaultZone(),
-    movieId: String? = null
+    movieId: String? = null,
+    private val searchMetadata: SearchMovieMetadataUseCase? = null
 ) : ViewModel() {
 
-    private val _uiState =
-        MutableStateFlow(MovieEditUiState(id = movieId, dateWatched = LocalDate.now(clock)))
+    private val _uiState = MutableStateFlow(
+        MovieEditUiState(
+            id = movieId,
+            dateWatched = LocalDate.now(clock),
+            searchEnabled = movieId == null && searchMetadata != null
+        )
+    )
+    private var searchJob: Job? = null
     val uiState: StateFlow<MovieEditUiState> = _uiState.asStateFlow()
 
     private val _effects = Channel<MovieEditEffect>(Channel.BUFFERED)
@@ -97,6 +107,44 @@ class MovieEditViewModel(
         _uiState.update { it.copy(review = review) }
     }
 
+    fun onSearchQueryChanged(query: String) {
+        _uiState.update { it.copy(searchQuery = query) }
+    }
+
+    /** Queries outside 2..200 characters after trim never reach the use case; a newer search wins. */
+    fun onSearchRequested() {
+        val lookup = searchMetadata ?: return
+        val query = _uiState.value.searchQuery.trim()
+        if (query.length !in MIN_QUERY..MAX_QUERY) return
+        searchJob?.cancel()
+        _uiState.update { it.copy(search = MovieSearchState.Loading) }
+        searchJob = viewModelScope.launch {
+            val outcome = lookup(query)
+            _uiState.update {
+                it.copy(
+                    search = if (outcome.unavailable) {
+                        MovieSearchState.Unavailable
+                    } else {
+                        MovieSearchState.Results(outcome.items)
+                    }
+                )
+            }
+        }
+    }
+
+    /** Prefills only what the result has; never the director, never a non-allowlisted poster. */
+    fun onResultSelected(result: MovieMetadata) {
+        searchJob?.cancel()
+        _uiState.update {
+            it.copy(
+                title = result.title,
+                year = result.year?.toString() ?: it.year,
+                posterUrl = result.posterUrl?.takeIf(::isAllowedPosterUrl) ?: it.posterUrl,
+                search = MovieSearchState.Idle
+            )
+        }
+    }
+
     fun onPosterCleared() {
         _uiState.update { it.copy(posterUrl = null) }
     }
@@ -143,6 +191,8 @@ class MovieEditViewModel(
 
     private companion object {
         const val YEAR_DIGITS = 4
+        const val MIN_QUERY = 2
+        const val MAX_QUERY = 200
     }
 }
 
