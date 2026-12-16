@@ -144,6 +144,11 @@ test("the movie edit tags mirror MovieEditTags.kt", () => {
   assert.equal(movieEditTags.directorField, "movie_edit_director_field");
   assert.equal(movieEditTags.yearField, "movie_edit_year_field");
   assert.equal(movieEditTags.dateField, "movie_edit_date_field");
+  assert.equal(movieEditTags.searchField, "movie_edit_search_field");
+  assert.equal(movieEditTags.searchButton, "movie_edit_search_button");
+  assert.equal(movieEditTags.searchStatus, "movie_edit_search_status");
+  assert.equal(movieEditTags.searchResult(0), "movie_edit_search_result_0");
+  assert.equal(movieEditTags.searchResult(1), "movie_edit_search_result_1");
   assert.equal(movieEditTags.poster, "movie_edit_poster");
   assert.equal(movieEditTags.posterClearButton, "movie_edit_poster_clear_button");
   assert.equal(movieEditTags.dateDialog, "movie_edit_date_dialog");
