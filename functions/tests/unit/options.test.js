@@ -22,7 +22,12 @@ test("the secret binding names GOOGLE_BOOKS_SERVER_API_KEY", () => {
 
 test("index exports the searchBookMetadata callable with those options and no side effects", () => {
   const index = require("../../index");
-  assert.deepEqual(Object.keys(index).sort(), ["deleteMetadataRateLimit", "searchBookMetadata", "searchMovieMetadata"]);
+  assert.deepEqual(Object.keys(index).sort(), [
+    "deleteMetadataRateLimit",
+    "disableBillingOnBudget",
+    "searchBookMetadata",
+    "searchMovieMetadata",
+  ]);
   const endpoint = index.searchBookMetadata.__endpoint;
   assert.deepEqual(endpoint.region, ["europe-southwest1"]);
   assert.equal(endpoint.maxInstances, 2);

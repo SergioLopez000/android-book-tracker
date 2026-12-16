@@ -15,6 +15,8 @@ module.exports = Object.freeze({
   MAX_TEXT_LENGTH: 300,
   UPSTREAM_TIMEOUT_MS: 5000,
   MAX_INSTANCES: 2,
+  KILLSWITCH_MAX_INSTANCES: 1,
   TIMEOUT_SECONDS: 10,
   MEMORY: "256MiB",
+  BILLING_SCOPE: "https://www.googleapis.com/auth/cloud-billing",
 });
