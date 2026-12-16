@@ -3,7 +3,7 @@
 ## ADDED Requirements
 
 ### Requirement: Authenticated Callable Contract
-The system MUST expose a single server-side callable named `searchBookMetadata`, deployed in region `europe-southwest1`, that searches book metadata on behalf of the app. The callable MUST reject any request that carries no signed-in user identity, and MUST NOT perform any provider call or rate-limit accounting for such a request. A rejection for missing identity MUST use the controlled `unauthenticated` error code, distinct from provider and rate-limit errors.
+The system MUST expose a server-side callable named `searchBookMetadata`, deployed in region `europe-southwest1`, that searches book metadata on behalf of the app, and a second callable `searchMovieMetadata` (see "Movie Search Callable"). Every requirement of this capability applies to both callables unless it names one of them. The callable MUST reject any request that carries no signed-in user identity, and MUST NOT perform any provider call or rate-limit accounting for such a request. A rejection for missing identity MUST use the controlled `unauthenticated` error code, distinct from provider and rate-limit errors.
 
 #### Scenario: Signed-in user is served
 - GIVEN a request with a signed-in user identity, a valid App Check token and valid input
@@ -95,7 +95,7 @@ The callable MUST validate the search input before any provider request. The que
 - THEN the client-supplied value is never used to build the provider request
 
 ### Requirement: Provider Allowlist
-The callable MUST call only the Google Books Volumes search endpoint. The provider request, including its endpoint and every query parameter, MUST be built on the server from validated input. No other host, endpoint or HTTP method MUST be reachable through the callable.
+`searchBookMetadata` MUST call only the Google Books Volumes search endpoint. The provider request, including its endpoint and every query parameter, MUST be built on the server from validated input. No other host, endpoint or HTTP method MUST be reachable through the callable.
 
 #### Scenario: Only the Volumes endpoint is called
 - GIVEN any accepted request
@@ -108,7 +108,7 @@ The callable MUST call only the Google Books Volumes search endpoint. The provid
 - THEN the characters are encoded as query data AND cannot alter the endpoint or add parameters
 
 ### Requirement: Secret Handling
-The provider API key MUST be read from Secret Manager at runtime and MUST NOT be present in the repository, the app, a client request or a client response. The key MUST NOT be written to any log, including error logs and request-failure details. A provider error MUST NOT surface the provider request URL or key to the client.
+Each provider credential (the Google Books key for `searchBookMetadata`, the TMDB read-access token for `searchMovieMetadata`) MUST be read from Secret Manager at runtime, MUST be bound only to its own callable, and MUST NOT be present in the repository, the app, a client request or a client response. The key MUST NOT be written to any log, including error logs and request-failure details. A provider error MUST NOT surface the provider request URL or key to the client.
 
 #### Scenario: Key absent from responses
 - GIVEN any successful or failed call
@@ -120,13 +120,18 @@ The provider API key MUST be read from Secret Manager at runtime and MUST NOT be
 - WHEN the log output is inspected
 - THEN it does not contain the key value
 
+#### Scenario: Credentials bound per callable
+- GIVEN the deployed callables
+- WHEN their secret bindings are inspected
+- THEN `searchBookMetadata` binds only the Google Books key AND `searchMovieMetadata` binds only the TMDB token
+
 #### Scenario: Key missing at runtime
 - GIVEN the secret is unavailable when the callable runs
 - WHEN a valid request is made
 - THEN the callable rejects with the `unavailable` error (an empty or missing key counts as unavailable) AND does not disclose why
 
 ### Requirement: Response Mapping
-The callable MUST return only the fields the app needs for a search result: title, author and cover URL, plus the fields required to identify a result for selection. It MUST NOT forward the raw provider payload. A provider item that lacks a title MUST be omitted from the results, and missing optional fields MUST be absent from the returned item (not null, not empty placeholders) rather than failing the call. A provider response with no items MUST yield an empty result list, not an error.
+`searchBookMetadata` MUST return only the fields the app needs for a search result: title, author and cover URL, plus the fields required to identify a result for selection. It MUST NOT forward the raw provider payload. A provider item that lacks a title MUST be omitted from the results, and missing optional fields MUST be absent from the returned item (not null, not empty placeholders) rather than failing the call. A provider response with no items MUST yield an empty result list, not an error.
 
 #### Scenario: Provider items mapped
 - GIVEN the provider returns volumes with title, authors and image links
@@ -182,3 +187,85 @@ An unexpected internal failure MUST map to `internal` and MUST NOT leak internal
 - GIVEN any failure path of the callable
 - WHEN the error code returned to the client is inspected
 - THEN it is one of `unauthenticated`, `invalid-argument`, `resource-exhausted`, `unavailable` or `internal`
+
+### Requirement: Movie Search Callable
+The system MUST expose a server-side callable named `searchMovieMetadata`, deployed in region `europe-southwest1`, that searches movie metadata on TMDB on behalf of the app. It MUST take the same request shape and validation as `searchBookMetadata` (`{ query }` only), MUST check the signed-in user, App Check, input and the rate limit in that order before any provider request, and MUST map every failure to the same closed set of five error codes. It MUST read the TMDB read-access token from Secret Manager and send it only in an `Authorization` header, never in a URL.
+
+#### Scenario: Signed-in user is served
+- GIVEN a signed-in user with a valid App Check token and the query "alien"
+- WHEN `searchMovieMetadata` runs
+- THEN it returns mapped movie results
+
+#### Scenario: Unauthenticated request rejected
+- GIVEN a request with no signed-in user identity
+- WHEN `searchMovieMetadata` runs
+- THEN it rejects with the `unauthenticated` error AND no TMDB request is made AND no rate-limit accounting occurs
+
+#### Scenario: Missing App Check token
+- GIVEN a signed-in user whose request carries no valid App Check token
+- WHEN `searchMovieMetadata` runs
+- THEN it rejects with the `unauthenticated` error AND no TMDB request is made
+
+#### Scenario: Token missing at runtime
+- GIVEN the TMDB secret is unavailable or empty
+- WHEN a valid request is made
+- THEN it rejects with the `unavailable` error without disclosing why
+
+#### Scenario: Token never in a URL
+- GIVEN any call to TMDB made by the callable
+- WHEN the outbound request is inspected
+- THEN the token is in the `Authorization` header only AND no URL, log line or client response contains it
+
+### Requirement: TMDB Provider Allowlist
+`searchMovieMetadata` MUST call only `https://api.themoviedb.org/3/search/movie` over HTTPS with the GET method, once per request, with the parameter `language=es-ES`. It MUST NOT request credits, details or any other TMDB path (no director lookup). Every URL, parameter and header MUST be built on the server from validated input. No other host, path or method MUST be reachable. The query MUST be encoded as data.
+
+#### Scenario: Only the TMDB search endpoint is called
+- GIVEN any accepted request
+- WHEN the callable calls the provider
+- THEN exactly one outbound request is made, an HTTPS GET to `api.themoviedb.org` on the search path above with `language=es-ES`, AND no credits or details request is made
+
+#### Scenario: Special characters in the query
+- GIVEN a query containing `&`, `?`, `#` or `/`
+- WHEN the search URL is built
+- THEN the characters are encoded as query data AND the host, path and parameter names are unchanged
+
+### Requirement: TMDB Response Mapping
+`searchMovieMetadata` MUST return at most 5 items, each carrying only `title`, and, when available, `year` and `posterUrl` (no `director`), and MUST NOT forward raw TMDB fields. An item without a title MUST be omitted. `year` MUST be an integer from the first four digits of `release_date` and be omitted when it is missing, malformed or outside 1888 to the current year. `posterUrl` MUST be built on the server as `https://image.tmdb.org/t/p/w185` plus the provider `poster_path`, only when that path matches `/` followed by letters, digits, `_` or `-` and a `.jpg` or `.png` extension; otherwise it MUST be omitted. Titles MUST be truncated to 300 characters. Missing optional fields MUST be absent, not null. Provider data MUST be treated as untrusted input.
+
+#### Scenario: Results mapped
+- GIVEN TMDB returns a movie with title, release date and poster path
+- WHEN the callable maps it
+- THEN the item has title, year and a `posterUrl` starting with `https://image.tmdb.org/t/p/w185/` and no raw TMDB fields
+
+#### Scenario: Optional fields missing
+- GIVEN a movie with a title but no release date and no poster
+- WHEN it is mapped
+- THEN the item has only `title` AND the call succeeds
+
+#### Scenario: Hostile poster path
+- GIVEN a `poster_path` such as `//evil.example/x.jpg`, `http://evil.example/x.jpg` or one containing `..` or a query
+- WHEN it is mapped
+- THEN `posterUrl` is omitted
+
+#### Scenario: Cap and zero results
+- GIVEN TMDB returns 20 results, or none
+- WHEN the callable maps them
+- THEN at most 5 items are returned, or an empty list without error
+
+#### Scenario: Provider failure
+- GIVEN TMDB answers the search with a non-success status, times out, or returns an unparseable body
+- WHEN the callable handles it
+- THEN it rejects with the `unavailable` error
+
+### Requirement: Shared Per-User Rate Limit
+Both callables MUST consume the same per-user allowance: one record `metadataRateLimits/{uid}` and the same named constants, so that using both callables cannot exceed the single limit. A request rejected before accounting (unauthenticated, invalid input) MUST NOT consume allowance.
+
+#### Scenario: Allowance is shared
+- GIVEN a user who used the whole allowance through `searchBookMetadata`
+- WHEN the same user calls `searchMovieMetadata` in the same window
+- THEN it rejects with the `resource-exhausted` error AND no TMDB request is made
+
+#### Scenario: Rejected requests cost nothing
+- GIVEN a user with allowance left who sends an invalid query to `searchMovieMetadata`
+- WHEN the callable rejects it with `invalid-argument`
+- THEN the user's remaining allowance is unchanged

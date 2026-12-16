@@ -21,7 +21,7 @@
 - THEN `functions-tests` fails and `ci-gate` fails
 
 ### Requirement: APK Provider Key Check Job
-`ci.yml` MUST contain a job `apk-key-check` with no `needs`, running on `ubuntu-24.04`, that builds the release APK and fails when the release build contains a Google API key. The check scope is: (a) the Google API key pattern (`AIza` followed by 35 key characters) anywhere in the APK contents, except the Firebase client API key (`current_key`) of the `google-services.json` the build used, which is a public client identifier by design and is protected by App Check and security rules, and (b) the absence of the Google Books key name (`GOOGLE_BOOKS_API_KEY`) and of the Google Books endpoint (`googleapis.com/books`) in the release build. The check MUST include a positive control: it MUST demonstrate that the scan detects a known planted key marker, so that a scan that can never match does not pass. It MUST run on every pull request and `dev` push with no path filters, MUST have `permissions: contents: read` only, and MUST NOT reference any `secrets.*`. Its failure MUST fail `ci-gate`.
+`ci.yml` MUST contain a job `apk-key-check` with no `needs`, running on `ubuntu-24.04`, that builds the release APK and fails when the release build contains a Google API key. The check scope is: (a) the Google API key pattern (`AIza` followed by 35 key characters) anywhere in the APK contents, except the Firebase client API key (`current_key`) of the `google-services.json` the build used, which is a public client identifier by design and is protected by App Check and security rules, and (b) the absence of the Google Books key name (`GOOGLE_BOOKS_API_KEY`) and of the Google Books endpoint (`googleapis.com/books`) in the release build, and (c) the absence of TMDB credentials in the release build: the TMDB token name (`TMDB_READ_ACCESS_TOKEN`), the TMDB API host (`api.themoviedb.org`) and a JWT-shaped read-access token (`eyJ` followed by at least 20 token characters, a dot, and more token characters). The TMDB image host `image.tmdb.org` is the allowed poster host and MUST NOT be flagged. The check MUST include a positive control: it MUST demonstrate that the scan detects a known planted key marker, so that a scan that can never match does not pass. It MUST run on every pull request and `dev` push with no path filters, MUST have `permissions: contents: read` only, and MUST NOT reference any `secrets.*`. Its failure MUST fail `ci-gate`.
 
 #### Scenario: Clean APK passes
 - GIVEN a release APK with no provider key
@@ -42,6 +42,16 @@
 - GIVEN a release APK containing the `GOOGLE_BOOKS_API_KEY` name or the Google Books endpoint
 - WHEN `apk-key-check` runs
 - THEN it fails and `ci-gate` fails
+
+#### Scenario: TMDB credential or API host in the APK fails
+- GIVEN a release APK containing `TMDB_READ_ACCESS_TOKEN`, `api.themoviedb.org` or a JWT-shaped token
+- WHEN `apk-key-check` runs
+- THEN it fails and `ci-gate` fails
+
+#### Scenario: TMDB image host is not flagged
+- GIVEN a release APK whose only TMDB reference is `image.tmdb.org`
+- WHEN `apk-key-check` runs
+- THEN it succeeds
 
 #### Scenario: Positive control proves the scan can match
 - GIVEN the scan is run against a fixture containing a known key marker
@@ -176,7 +186,7 @@ The pipeline MUST NOT include SonarCloud or any paid tooling, quality gates (spo
 - THEN it states that security PRs target `main` and must be retargeted to `dev`
 
 ### Requirement: Secret Inventory Document
-`docs/secrets.md` (in English) MUST exist and MUST list every secret and credential with its owner, scope, storage location and rotation policy. The owner of every row MUST be `SergioLopez000`. Rows for secrets that do not yet exist MUST use the repository status convention `planned: created by #N` (for example `planned: created by #26`), naming the change that creates them (`#8` or `#29` within this scope). The document MUST describe the Environments model (`dev` and `staging`, with `dev` created by #8), a rotation runbook (create the new value, set it in each environment, restart or redeploy, revoke the old value, verify), per-class rotation cadence, and a runbook for the server-held Google Books key. The `GOOGLE_BOOKS_SERVER_API_KEY` row MUST state that the key lives in Secret Manager, is read only by the metadata-proxy callable, is restricted to the Books API, and has the status `planned: created by #29`. The `GOOGLE_BOOKS_API_KEY` client row MUST state that the client key is retired and that the BuildConfig plumbing for it is removed by #29; it MUST NOT describe a client-side Google Books key as a current credential. The document MUST NOT retain the "not provisioned" or "superseded" wording. The document MUST remain host-agnostic and MUST NOT contain secret values. The contract checker and its fixtures MUST be updated in the same change so they accept this wording and reject the removed wording.
+`docs/secrets.md` (in English) MUST exist and MUST list every secret and credential with its owner, scope, storage location and rotation policy. The owner of every row MUST be `SergioLopez000`. Rows for secrets that do not yet exist MUST use the repository status convention `planned: created by #N` (for example `planned: created by #26`), naming the change that creates them (`#8` or `#29` within this scope). The document MUST describe the Environments model (`dev` and `staging`, with `dev` created by #8), a rotation runbook (create the new value, set it in each environment, restart or redeploy, revoke the old value, verify), per-class rotation cadence, a runbook for the server-held Google Books key, and a runbook for the TMDB read-access token and for the spending cap (Blaze plan, budget, Pub/Sub topic, kill-switch service account, re-enabling billing). The `TMDB_READ_ACCESS_TOKEN` row MUST state that the token lives in Secret Manager, is read only by `searchMovieMetadata`, and has the status `planned: created by #29`. The `GOOGLE_BOOKS_SERVER_API_KEY` row MUST state that the key lives in Secret Manager, is read only by the metadata-proxy callable, is restricted to the Books API, and has the status `planned: created by #29`. The `GOOGLE_BOOKS_API_KEY` client row MUST state that the client key is retired and that the BuildConfig plumbing for it is removed by #29; it MUST NOT describe a client-side Google Books key as a current credential. The document MUST NOT retain the "not provisioned" or "superseded" wording. The document MUST remain host-agnostic and MUST NOT contain secret values. The contract checker and its fixtures MUST be updated in the same change so they accept this wording and reject the removed wording.
 (Previously: the Google Books key row stated that no client key exists (not provisioned), that the row is superseded by `GOOGLE_BOOKS_SERVER_API_KEY` (#29), and that the runbook warns about an Android-app restriction.)
 
 #### Scenario: Row fields complete
@@ -199,6 +209,16 @@ The pipeline MUST NOT include SonarCloud or any paid tooling, quality gates (spo
 - WHEN it is read
 - THEN it names Secret Manager as the location, the metadata-proxy callable as the only consumer, the Books API restriction, and the status `planned: created by #29`
 
+#### Scenario: TMDB token row present
+- GIVEN the `TMDB_READ_ACCESS_TOKEN` row
+- WHEN it is read
+- THEN it names Secret Manager as the location, `searchMovieMetadata` as the only consumer, and the status `planned: created by #29`
+
+#### Scenario: Spending cap runbook
+- GIVEN the runbook entry for the spending cap
+- WHEN it is read
+- THEN it covers the Blaze upgrade, the budget and Pub/Sub topic, the service account permissions, what stops when billing is disabled, and how to re-enable billing
+
 #### Scenario: Client key row states retirement
 - GIVEN the `GOOGLE_BOOKS_API_KEY` row
 - WHEN it is read
@@ -217,4 +237,4 @@ The pipeline MUST NOT include SonarCloud or any paid tooling, quality gates (spo
 #### Scenario: Checker and fixtures stay in sync
 - GIVEN the updated `docs/secrets.md`
 - WHEN `scripts/check-secrets-contract.sh` and its self-test `scripts/test-secrets-contract.sh` run
-- THEN both exit 0, the checker passes on the updated document, and a fixture with the removed wording or without the server key row fails
+- THEN both exit 0, the checker passes on the updated document, and a fixture with the removed wording, or without the server key row or the TMDB token row, fails
