@@ -1,6 +1,10 @@
 package com.librosleidos
 
 import android.app.Application
+import coil3.ImageLoader
+import coil3.PlatformContext
+import coil3.SingletonImageLoader
+import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 import com.google.firebase.appcheck.FirebaseAppCheck
 import com.librosleidos.data.firebase.CredentialManagerGoogleProvider
 import com.librosleidos.data.firebase.FirebaseAccountDeletion
@@ -28,6 +32,7 @@ import com.librosleidos.data.firebase.UidScopedSharedListRepository
 import com.librosleidos.data.firebase.appCheckProviderFactory
 import com.librosleidos.data.remote.CallableMetadataSource
 import com.librosleidos.data.remote.CallableMovieMetadataSource
+import com.librosleidos.data.remote.imageHttpClient
 import com.librosleidos.di.ActivityHolder
 import com.librosleidos.di.AppContainer
 import com.librosleidos.di.CloudServices
@@ -44,7 +49,21 @@ import com.librosleidos.ui.account.ReauthPasswordPrompt
  * (`android:name="${appClass}"`) and the Robolectric smoke tests through
  * `@Config(application = ...)`, both returning in-memory services.
  */
-open class LibrosLeidosApp : Application() {
+open class LibrosLeidosApp :
+    Application(),
+    SingletonImageLoader.Factory {
+
+    /** Coil's process-wide loader: no cross-host redirect for TMDB posters ([imageHttpClient]). */
+    override fun newImageLoader(context: PlatformContext): ImageLoader =
+        ImageLoader.Builder(context)
+            .components {
+                add(
+                    OkHttpNetworkFetcherFactory(callFactory = {
+                        imageHttpClient("image.tmdb.org")
+                    })
+                )
+            }
+            .build()
 
     /** The foreground activity, needed by the Google account chooser. */
     val activityHolder = ActivityHolder()
