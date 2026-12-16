@@ -50,7 +50,8 @@ class SaveMovieUseCase(
             year = request.year,
             rating = request.rating?.let(::Rating),
             review = request.review,
-            dateWatched = request.dateWatched
+            dateWatched = request.dateWatched,
+            posterUrl = request.posterUrl
         )
         repository.save(movie)
         return SaveMovieOutcome.Saved(movie.id)
@@ -73,7 +74,8 @@ data class SaveMovieRequest(
     val year: Int? = null,
     val rating: Int? = null,
     val review: String = "",
-    val dateWatched: LocalDate
+    val dateWatched: LocalDate,
+    val posterUrl: String? = null
 )
 
 sealed interface SaveMovieOutcome {

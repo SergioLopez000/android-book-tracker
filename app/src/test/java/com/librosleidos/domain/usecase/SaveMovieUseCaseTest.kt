@@ -48,6 +48,18 @@ class SaveMovieUseCaseTest {
     }
 
     @Test
+    fun `carries the poster url to the repository and saves none by default`() = runTest {
+        val url = "https://image.tmdb.org/t/p/w185/a.jpg"
+        val withPoster =
+            SaveMovieRequest(title = "Past Lives", dateWatched = today, posterUrl = url)
+
+        useCase(withPoster)
+        useCase(withPoster.copy(posterUrl = null))
+
+        assertEquals(listOf(url, null), repository.stored.map { it.posterUrl })
+    }
+
+    @Test
     fun `saves a valid movie with every field and returns its new id`() = runTest {
         val outcome = useCase(request())
 
