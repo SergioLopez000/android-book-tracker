@@ -98,8 +98,12 @@ What this changes (the Paused section above is kept as history; its "resume when
 - The proxy is deployed on Blaze. A Cloud Billing budget plus a Pub/Sub-triggered function that disables billing is the hard spending cap (design D12).
 - TMDB movie search is added behind the same proxy as a second callable `searchMovieMetadata` (design D13), with the TMDB read-access token in Secret Manager. This supersedes the proposal's earlier out-of-scope line about TMDB (#11 deferred AC).
 - The TTL override on `metadataRateLimits.expiresAt` removed in #178 is restored (design D14; the Blaze plan makes it deployable).
-- The remaining work is re-sliced (tasks.md: slices 3 to 9) and the manual steps are one ordered [USER] list (tasks.md "[USER] setup list").
+- The remaining work is re-sliced (tasks.md: slices 3 to 13) and the manual steps are one ordered [USER] list (tasks.md "[USER] setup list").
 
 State at resume: slices 1a, 1b and 2 merged in `dev` (#163, #164, and the slice 2 PR); nothing is deployed; `app/build.gradle.kts` still reads `GOOGLE_BOOKS_API_KEY` into `BuildConfig`. Movies section (#11) and statistics (#18) are merged; the movie form has no lookup (movie-entry "No Metadata Lookup").
 
-Open items: the questions at the end of `proposal.md` need the user's answers before slice 3 starts; each has a recommended default that the slices assume.
+Open items: none from the product questions (resolved 2026-12-15, see `proposal.md` "Resolved 2026-12-15").
+
+### Plan updated 2026-12-15 with the user's answers
+
+The user's answers changed three decisions: the poster URL is stored on the movie and shown in the list (design D16; rules slice 7 with its own PR and a [USER] rules deploy, model/data slice 8, list/form slice 9, prefill in slice 11); TMDB language is `es-ES`; no director and no credits calls (D13). Slices are now 3 to 13 (~3610 authored lines) and the [USER] list has 14 steps (new step 10: deploy the poster rules). Defaults decided: US$1, keep Google Books, 60/h shared, two callables, `europe-southwest1`.

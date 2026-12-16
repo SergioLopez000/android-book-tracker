@@ -217,40 +217,30 @@ The system MUST expose a server-side callable named `searchMovieMetadata`, deplo
 - THEN the token is in the `Authorization` header only AND no URL, log line or client response contains it
 
 ### Requirement: TMDB Provider Allowlist
-`searchMovieMetadata` MUST call only `https://api.themoviedb.org/3/search/movie` and `https://api.themoviedb.org/3/movie/{id}/credits` over HTTPS with the GET method. Every URL, parameter and header MUST be built on the server from validated input; the `{id}` MUST be a positive integer taken from a TMDB search result and validated before use. No other host, path or method MUST be reachable. The query MUST be encoded as data.
+`searchMovieMetadata` MUST call only `https://api.themoviedb.org/3/search/movie` over HTTPS with the GET method, once per request, with the parameter `language=es-ES`. It MUST NOT request credits, details or any other TMDB path (no director lookup). Every URL, parameter and header MUST be built on the server from validated input. No other host, path or method MUST be reachable. The query MUST be encoded as data.
 
-#### Scenario: Only the two TMDB endpoints are called
+#### Scenario: Only the TMDB search endpoint is called
 - GIVEN any accepted request
 - WHEN the callable calls the provider
-- THEN every outbound request is an HTTPS GET to `api.themoviedb.org` on the search or credits path above
+- THEN exactly one outbound request is made, an HTTPS GET to `api.themoviedb.org` on the search path above with `language=es-ES`, AND no credits or details request is made
 
 #### Scenario: Special characters in the query
 - GIVEN a query containing `&`, `?`, `#` or `/`
 - WHEN the search URL is built
 - THEN the characters are encoded as query data AND the host, path and parameter names are unchanged
 
-#### Scenario: Hostile id from the provider
-- GIVEN a search result whose `id` is not a positive integer (for example a string with a slash or `..`)
-- WHEN the callable would fetch its credits
-- THEN no credits request is made for it AND the result is returned without a director
-
 ### Requirement: TMDB Response Mapping
-`searchMovieMetadata` MUST return at most 5 items, each carrying only `title`, and, when available, `year`, `director` and `posterUrl`, and MUST NOT forward raw TMDB fields. An item without a title MUST be omitted. `year` MUST be an integer from the first four digits of `release_date` and be omitted when it is missing, malformed or outside 1888 to the current year. `director` MUST be the name of the first crew member whose job is `Director`, taken from the credits of that movie, and MUST be omitted when absent or when its credits request failed (a credits failure MUST NOT fail the search). `posterUrl` MUST be built on the server as `https://image.tmdb.org/t/p/w185` plus the provider `poster_path`, only when that path matches `/` followed by letters, digits, `_` or `-` and a `.jpg` or `.png` extension; otherwise it MUST be omitted. Titles and director names MUST be truncated to 300 characters. Missing optional fields MUST be absent, not null. Provider data MUST be treated as untrusted input.
+`searchMovieMetadata` MUST return at most 5 items, each carrying only `title`, and, when available, `year` and `posterUrl` (no `director`), and MUST NOT forward raw TMDB fields. An item without a title MUST be omitted. `year` MUST be an integer from the first four digits of `release_date` and be omitted when it is missing, malformed or outside 1888 to the current year. `posterUrl` MUST be built on the server as `https://image.tmdb.org/t/p/w185` plus the provider `poster_path`, only when that path matches `/` followed by letters, digits, `_` or `-` and a `.jpg` or `.png` extension; otherwise it MUST be omitted. Titles MUST be truncated to 300 characters. Missing optional fields MUST be absent, not null. Provider data MUST be treated as untrusted input.
 
 #### Scenario: Results mapped
-- GIVEN TMDB returns a movie with title, release date, poster path and a credits list with a director
+- GIVEN TMDB returns a movie with title, release date and poster path
 - WHEN the callable maps it
-- THEN the item has title, year, director and a `posterUrl` starting with `https://image.tmdb.org/t/p/w185/` and no raw TMDB fields
+- THEN the item has title, year and a `posterUrl` starting with `https://image.tmdb.org/t/p/w185/` and no raw TMDB fields
 
 #### Scenario: Optional fields missing
-- GIVEN a movie with a title but no release date, no poster and no director
+- GIVEN a movie with a title but no release date and no poster
 - WHEN it is mapped
 - THEN the item has only `title` AND the call succeeds
-
-#### Scenario: Credits failure tolerated
-- GIVEN the credits request for one result fails or times out
-- WHEN the callable maps the results
-- THEN that item is returned without `director` AND the other items and the call succeed
 
 #### Scenario: Hostile poster path
 - GIVEN a `poster_path` such as `//evil.example/x.jpg`, `http://evil.example/x.jpg` or one containing `..` or a query
