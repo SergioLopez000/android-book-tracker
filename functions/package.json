@@ -5,7 +5,7 @@
   "description": "Cloud Functions proxy that keeps the Google Books API key server-side",
   "main": "index.js",
   "engines": {
-    "node": "24"
+    "node": "22"
   },
   "scripts": {
     "test": "node --test --test-concurrency=1 \"tests/unit/*.test.js\"",

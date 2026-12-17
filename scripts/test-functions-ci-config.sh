@@ -50,7 +50,7 @@ evaluate() {
   [ "$perms" = "      contents: read" ] || echo "functions-tests permissions are contents: read only"
   ! has "$fn" 'secrets.' || echo "functions-tests uses no secrets"
   ! has_re "$triggers" 'paths(-ignore)?:' || echo "workflow triggers have no path filters"
-  has "$fn" 'node-version-file: .nvmrc' || echo "functions-tests uses node-version-file: .nvmrc"
+  has "$fn" 'node-version-file: functions/.nvmrc' || echo "functions-tests uses node-version-file: functions/.nvmrc"
   has "$fn" 'cache-dependency-path: functions/package-lock.json' || echo "functions-tests caches by the functions lockfile"
   has "$fn" 'npm ci --ignore-scripts' || echo "functions-tests installs with npm ci --ignore-scripts"
   has "$fn" 'npm test' || echo "functions-tests runs npm test"
@@ -67,6 +67,8 @@ evaluate() {
 
   has "$(cat "$lefthook")" 'scripts/test-functions-ci-config.sh' || echo "lefthook runs the functions config script"
   has "$(cat "$lefthook")" '.github/dependabot.yml' || echo "lefthook glob covers dependabot.yml"
+  { has "$(cat "$lefthook")" 'functions/package.json' && has "$(cat "$lefthook")" 'functions/.nvmrc'; } \
+    || echo "lefthook glob covers the functions runtime pins"
 
   entry="$(update_entry "$dependabot" npm /functions)"
   [ -n "$entry" ] || { echo "dependabot npm /functions entry exists"; return; }
@@ -82,6 +84,17 @@ evaluate() {
   [ -n "$(update_entry "$dependabot" gradle /)" ] || echo "dependabot gradle / still covered"
   [ -n "$(update_entry "$dependabot" npm /e2e)" ] || echo "dependabot npm /e2e still covered"
   [ -n "$(update_entry "$dependabot" npm /firebase)" ] || echo "dependabot npm /firebase still covered"
+}
+
+# Prints one line per violated runtime rule for the functions codebase. The Auth onDelete trigger
+# is 1st gen, which has no nodejs24 runtime, and the runtime is chosen per codebase, so the whole
+# codebase deploys on nodejs22 and CI tests it on the same major.
+evaluate_runtime() {
+  local pkg="$1" nvmrc="$2" engines pin
+  engines="$(node -e 'const p=require(process.argv[1]); process.stdout.write(String((p.engines||{}).node||""))' "$pkg")"
+  pin="$(tr -d '[:space:]' <"$nvmrc")"
+  [ "$engines" = "22" ] || echo "functions engines.node is 22"
+  has_re "$pin" '^22\.[0-9]+\.[0-9]+$' || echo "functions/.nvmrc pins an exact Node 22 version"
 }
 
 # --- Fixtures ---
@@ -103,7 +116,7 @@ jobs:
           java-version: "21"
       - uses: actions/setup-node@v7
         with:
-          node-version-file: .nvmrc
+          node-version-file: functions/.nvmrc
           cache: npm
           cache-dependency-path: functions/package-lock.json
       - name: Install
@@ -149,7 +162,7 @@ updates:
 LEFTHOOK_PASS='pre-commit:
   jobs:
     - name: functions-ci-config
-      glob: "{.github/workflows/ci.yml,.github/dependabot.yml,scripts/test-functions-ci-config.sh}"
+      glob: "{.github/workflows/ci.yml,.github/dependabot.yml,functions/package.json,functions/.nvmrc,scripts/test-functions-ci-config.sh}"
       run: bash scripts/test-functions-ci-config.sh
 '
 
@@ -211,7 +224,7 @@ violate_ci "functions-tests permissions are contents: read only" "      contents
 violate_ci "functions-tests uses no secrets" "run: npm test" 'run: npm test --token ${{ secrets.X }}'
 violate_ci "workflow triggers have no path filters" "  pull_request:" "  pull_request:
     paths: [functions/**]"
-violate_ci "functions-tests uses node-version-file: .nvmrc" "node-version-file: .nvmrc" "node-version: 20"
+violate_ci "functions-tests uses node-version-file: functions/.nvmrc" "node-version-file: functions/.nvmrc" "node-version-file: .nvmrc"
 violate_ci "functions-tests caches by the functions lockfile" "functions/package-lock.json" "package-lock.json"
 violate_ci "functions-tests installs with npm ci --ignore-scripts" "npm ci --ignore-scripts" "npm ci"
 violate_ci "functions-tests runs npm test" "run: npm test" "run: npm run lint"
@@ -236,6 +249,33 @@ run_case "fixture: lefthook runs the functions config script" "lefthook runs the
 "
 run_case "fixture: lefthook glob covers dependabot.yml" "lefthook glob covers dependabot.yml" \
   "$CI_PASS" "$DEPENDABOT_PASS" "$(replace "$LEFTHOOK_PASS" ".github/dependabot.yml," "")"
+run_case "fixture: lefthook glob covers the functions runtime pins" "lefthook glob covers the functions runtime pins" \
+  "$CI_PASS" "$DEPENDABOT_PASS" "$(replace "$LEFTHOOK_PASS" "functions/.nvmrc," "")"
+
+run_runtime_case() { # run_runtime_case NAME EXPECTED ENGINES_JSON NVMRC
+  local name="$1" expected="$2" out
+  printf '%s' "$3" >"$tmp/package.json"
+  printf '%s\n' "$4" >"$tmp/.nvmrc"
+  out="$(evaluate_runtime "$tmp/package.json" "$tmp/.nvmrc")"
+  if [ "$expected" = pass ]; then
+    [ -z "$out" ] || { echo "FAIL: $name (unexpected: $out)"; failures=$((failures + 1)); }
+  else
+    grep -Fxq -- "$expected" <<<"$out" || { echo "FAIL: $name (expected violation: $expected)"; failures=$((failures + 1)); }
+  fi
+}
+run_runtime_case "fixture: Node 22 runtime pins pass" pass '{"engines":{"node":"22"}}' "22.22.2"
+run_runtime_case "fixture: functions engines.node is 22" "functions engines.node is 22" '{"engines":{"node":"24"}}' "22.22.2"
+run_runtime_case "fixture: missing engines" "functions engines.node is 22" '{}' "22.22.2"
+run_runtime_case "fixture: functions/.nvmrc pins an exact Node 22 version" \
+  "functions/.nvmrc pins an exact Node 22 version" '{"engines":{"node":"22"}}' "24.22.3"
+run_runtime_case "fixture: functions/.nvmrc rejects a bare major" \
+  "functions/.nvmrc pins an exact Node 22 version" '{"engines":{"node":"22"}}' "22"
+run_runtime_case "fixture: engines range is not the deploy major" \
+  "functions engines.node is 22" '{"engines":{"node":">=22"}}' "22.22.2"
+run_runtime_case "fixture: functions/.nvmrc rejects a v prefix" \
+  "functions/.nvmrc pins an exact Node 22 version" '{"engines":{"node":"22"}}' "v22.22.2"
+run_case "fixture: lefthook glob covers functions/package.json" "lefthook glob covers the functions runtime pins" \
+  "$CI_PASS" "$DEPENDABOT_PASS" "$(replace "$LEFTHOOK_PASS" "functions/package.json," "")"
 
 violate_dependabot "dependabot npm /functions entry exists" "directory: /functions" "directory: /other"
 violate_dependabot "dependabot npm /functions weekly" "interval: weekly" "interval: daily"
@@ -252,6 +292,14 @@ violate_dependabot "dependabot npm /firebase still covered" "directory: /firebas
 
 # --- Real repository ---
 real="$(evaluate "$root/.github/workflows/ci.yml" "$root/.github/dependabot.yml" "$root/lefthook.yml")"
+if [ -n "$real" ]; then
+  while IFS= read -r line; do echo "FAIL: $line"; failures=$((failures + 1)); done <<<"$real"
+fi
+if [ -f "$root/functions/.nvmrc" ]; then
+  real="$(evaluate_runtime "$root/functions/package.json" "$root/functions/.nvmrc")"
+else
+  real="functions/.nvmrc pins an exact Node 22 version"
+fi
 if [ -n "$real" ]; then
   while IFS= read -r line; do echo "FAIL: $line"; failures=$((failures + 1)); done <<<"$real"
 fi
