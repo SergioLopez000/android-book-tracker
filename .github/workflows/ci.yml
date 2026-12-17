@@ -357,7 +357,7 @@ jobs:
           } > comment.md
       - name: Sticky PR comment
         if: steps.detect.outputs.has_results == 'true' && steps.site.outputs.publish == 'true' && github.event_name == 'pull_request'
-        uses: marocchino/sticky-pull-request-comment@v3
+        uses: marocchino/sticky-pull-request-comment@v4
         with:
           header: ci-report
           path: comment.md
