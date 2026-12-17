@@ -36,6 +36,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import com.librosleidos.domain.model.MovieMetadata
 import com.librosleidos.ui.components.MoviePosterImage
 import com.librosleidos.ui.components.RatingSlider
 import com.librosleidos.ui.components.RatingSliderTestTags
@@ -50,7 +51,7 @@ internal val YearKeyboardOptions = KeyboardOptions(keyboardType = KeyboardType.N
  * Stateless movie form (movies-section design D13); [MovieEditRoute] binds
  * [MovieEditViewModel] to it. Spec: movie-entry "Add Movie Manually",
  * "Choose Date Watched", "Edit Existing Movie", "Movie Entry Accessibility and
- * Tags". There is no metadata search (S3). [today] bounds the date picker.
+ * Tags", "Movie Metadata Lookup" (add screen only). [today] bounds the date picker.
  */
 @Suppress("LongParameterList")
 @Composable
@@ -66,6 +67,9 @@ fun MovieEditScreen(
     onCancelRequested: () -> Unit,
     modifier: Modifier = Modifier,
     onPosterCleared: () -> Unit = {},
+    onSearchQueryChanged: (String) -> Unit = {},
+    onSearchRequested: () -> Unit = {},
+    onResultSelected: (MovieMetadata) -> Unit = {},
     today: LocalDate = LocalDate.now()
 ) {
     if (state.notFound) {
@@ -78,6 +82,10 @@ fun MovieEditScreen(
             .verticalScroll(rememberScrollState())
             .padding(16.dp)
     ) {
+        if (state.searchEnabled) {
+            MovieSearchSection(state, onSearchQueryChanged, onSearchRequested, onResultSelected)
+        }
+
         OutlinedTextField(
             value = state.title,
             onValueChange = onTitleChanged,
