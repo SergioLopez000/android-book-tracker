@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Static contract checks for the gating functions-tests job, the ci-gate composition, the
-# lefthook wiring of this script and the npm Dependabot entry for /functions.
+# Static contract checks for the gating functions-tests and apk-key-check jobs, the ci-gate
+# composition, the permitted jobs and tooling of ci.yml, the lefthook wiring of this script and of
+# the provider-key self-test, and the npm Dependabot entry for /functions.
 # Self-testing: every rule has a compliant fixture and a violating fixture, then the same rules
 # run against the real repository files. Needs no emulator, network or secrets.
 set -euo pipefail
@@ -34,11 +35,30 @@ update_entry() {
   ' "$1"
 }
 
+# Prints the names of the jobs under the top-level "jobs:" key, one per line.
+job_names() {
+  awk '/^jobs:/ { j = 1; next } /^[^[:space:]#]/ { j = 0 }
+    j && /^  [A-Za-z0-9_-]+:[[:space:]]*$/ { sub(/^  /, ""); sub(/:.*/, ""); print }' "$1"
+}
+
+# Prints the needs list of a job body ("needs: [a, b]") as sorted names, one per line.
+needs_list() {
+  grep -E '^    needs:' <<<"$1" | sed -E 's/^    needs:[[:space:]]*\[?//; s/\].*//' | tr ',' '\n' | tr -d ' ' \
+    | grep -v '^$' | sort || true
+}
+
+# Drops YAML comment lines so rules about steps never match prose.
+no_comments() { grep -Ev '^[[:space:]]*#' <<<"$1" || true; }
+
+GATING_JOBS="apk-key-check functions-tests rules-tests secret-scan unit-tests"
+PERMITTED_JOBS="apk-key-check ci-gate e2e-tests functions-tests report rules-tests secret-scan unit-tests"
+
 # Prints one line per violated rule; prints nothing when the files comply.
 evaluate() {
   local ci="$1" dependabot="$2" lefthook="$3"
-  local fn gate gate_needs triggers entry perms
+  local fn ak gate gate_needs triggers entry perms ak_perms job others
   fn="$(job_body "$ci" functions-tests)"
+  ak="$(job_body "$ci" apk-key-check)"
   gate="$(job_body "$ci" ci-gate)"
   triggers="$(trigger_body "$ci")"
   gate_needs="$(grep -E '^    needs:' <<<"$gate" || true)"
@@ -65,8 +85,41 @@ evaluate() {
   ! has "$gate_needs" 'e2e-tests' || echo "ci-gate does not need e2e-tests"
   ! grep -Fq 'test-functions-ci-config' "$ci" || echo "ci.yml does not run the functions config script"
 
+  if [ -z "$ak" ]; then
+    echo "apk-key-check job exists"
+  else
+    ak_perms="$(awk '/^    permissions:/{p=1;next} p&&/^      /{print;next} p{exit}' <<<"$ak")"
+    has_re "$ak" '^    runs-on: ubuntu-24\.04$' || echo "apk-key-check runs on ubuntu-24.04"
+    ! has_re "$ak" '^    needs:' || echo "apk-key-check has no needs"
+    ! has_re "$ak" '^    if:' || echo "apk-key-check has no if"
+    [ "$ak_perms" = "      contents: read" ] || echo "apk-key-check permissions are contents: read only"
+    ! has "$ak" 'secrets.' || echo "apk-key-check uses no secrets"
+    has_re "$ak" 'java-version: "17"$' || echo "apk-key-check sets up JDK 17"
+    has "$ak" 'uses: gradle/actions/setup-gradle@' || echo "apk-key-check uses setup-gradle"
+    has_re "$ak" 'run: scripts/test-release-no-provider-key\.sh$' || echo "apk-key-check runs the provider-key script"
+  fi
+  has "$gate_needs" 'apk-key-check' || echo "ci-gate needs apk-key-check"
+  [ "$(needs_list "$gate" | tr '\n' ' ')" = "$GATING_JOBS " ] \
+    || echo "ci-gate needs exactly unit-tests, secret-scan, rules-tests, functions-tests and apk-key-check"
+  { has_re "$gate" '^    if: always\(\)$' && has "$gate" 'select(.value.result != "success")'; } \
+    || echo "ci-gate runs always and fails on any unsuccessful gating job"
+
+  for job in $(job_names "$ci"); do
+    has_re " $PERMITTED_JOBS " " $job " || echo "ci.yml defines only the permitted jobs"
+  done
+  ! has_re "$(no_comments "$(cat "$ci")")" \
+    '[Ss]onar|[Tt]rivy|detekt|spotless|ktlint|lintDebug|lintRelease|:lint|actionlint|shellcheck|check-commit-msg|(^|[^A-Za-z])tsc([^A-Za-z]|$)' \
+    || echo "ci.yml runs no forbidden tooling"
+  others=""
+  for job in $(job_names "$ci"); do
+    [ "$job" = secret-scan ] || others="$others$(job_body "$ci" "$job")"$'\n'
+  done
+  ! has "$(no_comments "$others")" 'gitleaks' || echo "only secret-scan runs gitleaks"
+
   has "$(cat "$lefthook")" 'scripts/test-functions-ci-config.sh' || echo "lefthook runs the functions config script"
   has "$(cat "$lefthook")" '.github/dependabot.yml' || echo "lefthook glob covers dependabot.yml"
+  has "$(cat "$lefthook")" 'run: bash scripts/test-release-no-provider-key.sh --self-test' \
+    || echo "lefthook runs the provider-key self-test"
   { has "$(cat "$lefthook")" 'functions/package.json' && has "$(cat "$lefthook")" 'functions/.nvmrc'; } \
     || echo "lefthook glob covers the functions runtime pins"
 
@@ -98,6 +151,7 @@ evaluate_runtime() {
 }
 
 # --- Fixtures ---
+# shellcheck disable=SC2016  # the workflow expressions and the jq filter must stay literal
 CI_PASS='name: CI
 on:
   pull_request:
@@ -128,12 +182,32 @@ jobs:
       - name: Emulator tests
         working-directory: functions
         run: node_modules/.bin/firebase emulators:exec --only firestore --project demo-libros "npm run test:emulator"
+  apk-key-check:
+    name: apk-key-check
+    permissions:
+      contents: read
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v6
+      - name: Prove the release APK carries no provider key
+        run: scripts/test-release-no-provider-key.sh
   ci-gate:
     name: ci-gate
-    needs: [unit-tests, secret-scan, rules-tests, functions-tests]
+    needs: [unit-tests, secret-scan, rules-tests, functions-tests, apk-key-check]
+    if: always()
     runs-on: ubuntu-24.04
     steps:
       - run: echo gate
+      - env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          bad="$(jq -r '"'"'to_entries[] | select(.value.result != "success") | .key'"'"' <<<"$NEEDS")"
+          [ -z "$bad" ]
 '
 
 DEPENDABOT_PASS='version: 2
@@ -164,6 +238,9 @@ LEFTHOOK_PASS='pre-commit:
     - name: functions-ci-config
       glob: "{.github/workflows/ci.yml,.github/dependabot.yml,functions/package.json,functions/.nvmrc,scripts/test-functions-ci-config.sh}"
       run: bash scripts/test-functions-ci-config.sh
+    - name: release-no-provider-key
+      glob: "scripts/test-release-no-provider-key.sh"
+      run: bash scripts/test-release-no-provider-key.sh --self-test
 '
 
 tmp="$(mktemp -d)"
@@ -236,17 +313,66 @@ violate_ci "functions-tests runs the emulator tests with the functions firebase-
 violate_ci "functions-tests runs the emulator tests with the functions firebase-tools" \
   '--project demo-libros' '--project libros-prod'
 violate_ci "functions-tests sets up JDK 21" 'java-version: "21"' 'java-version: "17"'
-violate_ci "ci-gate needs functions-tests" ", functions-tests]" "]"
+violate_ci "ci-gate needs functions-tests" ", functions-tests," ","
 violate_ci "ci-gate still needs unit-tests" "[unit-tests, " "["
 violate_ci "ci-gate still needs secret-scan" "secret-scan, " ""
 violate_ci "ci-gate still needs rules-tests" "rules-tests, " ""
 violate_ci "ci-gate does not need e2e-tests" "[unit-tests," "[e2e-tests, unit-tests,"
 violate_ci "ci.yml does not run the functions config script" "run: echo gate" "run: bash scripts/test-functions-ci-config.sh"
 
+violate_ci "apk-key-check job exists" "  apk-key-check:" "  apk-check:"
+violate_ci "apk-key-check runs on ubuntu-24.04" "    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7" "    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7"
+violate_ci "apk-key-check has no needs" "    name: apk-key-check" "    name: apk-key-check
+    needs: [unit-tests]"
+violate_ci "apk-key-check has no if" "    name: apk-key-check" "    name: apk-key-check
+    if: github.event_name == 'push'"
+violate_ci "apk-key-check permissions are contents: read only" "      contents: read
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7" "      contents: read
+      pull-requests: write
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7"
+# shellcheck disable=SC2016  # the secrets expression must stay literal in the fixture
+violate_ci "apk-key-check uses no secrets" "run: scripts/test-release-no-provider-key.sh" \
+  'run: scripts/test-release-no-provider-key.sh
+        env:
+          TOKEN: ${{ secrets.TMDB_READ_ACCESS_TOKEN }}'
+violate_ci "apk-key-check sets up JDK 17" 'java-version: "17"' 'java-version: "21"'
+violate_ci "apk-key-check uses setup-gradle" "      - uses: gradle/actions/setup-gradle@v6
+" ""
+violate_ci "apk-key-check runs the provider-key script" "run: scripts/test-release-no-provider-key.sh" \
+  "run: ./gradlew :app:assembleRelease"
+violate_ci "ci-gate needs apk-key-check" ", apk-key-check]" "]"
+violate_ci "ci-gate needs exactly unit-tests, secret-scan, rules-tests, functions-tests and apk-key-check" \
+  ", apk-key-check]" "]"
+violate_ci "ci-gate needs exactly unit-tests, secret-scan, rules-tests, functions-tests and apk-key-check" \
+  ", apk-key-check]" ", apk-key-check, report]"
+violate_ci "ci-gate runs always and fails on any unsuccessful gating job" "    if: always()
+" ""
+violate_ci "ci-gate runs always and fails on any unsuccessful gating job" '.value.result != "success"' \
+  '.value.result == "failure"'
+violate_ci "ci.yml defines only the permitted jobs" "  ci-gate:" "  sonar:
+    runs-on: ubuntu-24.04
+  ci-gate:"
+violate_ci "ci.yml runs no forbidden tooling" "run: echo gate" "run: ./gradlew detekt"
+violate_ci "ci.yml runs no forbidden tooling" "run: echo gate" "uses: aquasecurity/trivy-action@v0"
+violate_ci "only secret-scan runs gitleaks" "run: echo gate" "run: gitleaks git ."
+run_case "fixture: forbidden tooling named only in a comment passes" pass \
+  "$(replace "$CI_PASS" "jobs:" "# lint, detekt and gitleaks run locally only
+jobs:")" "$DEPENDABOT_PASS" "$LEFTHOOK_PASS"
+
 run_case "fixture: lefthook runs the functions config script" "lefthook runs the functions config script" \
   "$CI_PASS" "$DEPENDABOT_PASS" "pre-commit:
   jobs: []
 "
+run_case "fixture: lefthook runs the provider-key self-test" "lefthook runs the provider-key self-test" \
+  "$CI_PASS" "$DEPENDABOT_PASS" "$(replace "$LEFTHOOK_PASS" " --self-test" "")"
 run_case "fixture: lefthook glob covers dependabot.yml" "lefthook glob covers dependabot.yml" \
   "$CI_PASS" "$DEPENDABOT_PASS" "$(replace "$LEFTHOOK_PASS" ".github/dependabot.yml," "")"
 run_case "fixture: lefthook glob covers the functions runtime pins" "lefthook glob covers the functions runtime pins" \

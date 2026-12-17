@@ -25,6 +25,9 @@ pre-commit:
     - name: functions-ci-config
       glob: "{.github/workflows/ci.yml,.github/dependabot.yml,functions/package.json,functions/.nvmrc,scripts/test-functions-ci-config.sh}"
       run: bash scripts/test-functions-ci-config.sh
+    - name: release-no-provider-key
+      glob: "scripts/test-release-no-provider-key.sh"
+      run: bash scripts/test-release-no-provider-key.sh --self-test
     - name: shellcheck
       glob: "*.sh"
       run: command -v shellcheck >/dev/null || { echo "brew install shellcheck"; exit 1; }; shellcheck {staged_files} && scripts/test-check-commit-msg.sh
