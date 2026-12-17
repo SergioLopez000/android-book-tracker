@@ -73,6 +73,14 @@ test("the movie section flow is one of the scanned specs", () => {
   );
 });
 
+test("the movie lookup flow is one of the scanned specs", () => {
+  const specs = listTsFiles(join(srcDir, "tests"));
+  assert.ok(
+    specs.includes(join(srcDir, "tests", "movieLookup.e2e.ts")),
+    "src/tests/movieLookup.e2e.ts is missing",
+  );
+});
+
 test("the statistics flow is one of the scanned specs", () => {
   const specs = listTsFiles(join(srcDir, "tests"));
   assert.ok(

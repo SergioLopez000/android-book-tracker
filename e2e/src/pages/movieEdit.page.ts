@@ -1,9 +1,33 @@
+import { $, browser } from "@wdio/globals";
 import type { MovieFixture } from "../data/movies.ts";
 import { BasePage, type Element } from "./base.page.ts";
 import { movieEditTags } from "./tags.ts";
 
+const LOOKUP_TIMEOUT_MS = 20_000;
+
+/** Escapes a value for use inside a double-quoted UiSelector string. */
+function quote(value: string): string {
+  return value.replaceAll("\\", "\\\\").replaceAll('"', '\\"');
+}
+
 /** Movie edit screen (add and edit share it). The date watched keeps its default, today. */
 class MovieEditPage extends BasePage {
+  private get searchField(): Element {
+    return this.byTag(movieEditTags.searchField);
+  }
+
+  private get searchButton(): Element {
+    return this.byTag(movieEditTags.searchButton);
+  }
+
+  private get poster(): Element {
+    return this.byTag(movieEditTags.poster);
+  }
+
+  private get posterClearButton(): Element {
+    return this.byTag(movieEditTags.posterClearButton);
+  }
+
   private get titleField(): Element {
     return this.byTag(movieEditTags.titleField);
   }
@@ -30,6 +54,86 @@ class MovieEditPage extends BasePage {
 
   private get ratingClearButton(): Element {
     return this.byTag(movieEditTags.ratingClearButton);
+  }
+
+  /** Types `query` in "Search by title" (add screen only) and taps "Search". */
+  async searchTitle(query: string): Promise<void> {
+    await this.typeText(() => this.searchField, query);
+    await this.hideKeyboard();
+    await this.tap(this.searchButton);
+  }
+
+  /** Result `index` (zero-based) reads `text`, "title (year)". The text is on the tagged node or on a child of it. */
+  async assertSearchResult(index: number, text: string): Promise<void> {
+    const tag = movieEditTags.searchResult(index);
+    const own = (): Element => $(`android=new UiSelector().resourceId("${tag}").text("${quote(text)}")`);
+    const child = (): Element =>
+      $(`android=new UiSelector().resourceId("${tag}").childSelector(new UiSelector().text("${quote(text)}"))`);
+    await this.reveal(() => this.byTag(tag));
+    await browser.waitUntil(async () => (await own().isExisting()) || (await child().isExisting()), {
+      timeout: LOOKUP_TIMEOUT_MS,
+      timeoutMsg: `Search result ${index} does not read "${text}"`,
+    });
+  }
+
+  /** Chooses result `index` (zero-based); the form is prefilled and the results go away. */
+  async chooseSearchResult(index: number): Promise<void> {
+    const result = this.byTag(movieEditTags.searchResult(index));
+    await this.hideKeyboard();
+    await this.tap(result, LOOKUP_TIMEOUT_MS);
+    await result.waitForExist({ timeout: LOOKUP_TIMEOUT_MS, reverse: true });
+  }
+
+  /** The lookup status line (searching, no matches or unavailable) reads `text`. */
+  async assertSearchStatus(text: string): Promise<void> {
+    const status = $(`android=new UiSelector().resourceId("${movieEditTags.searchStatus}").text("${quote(text)}")`);
+    await this.reveal(() => status);
+    await this.waitForVisible(status, LOOKUP_TIMEOUT_MS);
+  }
+
+  async assertTitle(title: string): Promise<void> {
+    await this.assertFieldText(() => this.titleField, title, "title");
+  }
+
+  async assertYear(year: number): Promise<void> {
+    await this.assertFieldText(() => this.yearField, String(year), "year");
+  }
+
+  /** The poster preview is shown and announced "<title> poster". */
+  async assertPosterShown(title: string): Promise<void> {
+    const preview = $(
+      `android=new UiSelector().resourceId("${movieEditTags.poster}").description("${quote(`${title} poster`)}")`,
+    );
+    await this.reveal(() => preview);
+    await this.waitForVisible(preview, LOOKUP_TIMEOUT_MS);
+    await this.reveal(() => this.posterClearButton);
+    await this.waitForVisible(this.posterClearButton);
+  }
+
+  /** No poster preview and no "Remove poster" action anywhere on the form. */
+  async assertNoPoster(): Promise<void> {
+    await this.hideKeyboard();
+    await this.reveal(() => this.saveButton);
+    await this.waitForVisible(this.saveButton);
+    await this.poster.waitForExist({ timeout: LOOKUP_TIMEOUT_MS, reverse: true });
+    await this.posterClearButton.waitForExist({ timeout: LOOKUP_TIMEOUT_MS, reverse: true });
+  }
+
+  /** Taps "Remove poster"; the preview and the action go away. */
+  async removePoster(): Promise<void> {
+    await this.hideKeyboard();
+    await this.tap(this.posterClearButton);
+    await this.poster.waitForExist({ timeout: LOOKUP_TIMEOUT_MS, reverse: true });
+    await this.posterClearButton.waitForExist({ timeout: LOOKUP_TIMEOUT_MS, reverse: true });
+  }
+
+  private async assertFieldText(locate: () => Element, text: string, name: string): Promise<void> {
+    await this.reveal(locate);
+    await this.waitForVisible(locate(), LOOKUP_TIMEOUT_MS);
+    await browser.waitUntil(async () => (await locate().getText()) === text, {
+      timeout: LOOKUP_TIMEOUT_MS,
+      timeoutMsg: `The ${name} field does not read "${text}"`,
+    });
   }
 
   async typeTitle(title: string): Promise<void> {
