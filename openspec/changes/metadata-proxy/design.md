@@ -8,7 +8,7 @@ A 2nd-gen JS callable `searchBookMetadata` in `functions/` holds the Books key (
 
 | # | Topic | Choice | Rejected | Rationale |
 |---|---|---|---|---|
-| D1 | Runtime | `engines.node: "24"` in `functions/package.json` only | Node 22 | Supported to 2028-10-31 (C1); same major as `.nvmrc`; one source of truth (C2) |
+| D1 | Runtime | `engines.node: "22"` in `functions/package.json`, pinned by `functions/.nvmrc` (revised 2026-12-17; was `"24"`) | Node 24; a separate Node 22 codebase for the trigger only | The 1st-gen Auth `onDelete` trigger has no `nodejs24` runtime and the runtime is per codebase, so the whole codebase runs Node 22 (owner decision); `nodejs22` is decommissioned 2027-10-31. The repository `.nvmrc` stays on Node 24 for `e2e/` and `firebase/` |
 | D2 | Replay | `enforceAppCheck: true`, `consumeAppCheckToken: false` | Consume on | Beta, extra round trip, limited-use tokens (C7). Auth plus limit bound replay cost |
 | D3 | Rate limit | `metadataRateLimits/{uid}` `{windowStart, count, expiresAt}` via Admin SDK `runTransaction`, fixed window, pure `decide(state, now)`. Named constants `RATE_LIMIT_MAX_CALLS = 60`, `RATE_LIMIT_WINDOW_SECONDS = 3600` in `src/config.js`, injected into the limiter; these satisfy the spec's "configurable limits". TTL on `expiresAt` is a backstop (C17) | In-memory, RTDB, extension | Durable, atomic, one writer per uid |
 | D4 | Test seam | `node --test`. Factories with injected dependencies: `createSearchHandler({ fetchFn, getApiKey, limiter, now })`, `createUserDeletionHandler({ db })`. `index.js` only wires. Limiter and deletion ITs run under `emulators:exec --only firestore` | `firebase-functions-test` | Peer `firebase-admin` ≤ ^13, needs jest (C12) |
