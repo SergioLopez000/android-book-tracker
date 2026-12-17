@@ -23,8 +23,9 @@ key_prefix="AI""za"
 jwt_prefix="ey""J"
 # Scan pattern: a JWT-shaped token (TMDB read-access tokens are JWTs): not preceded by a token
 # character (so identifiers such as Passke...sonSignIn... do not match), the prefix, at least 20
-# token characters, then two more dot-separated parts as in header.payload.signature.
-jwt_re="(^|[^0-9A-Za-z_-])${jwt_prefix}[0-9A-Za-z_-]{20,}\.[0-9A-Za-z_-]{2,}\.[0-9A-Za-z_-]+"
+# token characters, a dot and more token characters. A real HS256 header has only 17 characters
+# after the prefix, so a real token matches at its payload (preceded by the header dot).
+jwt_re="(^|[^0-9A-Za-z_-])${jwt_prefix}[0-9A-Za-z_-]{20,}\.[0-9A-Za-z_-]+"
 # Scan pattern: the Google API key shape (prefix and 35 key characters).
 key_re="${key_prefix}[0-9A-Za-z_-]{35}"
 # Names and hosts that must not appear in the release build (matched case-insensitively). The
@@ -99,12 +100,15 @@ scan_zip() { # scan_zip ZIP GOOGLE_SERVICES_JSON
 # Prints a synthetic Google API key: the prefix and 35 copies of one key character.
 synthetic_key() { printf '%s%s' "$key_prefix" "$(printf '%035d' 0 | tr 0 "$1")"; }
 
-# Prints a synthetic JWT-shaped token: the prefix, 20 token characters, then two dot-separated
-# parts of 20 characters each.
-synthetic_jwt() {
-  printf '%s%s.%s.%s' "$jwt_prefix" "$(printf '%020d' 0 | tr 0 a)" "$(printf '%020d' 0 | tr 0 b)" \
-    "$(printf '%020d' 0 | tr 0 c)"
+# Prints a token shaped like a real TMDB read-access token: the HS256 header (only 17 characters
+# after the prefix), a payload that also starts with the prefix, and a 43-character signature.
+realistic_jwt() {
+  printf '%shbGciOiJIUzI1NiJ9.%s%s.%s' "$jwt_prefix" "$jwt_prefix" "$(printf '%040d' 0 | tr 0 d)" \
+    "$(printf '%043d' 0 | tr 0 e)"
 }
+
+# Prints the token the positive control plants: shaped like a real TMDB read-access token.
+synthetic_jwt() { realistic_jwt; }
 
 # Prints a google-services.json whose only client key is $1.
 google_services() {
@@ -211,8 +215,10 @@ self_test() {
     "$(make_zip tmdb-jwt classes.dex "$dex" assets/tmdb.bin "Bearer $(synthetic_jwt)\0")" "$gs_placeholder"
   expect "a dotted identifier ending in the JWT prefix is not flagged" pass \
     "$(make_zip jwt-ident classes.dex "${dex}Passke${jwt_prefix}sonSignInRequestOptions.Builder.build\0")" "$gs_placeholder"
-  expect "a two-part JWT-like shape is not flagged" pass \
+  expect "a two-part JWT shape fails" "JWT-shaped token in classes.dex" \
     "$(make_zip jwt-two classes.dex "${dex}${jwt_prefix}$(printf '%020d' 0 | tr 0 a).$(printf '%020d' 0 | tr 0 b)\0")" "$gs_placeholder"
+  expect "a realistic HS256 token (17-character header tail) fails" "JWT-shaped token in assets/tmdb-real.bin" \
+    "$(make_zip tmdb-real classes.dex "$dex" assets/tmdb-real.bin "Bearer $(realistic_jwt)\0")" "$gs_placeholder"
   expect "too short a JWT shape is not flagged" pass \
     "$(make_zip tmdb-short classes.dex "$dex" assets/tmdb.bin "${jwt_prefix}short.token\0")" "$gs_placeholder"
   expect "TMDB image host is not flagged" pass \
