@@ -129,6 +129,17 @@ class MovieListPage extends BasePage {
     await expect(badge).toExist();
   }
 
+  /**
+   * The row of `title` shows its poster slot `movie_list_poster_<id>`. The slot is tagged with or without a
+   * stored poster (a placeholder otherwise), so the stored URL is proved by reopening the movie.
+   */
+  async assertMoviePoster(title: string): Promise<void> {
+    const id = await this.itemIdByTitle(title);
+    const poster = this.byTag(movieListTags.poster(id));
+    await this.reveal(() => poster);
+    await this.waitForVisible(poster, ITEM_TIMEOUT_MS);
+  }
+
   /** A locator of a text line of the row of `title`, a child of the tagged item. `selector` is a UiSelector text matcher call. */
   private async rowLine(title: string, selector: string): Promise<() => Element> {
     const id = await this.itemIdByTitle(title);
