@@ -70,6 +70,8 @@ add_entry() { # add_entry DIR NAME
 # Prints the APK entry name of an unpacked file.
 entry_of() { sed -n "${2##*/}p" "$1/names"; }
 
+has_perl() { command -v perl >/dev/null 2>&1; }
+
 # Writes DIR/u/N with the UTF-16LE strings of DIR/e/N (runs of at least four printable ASCII
 # characters each followed by a NUL byte, as binary XML and resources.arsc may store them),
 # decoded to ASCII one per line. Entries without such strings get no file.
@@ -91,6 +93,7 @@ decode_utf16() { # decode_utf16 DIR
 # Each rule runs on the raw entry bytes and on their decoded UTF-16LE strings; a violation found
 # in both is printed once. Matched values are never printed, only the rule and the entry.
 scan_tree() { # scan_tree DIR GOOGLE_SERVICES_JSON
+  has_perl || { echo "perl missing (needed to decode the UTF-16LE strings)"; return 0; }
   decode_utf16 "$1" || { echo "cannot decode the UTF-16LE strings"; return 0; }
   scan_views "$@" | awk '!seen[$0]++'
 }
@@ -189,8 +192,9 @@ make_zip() { # make_zip NAME ENTRY CONTENT [ENTRY CONTENT]...
   printf '%s' "$tmp/$name.zip"
 }
 
-# Prints S as UTF-16LE in printf %b escapes (ASCII only): every character followed by \0.
-u16() { printf '%s' "$1" | sed 's/./&\\0/g'; }
+# Prints S as UTF-16LE in printf %b escapes (ASCII only): every character followed by \x00
+# (not \0, which %b reads as an octal escape that swallows the next digits).
+u16() { printf '%s' "$1" | sed 's/./&\\x00/g'; }
 
 # Renames a zip entry in place to a name of the same length (entry names are not covered by the
 # CRC). Builds entries whose names differ only in case, which a case-insensitive file system
@@ -259,6 +263,9 @@ self_test() {
   rename_entry "$collide" res/x2.bin res/X1.bin
   expect "an entry shadowed by a case-colliding name is still scanned" "Google API key in res/x1.bin" \
     "$collide" "$gs_placeholder"
+  # The fixture encoder must keep digits: every character, then exactly one NUL byte.
+  [ "$(printf '%b' "$(u16 w185/3)" | od -An -tx1 | tr -d ' \n')" = "7700310038003500""2f003300" ] \
+    || fail "u16 encodes digits as UTF-16LE"
   # Binary XML (the compiled manifest, its meta-data values) and resources.arsc may store strings
   # as UTF-16LE: every character followed by a NUL byte.
   expect "a UTF-16LE marker in binary XML fails" "GOOGLE_BOOKS_API_KEY in AndroidManifest.xml" \
@@ -307,6 +314,10 @@ self_test() {
   out="$(decode_utf16() { return 1; }; scan_zip "$clean" "$gs_placeholder")"
   grep -Fxq "cannot decode the UTF-16LE strings" <<<"$out" \
     || fail "a UTF-16LE decoding failure fails the scan"
+  # shellcheck disable=SC2329 # invoked through scan_tree
+  out="$(has_perl() { return 1; }; scan_zip "$clean" "$gs_placeholder")"
+  grep -Fxq "perl missing (needed to decode the UTF-16LE strings)" <<<"$out" \
+    || fail "a missing perl fails the scan with a clear message"
 }
 
 self_test
