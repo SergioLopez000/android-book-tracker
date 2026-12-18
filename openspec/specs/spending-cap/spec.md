@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Bound the cost of the Firebase Blaze project with a Cloud Billing budget whose Pub/Sub alerts trigger `disableBillingOnBudget`, a function that, once explicitly armed, disables billing on the project when the cost exceeds the budget, so the worst case is a stopped proxy, never a bill; documented in a runbook (issue #29).
+Bound the cost of the Firebase Blaze project with a Cloud Billing budget whose Pub/Sub alerts trigger `disableBillingOnBudget`, a function that, once explicitly armed, disables billing on the project when the cost exceeds the budget; because budget data arrives hours late, the overrun is limited to what accrues before the delayed budget alert fires, after which the proxy stops; documented in a runbook (issue #29).
 
 ## Requirements
 

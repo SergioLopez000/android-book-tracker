@@ -27,8 +27,8 @@ DEFAULT_INV='# Secrets
 | `GITHUB_TOKEN` | automatic | `SergioLopez000` | job | runner | ci | automatic | active |
 | `SPRING_DATASOURCE_URL` | db | `SergioLopez000` | dev | host | backend | 180 days | planned: created by #8 |
 | `GOOGLE_BOOKS_API_KEY` | key | `SergioLopez000` | none | none (removed) | none | n/a | retired: client key and BuildConfig plumbing removed by #29 |
-| `GOOGLE_BOOKS_SERVER_API_KEY` | key | `SergioLopez000` | Books API | Secret Manager (defineSecret) | `searchBookMetadata` | 365 days | planned: created by #29 |
-| `TMDB_READ_ACCESS_TOKEN` | token | `SergioLopez000` | TMDB | Secret Manager (defineSecret) | `searchMovieMetadata` | 365 days | planned: created by #29 |
+| `GOOGLE_BOOKS_SERVER_API_KEY` | key | `SergioLopez000` | Books API | Secret Manager (defineSecret) | `searchBookMetadata` | 365 days | active: created by #29 |
+| `TMDB_READ_ACCESS_TOKEN` | token | `SergioLopez000` | TMDB | Secret Manager (defineSecret) | `searchMovieMetadata` | 365 days | active: created by #29 |
 ## Environments
 text
 ## Rotation cadence
@@ -223,8 +223,18 @@ expect_fail "missing server key row fails" "$d" 'inventory.*GOOGLE_BOOKS_SERVER_
 d="$(INVENTORY="$(swap "$DEFAULT_INV" 'searchBookMetadata' 'Backend')" new_root)"
 expect_fail "server key row with the wrong consumer fails" "$d" 'inventory.*GOOGLE_BOOKS_SERVER_API_KEY row'
 
-d="$(INVENTORY="$(swap "$DEFAULT_INV" 'planned: created by #29' 'retired; the backend was removed')" new_root)"
-expect_fail "server key row without the planned status fails" "$d" 'inventory.*row'
+d="$(INVENTORY="$(swap "$DEFAULT_INV" 'active: created by #29' 'retired; the backend was removed')" new_root)"
+expect_fail "server key row without the active status fails" "$d" 'inventory.*GOOGLE_BOOKS_SERVER_API_KEY row.*active: created by #29'
+
+# The credentials exist (#29 deployed): the stale planned status must be rejected on both rows.
+d="$(INVENTORY="$(swap "$DEFAULT_INV" '`searchBookMetadata` | 365 days | active: created by #29' '`searchBookMetadata` | 365 days | planned: created by #29')" new_root)"
+expect_fail "server key row with the stale planned status fails" "$d" 'inventory.*GOOGLE_BOOKS_SERVER_API_KEY row.*active: created by #29'
+
+d="$(INVENTORY="$(swap "$DEFAULT_INV" '`searchMovieMetadata` | 365 days | active: created by #29' '`searchMovieMetadata` | 365 days | planned: created by #29')" new_root)"
+expect_fail "TMDB row with the stale planned status fails" "$d" 'inventory.*TMDB_READ_ACCESS_TOKEN row.*active: created by #29'
+# A decommissioned status must not pass as active (the match is anchored to the status cell).
+d="$(INVENTORY="$(swap "$DEFAULT_INV" '`searchBookMetadata` | 365 days | active: created by #29' '`searchBookMetadata` | 365 days | inactive: created by #29')" new_root)"
+expect_fail "server key row with an inactive status fails" "$d" 'inventory.*GOOGLE_BOOKS_SERVER_API_KEY row.*active: created by #29'
 
 d="$(INVENTORY="$(grep -v 'TMDB_READ_ACCESS_TOKEN` |' <<<"$DEFAULT_INV")" new_root)"
 expect_fail "missing TMDB token row fails" "$d" 'inventory.*TMDB_READ_ACCESS_TOKEN row'

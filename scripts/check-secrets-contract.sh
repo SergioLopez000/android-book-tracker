@@ -7,7 +7,7 @@
 #   3. drift guard: docs/secrets.md lists every secrets.* name used by workflows and
 #      every ALLOWED_SECRETS entry, has the required headings and owner SergioLopez000;
 #      the GOOGLE_BOOKS_API_KEY row is retired, the server Books key and TMDB token rows
-#      are planned Secret Manager rows, and the runbook covers the server key, the TMDB
+#      are active Secret Manager rows created by #29, each naming its callable, and the runbook covers the server key, the TMDB
 #      token and the spending cap (no client-key wording)
 #   4. a job that uses PROJECT_TOKEN holds no write permission; token-expiry.yml has no
 #      pull_request / pull_request_target trigger
@@ -141,7 +141,7 @@ else
     name="$(awk -F'|' '{ n = $2; gsub(/[ `]/, "", n); print n }' <<<"$row")"
     grep -Fq "$owner_token" <<<"$owner" || fail "inventory: row $name lacks the owner \`SergioLopez000\`"
   done <<<"$rows"
-  # Planned Secret Manager rows (#29) and the retired client Books key.
+  # Active Secret Manager rows created by #29 and the retired client Books key.
   # shellcheck disable=SC2016
   gb_key='`GOOGLE_BOOKS_API_KEY`'
   gb_retired='retired: client key and BuildConfig plumbing removed by #29'
@@ -155,19 +155,19 @@ else
     grep -Fq "$gb_retired" <<<"$gb_row" ||
       fail "inventory: row GOOGLE_BOOKS_API_KEY must be marked '$gb_retired'"
   fi
-  check_planned_row() {
+  check_server_row() {
     local name="$1" consumer="$2" row
     row="$(grep -F "\`$name\`" <<<"$rows" || true)"
     if [ -z "$row" ]; then
       fail "inventory: $name row is missing from docs/secrets.md"
     elif ! grep -Fq 'Secret Manager (defineSecret)' <<<"$row" ||
       ! grep -Fq "\`$consumer\`" <<<"$row" ||
-      ! grep -Fq 'planned: created by #29' <<<"$row"; then
-      fail "inventory: $name row must have location Secret Manager (defineSecret), consumer $consumer and status planned: created by #29"
+      ! grep -Eq '\|[[:space:]]*active: created by #29[[:space:]]*\|' <<<"$row"; then
+      fail "inventory: $name row must have location Secret Manager (defineSecret), consumer $consumer and status active: created by #29"
     fi
   }
-  check_planned_row GOOGLE_BOOKS_SERVER_API_KEY searchBookMetadata
-  check_planned_row TMDB_READ_ACCESS_TOKEN searchMovieMetadata
+  check_server_row GOOGLE_BOOKS_SERVER_API_KEY searchBookMetadata
+  check_server_row TMDB_READ_ACCESS_TOKEN searchMovieMetadata
   # Old client-key wording must be gone from the whole document.
   grep -Fq 'Android-app restriction' "$inventory_doc" &&
     fail "inventory: docs/secrets.md still carries the Android-app restriction warning of the retired client key"

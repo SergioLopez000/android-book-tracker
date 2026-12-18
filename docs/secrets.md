@@ -20,8 +20,8 @@ Single inventory of every secret and credential of the project: who owns it, whe
 | `GITHUB_TOKEN` | Automatic token | `SergioLopez000` | Per job `permissions:` | Provided by GitHub Actions (referenced as `github.token`) | All workflows | Automatic, per run | active |
 | `GOOGLE_BOOKS_API_KEY` | Provider API key | `SergioLopez000` | none | none (removed) | none | n/a | retired: client key and BuildConfig plumbing removed by #29 |
 | `ANDROID_RELEASE_KEYSTORE` | Signing keystore | `SergioLopez000` | Release builds | Offline backup plus encrypted store | Release pipeline | Never rotated; compromise procedure below | planned: created by #26 |
-| `GOOGLE_BOOKS_SERVER_API_KEY` | Provider API key | `SergioLopez000` | Books API only | Secret Manager (defineSecret) | `searchBookMetadata` | 365 days or on leak | planned: created by #29 |
-| `TMDB_READ_ACCESS_TOKEN` | Provider read access token | `SergioLopez000` | TMDB read-only API, server side | Secret Manager (defineSecret) | `searchMovieMetadata` | 365 days or on leak | planned: created by #29 |
+| `GOOGLE_BOOKS_SERVER_API_KEY` | Provider API key | `SergioLopez000` | Books API only | Secret Manager (defineSecret) | `searchBookMetadata` | 365 days or on leak | active: created by #29 |
+| `TMDB_READ_ACCESS_TOKEN` | Provider read access token | `SergioLopez000` | TMDB read-only API, server side | Secret Manager (defineSecret) | `searchMovieMetadata` | 365 days or on leak | active: created by #29 |
 
 ## Environments
 
@@ -98,7 +98,7 @@ Consumer: `searchMovieMetadata` only.
 
 ### Spending cap (hard cap on Blaze)
 
-A Cloud Billing budget notifies a Pub/Sub topic; a function then unlinks billing from the project, so the worst case is a stopped proxy, never a bill.
+A Cloud Billing budget notifies a Pub/Sub topic; a function then unlinks billing from the project, so the overrun is limited to what accrues before the delayed budget alert fires (see the lag caveat), after which the proxy stops.
 
 - **Budget**: US$1 per month, filtered to the project, publishing to the topic `billing-budget-alerts`.
 - **Function**: `disableBillingOnBudget` runs as the service account `billing-killswitch@<project>.iam.gserviceaccount.com`. It needs Project Billing Manager (`roles/billing.projectManager`) on the project and Billing Account Administrator (`roles/billing.admin`) on the billing account, because unlinking needs permission on the account. Only the budget service publishes to the topic.

@@ -496,8 +496,8 @@ The workflow-permissions and secrets allow-list checks MUST live in a script und
 
 ### Requirement: Secret Inventory Document
 
-`docs/secrets.md` (in English) MUST exist and MUST list every secret and credential with its owner, scope, storage location and rotation policy. The owner of every row MUST be `SergioLopez000`. Rows for secrets that do not yet exist MUST use the repository status convention `planned: created by #N` (for example `planned: created by #26`), naming the change that creates them (`#8` or `#29` within this scope). The document MUST describe the Environments model (`dev` and `staging`, with `dev` created by #8), a rotation runbook (create the new value, set it in each environment, restart or redeploy, revoke the old value, verify), per-class rotation cadence, a runbook for the server-held Google Books key, and a runbook for the TMDB read-access token and for the spending cap (Blaze plan, budget, Pub/Sub topic, kill-switch service account, re-enabling billing). The `TMDB_READ_ACCESS_TOKEN` row MUST state that the token lives in Secret Manager, is read only by `searchMovieMetadata`, and has the status `planned: created by #29`. The `GOOGLE_BOOKS_SERVER_API_KEY` row MUST state that the key lives in Secret Manager, is read only by the metadata-proxy callable, is restricted to the Books API, and has the status `planned: created by #29`. The `GOOGLE_BOOKS_API_KEY` client row MUST state that the client key is retired and that the BuildConfig plumbing for it is removed by #29; it MUST NOT describe a client-side Google Books key as a current credential. The document MUST NOT retain the "not provisioned" or "superseded" wording. The document MUST remain host-agnostic and MUST NOT contain secret values. The contract checker and its fixtures MUST be updated in the same change so they accept this wording and reject the removed wording.
-(Previously: the Google Books key row stated that no client key exists (not provisioned), that the row is superseded by `GOOGLE_BOOKS_SERVER_API_KEY` (#29), and that the runbook warns about an Android-app restriction.)
+`docs/secrets.md` (in English) MUST exist and MUST list every secret and credential with its owner, scope, storage location and rotation policy. The owner of every row MUST be `SergioLopez000`. Rows for secrets that do not yet exist MUST use the repository status convention `planned: created by #N` (for example `planned: created by #26`), naming the change that creates them (for example `#8`). The document MUST describe the Environments model (`dev` and `staging`, with `dev` created by #8), a rotation runbook (create the new value, set it in each environment, restart or redeploy, revoke the old value, verify), per-class rotation cadence, a runbook for the server-held Google Books key, and a runbook for the TMDB read-access token and for the spending cap (Blaze plan, budget, Pub/Sub topic, kill-switch service account, re-enabling billing). The `TMDB_READ_ACCESS_TOKEN` row MUST state that the token lives in Secret Manager, is read only by the callable `searchMovieMetadata`, and has the status `active: created by #29`. The `GOOGLE_BOOKS_SERVER_API_KEY` row MUST state that the key lives in Secret Manager, is read only by the callable `searchBookMetadata`, is restricted to the Books API, and has the status `active: created by #29`. The `GOOGLE_BOOKS_API_KEY` client row MUST state that the client key is retired and that the BuildConfig plumbing for it is removed by #29; it MUST NOT describe a client-side Google Books key as a current credential. The document MUST NOT retain the "not provisioned" or "superseded" wording. The document MUST remain host-agnostic and MUST NOT contain secret values. The contract checker and its fixtures MUST be updated in the same change so they accept this wording and reject the removed wording.
+(Previously: the Google Books key row stated that no client key exists (not provisioned), that the row is superseded by `GOOGLE_BOOKS_SERVER_API_KEY` (#29), and that the runbook warns about an Android-app restriction. Before #29 was deployed, the `GOOGLE_BOOKS_SERVER_API_KEY` and `TMDB_READ_ACCESS_TOKEN` rows had the status `planned: created by #29` and the server key row named "the metadata-proxy callable" as its consumer.)
 
 #### Scenario: Row fields complete
 - GIVEN any row of the inventory
@@ -507,7 +507,7 @@ The workflow-permissions and secrets allow-list checks MUST live in a script und
 #### Scenario: Planned rows marked
 - GIVEN a secret that does not exist yet
 - WHEN its row is read
-- THEN it is marked planned and names #8 or #29 as its creator
+- THEN it is marked planned and names the change that creates it
 
 #### Scenario: Runbook and cadence present
 - GIVEN `docs/secrets.md`
@@ -517,12 +517,12 @@ The workflow-permissions and secrets allow-list checks MUST live in a script und
 #### Scenario: Server key row present
 - GIVEN the `GOOGLE_BOOKS_SERVER_API_KEY` row
 - WHEN it is read
-- THEN it names Secret Manager as the location, the metadata-proxy callable as the only consumer, the Books API restriction, and the status `planned: created by #29`
+- THEN it names Secret Manager as the location, `searchBookMetadata` as the only consumer, the Books API restriction, and the status `active: created by #29`
 
 #### Scenario: TMDB token row present
 - GIVEN the `TMDB_READ_ACCESS_TOKEN` row
 - WHEN it is read
-- THEN it names Secret Manager as the location, `searchMovieMetadata` as the only consumer, and the status `planned: created by #29`
+- THEN it names Secret Manager as the location, `searchMovieMetadata` as the only consumer, and the status `active: created by #29`
 
 #### Scenario: Spending cap runbook
 - GIVEN the runbook entry for the spending cap
