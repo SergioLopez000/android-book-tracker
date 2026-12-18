@@ -4,9 +4,11 @@
 # identifier protected by App Check and the security rules), no Google Books key name or endpoint,
 # and no TMDB token name, API host or JWT-shaped read-access token. The TMDB image host
 # (image.tmdb.org) is the allowed poster host and is not flagged.
-# Every entry of the APK is searched as bytes (grep -a), and classes.dex must exist so the scan
-# cannot pass on an empty or unexpected archive. A positive control plants markers in a copy of
-# the unpacked APK and the check aborts if the scan does not flag them.
+# Every entry of the APK is searched as bytes (grep -a) and through its UTF-16LE strings (binary
+# XML such as the compiled manifest and resources.arsc may store strings that way), and
+# classes.dex must exist so the scan cannot pass on an empty or unexpected archive. A positive
+# control plants markers in a copy of the unpacked APK and the check aborts if the scan does not
+# flag them.
 #
 # Usage: scripts/test-release-no-provider-key.sh [--self-test]
 #   --self-test  only the fixture self-test (small zips built in a temp directory); no Gradle.
@@ -68,9 +70,37 @@ add_entry() { # add_entry DIR NAME
 # Prints the APK entry name of an unpacked file.
 entry_of() { sed -n "${2##*/}p" "$1/names"; }
 
+has_perl() { command -v perl >/dev/null 2>&1; }
+
+# The perl script below must not contain an empty brace pair: GNU find rejects a second one
+# in -exec ... + (macOS find accepts it).
+# Writes DIR/u/N with the UTF-16LE strings of DIR/e/N (runs of at least four printable ASCII
+# characters each followed by a NUL byte, as binary XML and resources.arsc may store them),
+# decoded to ASCII one per line. Entries without such strings get no file.
+decode_utf16() { # decode_utf16 DIR
+  rm -rf "$1/u"
+  mkdir -p "$1/u"
+  find "$1/e" -type f -exec perl -e '
+    my $out = shift;
+    for my $f (@ARGV) {
+      open(my $in, "<:raw", $f) or die "cannot read $f\n"; local $/; my $b = <$in>; close $in;
+      my @s = map { (my $t = $_) =~ s/\x00//g; $t } ($b =~ /((?:[\x20-\x7e]\x00){4,})/g);
+      next unless @s;
+      (my $n = $f) =~ s|.*/||;
+      open(my $o, ">:raw", "$out/$n") or die "cannot write $out/$n\n"; print $o join("\n", @s), "\n"; close $o;
+    }' "$1/u" {} +
+}
+
 # Prints one line per violation found in an unpacked APK directory; nothing when it is clean.
-# Matched values are never printed, only the rule and the entry.
+# Each rule runs on the raw entry bytes and on their decoded UTF-16LE strings; a violation found
+# in both is printed once. Matched values are never printed, only the rule and the entry.
 scan_tree() { # scan_tree DIR GOOGLE_SERVICES_JSON
+  has_perl || { echo "perl missing (needed to decode the UTF-16LE strings)"; return 0; }
+  decode_utf16 "$1" || { echo "cannot decode the UTF-16LE strings"; return 0; }
+  scan_views "$@" | awk '!seen[$0]++'
+}
+
+scan_views() { # scan_views DIR GOOGLE_SERVICES_JSON
   local dir="$1" allowed line match marker
   grep -Fxq classes.dex "$dir/names" || echo "classes.dex missing (the scan would be vacuous)"
   allowed="$(client_keys "$2")"
@@ -78,14 +108,14 @@ scan_tree() { # scan_tree DIR GOOGLE_SERVICES_JSON
     [ -n "$line" ] || continue
     match="${line##*:}"
     grep -Fxq -- "$match" <<<"$allowed" || echo "Google API key in $(entry_of "$dir" "${line%:*}")"
-  done < <(grep -raoE -- "$key_re" "$dir/e" || true)
+  done < <(grep -raoE -- "$key_re" "$dir/e" "$dir/u" || true)
   while IFS= read -r line; do
     [ -n "$line" ] && echo "JWT-shaped token in $(entry_of "$dir" "$line")"
-  done < <(grep -raEl -- "$jwt_re" "$dir/e" || true)
+  done < <(grep -raEl -- "$jwt_re" "$dir/e" "$dir/u" || true)
   for marker in $forbidden_markers; do
     while IFS= read -r line; do
       [ -n "$line" ] && echo "$marker in $(entry_of "$dir" "$line")"
-    done < <(grep -raFil -- "$marker" "$dir/e" || true)
+    done < <(grep -raFil -- "$marker" "$dir/e" "$dir/u" || true)
   done
 }
 
@@ -125,6 +155,7 @@ positive_control() { # positive_control DIR GOOGLE_SERVICES_JSON
   printf 'control\0Bearer %s\0' "$(synthetic_jwt)" >"$(add_entry "$copy" planted-tmdb.bin)"
   file="$(add_entry "$copy" planted-markers.bin)"
   for marker in $markers; do printf '%s\0' "$marker" >>"$file"; done
+  printf '\0\0%b\0\0' "$(u16 api.themoviedb.org)" >"$(add_entry "$copy" planted-utf16.bin)"
   out="$(scan_tree "$copy" "$2")"
   grep -Fxq "Google API key in planted-key.bin" <<<"$out" \
     || echo "positive control: planted Google API key not flagged"
@@ -134,6 +165,8 @@ positive_control() { # positive_control DIR GOOGLE_SERVICES_JSON
     grep -Fxq "$marker in planted-markers.bin" <<<"$out" \
       || echo "positive control: planted marker $marker not flagged"
   done
+  grep -Fxq "api.themoviedb.org in planted-utf16.bin" <<<"$out" \
+    || echo "positive control: planted UTF-16LE marker not flagged"
 }
 
 # --- Self-test: each rule has a passing and a failing fixture ---
@@ -160,6 +193,10 @@ make_zip() { # make_zip NAME ENTRY CONTENT [ENTRY CONTENT]...
   (cd "$src" && zip -q -X "$tmp/$name.zip" "${entries[@]}")
   printf '%s' "$tmp/$name.zip"
 }
+
+# Prints S as UTF-16LE in printf %b escapes (ASCII only): every character followed by \x00
+# (not \0, which %b reads as an octal escape that swallows the next digits).
+u16() { printf '%s' "$1" | sed 's/./&\\x00/g'; }
 
 # Renames a zip entry in place to a name of the same length (entry names are not covered by the
 # CRC). Builds entries whose names differ only in case, which a case-insensitive file system
@@ -228,6 +265,35 @@ self_test() {
   rename_entry "$collide" res/x2.bin res/X1.bin
   expect "an entry shadowed by a case-colliding name is still scanned" "Google API key in res/x1.bin" \
     "$collide" "$gs_placeholder"
+  # GNU find rejects a second empty brace pair in -exec ... + (macOS find does not).
+  [ "$(declare -f decode_utf16 | grep -o '{}' | wc -l | tr -d ' ')" = 1 ] \
+    || fail "decode_utf16 passes find exactly one {} placeholder"
+  # The fixture encoder must keep digits: every character, then exactly one NUL byte.
+  [ "$(printf '%b' "$(u16 w185/3)" | od -An -tx1 | tr -d ' \n')" = "7700310038003500""2f003300" ] \
+    || fail "u16 encodes digits as UTF-16LE"
+  # Binary XML (the compiled manifest, its meta-data values) and resources.arsc may store strings
+  # as UTF-16LE: every character followed by a NUL byte.
+  expect "a UTF-16LE marker in binary XML fails" "GOOGLE_BOOKS_API_KEY in AndroidManifest.xml" \
+    "$(make_zip u16-marker classes.dex "$dex" AndroidManifest.xml "\0\0$(u16 GOOGLE_BOOKS_API_KEY)\0\0")" "$gs_placeholder"
+  expect "a UTF-16LE TMDB host fails" "api.themoviedb.org in AndroidManifest.xml" \
+    "$(make_zip u16-host classes.dex "$dex" AndroidManifest.xml "\0$(u16 https://api.themoviedb.org/3)\0\0")" "$gs_placeholder"
+  expect "a UTF-16LE key fails" "Google API key in resources.arsc" \
+    "$(make_zip u16-key classes.dex "$dex" resources.arsc "\0$(u16 "$other")\0\0")" "$gs_placeholder"
+  expect "a UTF-16LE JWT-shaped token fails" "JWT-shaped token in AndroidManifest.xml" \
+    "$(make_zip u16-jwt classes.dex "$dex" AndroidManifest.xml "\0$(u16 "Bearer $(realistic_jwt)")\0\0")" "$gs_placeholder"
+  expect "the Firebase client key in UTF-16LE is not flagged" pass \
+    "$(make_zip u16-client classes.dex "$dex" resources.arsc "\0$(u16 "$client")\0\0")" "$gs_client"
+  expect "the TMDB image host in UTF-16LE is not flagged" pass \
+    "$(make_zip u16-image classes.dex "$dex" AndroidManifest.xml "\0$(u16 https://image.tmdb.org/t/p/w185)\0\0")" "$gs_placeholder"
+  expect "a UTF-16LE marker at an odd offset fails" "api.themoviedb.org in AndroidManifest.xml" \
+    "$(make_zip u16-odd classes.dex "$dex" AndroidManifest.xml "\x01\x02\x03$(u16 https://api.themoviedb.org/3)\0\0")" "$gs_placeholder"
+  # A string pool prefixes each string with its length, which may decode as a printable byte.
+  expect "a UTF-16LE client key after a printable length byte is not flagged" pass \
+    "$(make_zip u16-len classes.dex "$dex" resources.arsc "\x27\x00$(u16 "$client")\0\0")" "$gs_client"
+  expect "a UTF-16LE other key after a printable length byte fails" "Google API key in resources.arsc" \
+    "$(make_zip u16-len-k classes.dex "$dex" resources.arsc "\x27\x00$(u16 "$other")\0\0")" "$gs_client"
+  expect "a UTF-16LE realistic token after a printable length byte fails" "JWT-shaped token in AndroidManifest.xml" \
+    "$(make_zip u16-len-j classes.dex "$dex" AndroidManifest.xml "\x6c\x00$(u16 "$(realistic_jwt)")\0\0")" "$gs_placeholder"
   expect "missing classes.dex fails" "classes.dex missing (the scan would be vacuous)" \
     "$(make_zip no-dex resources.arsc "app_name\0")" "$gs_placeholder"
 
@@ -245,6 +311,18 @@ self_test() {
   out="$(forbidden_markers="zzqq-never-present-zzqq"; positive_control "$tmp/control-src" "$gs_placeholder")"
   grep -Fxq "positive control: planted marker api.themoviedb.org not flagged" <<<"$out" \
     || fail "positive control aborts when the marker scan cannot match"
+  # shellcheck disable=SC2329 # invoked by positive_control through scan_tree
+  out="$(decode_utf16() { rm -rf "$1/u"; mkdir -p "$1/u"; }; positive_control "$tmp/control-src" "$gs_placeholder")"
+  grep -Fxq "positive control: planted UTF-16LE marker not flagged" <<<"$out" \
+    || fail "positive control aborts when the UTF-16LE decoding finds nothing"
+  # shellcheck disable=SC2329 # invoked through scan_tree
+  out="$(decode_utf16() { return 1; }; scan_zip "$clean" "$gs_placeholder")"
+  grep -Fxq "cannot decode the UTF-16LE strings" <<<"$out" \
+    || fail "a UTF-16LE decoding failure fails the scan"
+  # shellcheck disable=SC2329 # invoked through scan_tree
+  out="$(has_perl() { return 1; }; scan_zip "$clean" "$gs_placeholder")"
+  grep -Fxq "perl missing (needed to decode the UTF-16LE strings)" <<<"$out" \
+    || fail "a missing perl fails the scan with a clear message"
 }
 
 self_test
