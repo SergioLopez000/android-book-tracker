@@ -162,7 +162,7 @@ else
       fail "inventory: $name row is missing from docs/secrets.md"
     elif ! grep -Fq 'Secret Manager (defineSecret)' <<<"$row" ||
       ! grep -Fq "\`$consumer\`" <<<"$row" ||
-      ! grep -Fq 'active: created by #29' <<<"$row"; then
+      ! grep -Eq '\|[[:space:]]*active: created by #29[[:space:]]*\|' <<<"$row"; then
       fail "inventory: $name row must have location Secret Manager (defineSecret), consumer $consumer and status active: created by #29"
     fi
   }

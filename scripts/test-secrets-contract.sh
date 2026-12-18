@@ -232,6 +232,9 @@ expect_fail "server key row with the stale planned status fails" "$d" 'inventory
 
 d="$(INVENTORY="$(swap "$DEFAULT_INV" '`searchMovieMetadata` | 365 days | active: created by #29' '`searchMovieMetadata` | 365 days | planned: created by #29')" new_root)"
 expect_fail "TMDB row with the stale planned status fails" "$d" 'inventory.*TMDB_READ_ACCESS_TOKEN row.*active: created by #29'
+# A decommissioned status must not pass as active (the match is anchored to the status cell).
+d="$(INVENTORY="$(swap "$DEFAULT_INV" '`searchBookMetadata` | 365 days | active: created by #29' '`searchBookMetadata` | 365 days | inactive: created by #29')" new_root)"
+expect_fail "server key row with an inactive status fails" "$d" 'inventory.*GOOGLE_BOOKS_SERVER_API_KEY row.*active: created by #29'
 
 d="$(INVENTORY="$(grep -v 'TMDB_READ_ACCESS_TOKEN` |' <<<"$DEFAULT_INV")" new_root)"
 expect_fail "missing TMDB token row fails" "$d" 'inventory.*TMDB_READ_ACCESS_TOKEN row'
