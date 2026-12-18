@@ -1,6 +1,7 @@
 package com.librosleidos.data.remote
 
 import com.librosleidos.domain.model.AuthState
+import com.librosleidos.domain.model.MetadataQueryBounds
 import com.librosleidos.domain.model.MovieMetadata
 import com.librosleidos.domain.model.isAllowedPosterUrl
 import com.librosleidos.domain.port.AuthGateway
@@ -21,18 +22,13 @@ class CallableMovieMetadataSource(
     override suspend fun search(query: String): Result<List<MovieMetadata>> = runCallableCatching {
         val trimmed = query.trim()
         when {
-            trimmed.length !in MIN_QUERY..MAX_QUERY -> emptyList()
+            trimmed.length !in MetadataQueryBounds.RANGE -> emptyList()
 
             auth.authState.first() is AuthState.SignedIn ->
                 parseMovieMetadataItems(callable.call(trimmed))
 
             else -> error("Signed out")
         }
-    }
-
-    private companion object {
-        const val MIN_QUERY = 2
-        const val MAX_QUERY = 200
     }
 }
 

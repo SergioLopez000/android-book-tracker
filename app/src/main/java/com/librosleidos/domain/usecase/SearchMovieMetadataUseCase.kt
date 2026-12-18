@@ -1,5 +1,6 @@
 package com.librosleidos.domain.usecase
 
+import com.librosleidos.domain.model.MetadataQueryBounds
 import com.librosleidos.domain.model.MovieMetadata
 import com.librosleidos.domain.port.MovieMetadataSource
 
@@ -17,12 +18,12 @@ class SearchMovieMetadataUseCase(private val source: MovieMetadataSource) {
 
     suspend operator fun invoke(query: String): MovieSearchOutcome {
         val trimmed = query.trim()
-        if (trimmed.length < MIN_QUERY_LENGTH) return MovieSearchOutcome(emptyList(), false)
+        if (trimmed.length <
+            MetadataQueryBounds.MIN_LENGTH
+        ) {
+            return MovieSearchOutcome(emptyList(), false)
+        }
         val result = source.search(trimmed)
         return MovieSearchOutcome(result.getOrElse { emptyList() }, result.isFailure)
-    }
-
-    private companion object {
-        const val MIN_QUERY_LENGTH = 2
     }
 }

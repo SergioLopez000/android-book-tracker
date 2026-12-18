@@ -2,6 +2,7 @@ package com.librosleidos.ui.movieedit
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.librosleidos.domain.model.MetadataQueryBounds
 import com.librosleidos.domain.model.Movie
 import com.librosleidos.domain.model.MovieMetadata
 import com.librosleidos.domain.model.isAllowedPosterUrl
@@ -115,7 +116,7 @@ class MovieEditViewModel(
     fun onSearchRequested() {
         val lookup = searchMetadata ?: return
         val query = _uiState.value.searchQuery.trim()
-        if (query.length !in MIN_QUERY..MAX_QUERY) return
+        if (query.length !in MetadataQueryBounds.RANGE) return
         searchJob?.cancel()
         _uiState.update { it.copy(search = MovieSearchState.Loading) }
         searchJob = viewModelScope.launch {
@@ -191,8 +192,6 @@ class MovieEditViewModel(
 
     private companion object {
         const val YEAR_DIGITS = 4
-        const val MIN_QUERY = 2
-        const val MAX_QUERY = 200
     }
 }
 
