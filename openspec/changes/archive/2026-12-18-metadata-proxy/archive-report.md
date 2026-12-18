@@ -4,7 +4,7 @@
 **Archive path**: `openspec/changes/archive/2026-12-18-metadata-proxy/`
 **Issue**: #29 (metadata proxy for Google Books and TMDB on Firebase Blaze with a hard spending cap). Implemented, deployed and tried on a device (task Log L31, L32, L38, L44).
 **Repository state at close**: branch `docs/29-archive-metadata-proxy` from `dev` `5e118bba` (PR #234, the last #29 follow-up). Delivery (commit, PR, #29 closure, promotion of `dev`) is owned by the orchestrator. Archive performed no GitHub operation.
-**Artifact store**: openspec. Task context: `odd/tasks/metadata-proxy-blaze.md` (S1-S7, Log L1-L51).
+**Artifact store**: openspec. Task context: `odd/tasks/metadata-proxy-blaze.md` (S1-S7, Log L1-L52).
 
 ## Task Completion Gate
 

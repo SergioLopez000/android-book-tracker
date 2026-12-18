@@ -311,6 +311,7 @@ A user MUST be able to read, create, update and delete only their own personal m
 ### Requirement: Movie Data Validation
 
 Rules MUST accept a movie write (personal or list copy) only with exactly the fields `title`, `director`, `review`, `dateWatchedEpochDay` and `updatedAt`, plus optionally `year`, `rating` and `posterUrl`, where: `title` and `director` are strings of at most 300 characters; `review` is a string of at most 5000 characters; `year`, when present, is an integer from 1888 to the server's current year plus one; `rating`, when present, is an integer from 1 to 10; `dateWatchedEpochDay` is an integer; `posterUrl`, when present, is a string of at most 300 characters that matches `https://image.tmdb.org/t/p/` followed by one or more letters, digits, `/`, `_`, `.` or `-` and nothing else (HTTPS only, host exactly `image.tmdb.org`, no query, fragment, userinfo, backslash or whitespace); and `updatedAt` equals the request time. Any other field, a missing required field, a null `year`, `rating` or `posterUrl`, or a wrong type MUST be denied.
+(Previously: exactly the fields `title`, `director`, `review`, `dateWatchedEpochDay` and `updatedAt`, plus optionally `year` and `rating`; no poster field.)
 
 #### Scenario: Valid movie
 - GIVEN a movie with title, director "Celine Song", year 2023, rating 8, review, date and server time
@@ -373,7 +374,6 @@ Rules MUST accept a movie write (personal or list copy) only with exactly the fi
 - GIVEN a movie whose `updatedAt` is a client time
 - WHEN it is written
 - THEN it is denied
-(Previously: exactly the fields `title`, `director`, `review`, `dateWatchedEpochDay` and `updatedAt`, plus optionally `year` and `rating`; no poster field.)
 
 ### Requirement: List Kind Enforcement
 
