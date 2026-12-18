@@ -72,6 +72,8 @@ entry_of() { sed -n "${2##*/}p" "$1/names"; }
 
 has_perl() { command -v perl >/dev/null 2>&1; }
 
+# The perl script below must not contain an empty brace pair: GNU find rejects a second one
+# in -exec ... + (macOS find accepts it).
 # Writes DIR/u/N with the UTF-16LE strings of DIR/e/N (runs of at least four printable ASCII
 # characters each followed by a NUL byte, as binary XML and resources.arsc may store them),
 # decoded to ASCII one per line. Entries without such strings get no file.
@@ -84,7 +86,7 @@ decode_utf16() { # decode_utf16 DIR
       open(my $in, "<:raw", $f) or die "cannot read $f\n"; local $/; my $b = <$in>; close $in;
       my @s = map { (my $t = $_) =~ s/\x00//g; $t } ($b =~ /((?:[\x20-\x7e]\x00){4,})/g);
       next unless @s;
-      (my $n = $f) =~ s{.*/}{};
+      (my $n = $f) =~ s|.*/||;
       open(my $o, ">:raw", "$out/$n") or die "cannot write $out/$n\n"; print $o join("\n", @s), "\n"; close $o;
     }' "$1/u" {} +
 }
@@ -263,6 +265,9 @@ self_test() {
   rename_entry "$collide" res/x2.bin res/X1.bin
   expect "an entry shadowed by a case-colliding name is still scanned" "Google API key in res/x1.bin" \
     "$collide" "$gs_placeholder"
+  # GNU find rejects a second empty brace pair in -exec ... + (macOS find does not).
+  [ "$(declare -f decode_utf16 | grep -o '{}' | wc -l | tr -d ' ')" = 1 ] \
+    || fail "decode_utf16 passes find exactly one {} placeholder"
   # The fixture encoder must keep digits: every character, then exactly one NUL byte.
   [ "$(printf '%b' "$(u16 w185/3)" | od -An -tx1 | tr -d ' \n')" = "7700310038003500""2f003300" ] \
     || fail "u16 encodes digits as UTF-16LE"
