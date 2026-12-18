@@ -6,8 +6,9 @@
 # (image.tmdb.org) is the allowed poster host and is not flagged.
 # Every entry of the APK is searched as bytes (grep -a) and through its UTF-16LE strings (binary
 # XML such as the compiled manifest and resources.arsc may store strings that way), and
-# classes.dex must exist so the scan cannot pass on an empty or unexpected archive. A positive control plants markers in a copy of
-# the unpacked APK and the check aborts if the scan does not flag them.
+# classes.dex must exist so the scan cannot pass on an empty or unexpected archive. A positive
+# control plants markers in a copy of the unpacked APK and the check aborts if the scan does not
+# flag them.
 #
 # Usage: scripts/test-release-no-provider-key.sh [--self-test]
 #   --self-test  only the fixture self-test (small zips built in a temp directory); no Gradle.
@@ -272,6 +273,15 @@ self_test() {
     "$(make_zip u16-client classes.dex "$dex" resources.arsc "\0$(u16 "$client")\0\0")" "$gs_client"
   expect "the TMDB image host in UTF-16LE is not flagged" pass \
     "$(make_zip u16-image classes.dex "$dex" AndroidManifest.xml "\0$(u16 https://image.tmdb.org/t/p/w185)\0\0")" "$gs_placeholder"
+  expect "a UTF-16LE marker at an odd offset fails" "api.themoviedb.org in AndroidManifest.xml" \
+    "$(make_zip u16-odd classes.dex "$dex" AndroidManifest.xml "\x01\x02\x03$(u16 https://api.themoviedb.org/3)\0\0")" "$gs_placeholder"
+  # A string pool prefixes each string with its length, which may decode as a printable byte.
+  expect "a UTF-16LE client key after a printable length byte is not flagged" pass \
+    "$(make_zip u16-len classes.dex "$dex" resources.arsc "\x27\x00$(u16 "$client")\0\0")" "$gs_client"
+  expect "a UTF-16LE other key after a printable length byte fails" "Google API key in resources.arsc" \
+    "$(make_zip u16-len-k classes.dex "$dex" resources.arsc "\x27\x00$(u16 "$other")\0\0")" "$gs_client"
+  expect "a UTF-16LE realistic token after a printable length byte fails" "JWT-shaped token in AndroidManifest.xml" \
+    "$(make_zip u16-len-j classes.dex "$dex" AndroidManifest.xml "\x6c\x00$(u16 "$(realistic_jwt)")\0\0")" "$gs_placeholder"
   expect "missing classes.dex fails" "classes.dex missing (the scan would be vacuous)" \
     "$(make_zip no-dex resources.arsc "app_name\0")" "$gs_placeholder"
 
@@ -293,6 +303,10 @@ self_test() {
   out="$(decode_utf16() { rm -rf "$1/u"; mkdir -p "$1/u"; }; positive_control "$tmp/control-src" "$gs_placeholder")"
   grep -Fxq "positive control: planted UTF-16LE marker not flagged" <<<"$out" \
     || fail "positive control aborts when the UTF-16LE decoding finds nothing"
+  # shellcheck disable=SC2329 # invoked through scan_tree
+  out="$(decode_utf16() { return 1; }; scan_zip "$clean" "$gs_placeholder")"
+  grep -Fxq "cannot decode the UTF-16LE strings" <<<"$out" \
+    || fail "a UTF-16LE decoding failure fails the scan"
 }
 
 self_test
