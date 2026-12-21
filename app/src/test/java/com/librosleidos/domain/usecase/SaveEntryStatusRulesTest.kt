@@ -122,7 +122,7 @@ class SaveEntryStatusRulesTest {
     }
 
     @Test
-    fun `finished checks run rating, then future date, then missing date`() = runTest {
+    fun `finished checks reject the rating before a future date, and a missing date`() = runTest {
         val useCase = bookUseCase()
         val finished = bookRequest(status = EntryStatus.FINISHED)
 

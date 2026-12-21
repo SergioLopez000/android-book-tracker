@@ -204,6 +204,31 @@ class AppContainerTest {
             assertEquals(emptyList<Movie>(), container.movieRepository.all())
         }
 
+    /** want-to-read slice 3 review R2-001: the book save use cases use the container clock, like the movie ones. */
+    @Test
+    fun `the book save use cases judge a future date by the container clock`() = runTest {
+        val today = LocalDate.of(2025, 3, 1)
+        val clock = Clock.fixed(today.atStartOfDay().toInstant(ZoneOffset.UTC), ZoneOffset.UTC)
+        val services = E2eApp().cloudServices()
+        val container = AppContainer(services, clock)
+        val tomorrow = SaveBookRequest(
+            title = "Kindred",
+            author = "Octavia E. Butler",
+            rating = null,
+            dateFinished = today.plusDays(1)
+        )
+
+        for (listId in listOf(null, "l1")) {
+            assertEquals(
+                "list $listId",
+                SaveBookOutcome.Rejected(SaveBookRejection.FUTURE_DATE_FINISHED),
+                container.saveBookUseCaseFor(listId)(tomorrow)
+            )
+        }
+        assertEquals(emptyList<Book>(), container.bookRepository.all())
+        assertEquals(emptyList<Book>(), services.listBooks("l1").all())
+    }
+
     @After
     fun resetMainDispatcher() {
         Dispatchers.resetMain()
