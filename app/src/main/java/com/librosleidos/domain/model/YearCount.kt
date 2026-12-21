@@ -9,7 +9,8 @@ data class YearCount(val year: Int, val count: Int)
  * recent first. Spec: library-statistics "Per-Year Count".
  */
 fun <T : LoggedEntry> countByYear(entries: List<T>): List<YearCount> =
-    entries.groupingBy { it.loggedOn.year }
+    entries.mapNotNull { it.loggedOn }
+        .groupingBy { it.year }
         .eachCount()
         .map { (year, count) -> YearCount(year, count) }
         .sortedByDescending { it.year }

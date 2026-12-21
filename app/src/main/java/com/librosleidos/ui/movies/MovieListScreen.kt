@@ -163,7 +163,7 @@ private fun MovieDetails(movie: Movie, onRemoveRequested: (String) -> Unit) {
     Column {
         Text(text = movie.title)
         movie.creditLine()?.let { Text(text = it) }
-        Text(text = "Watched ${movie.dateWatched}")
+        movie.dateWatched?.let { Text(text = "Watched $it") }
         RatingBadge(
             rating = movie.rating?.value,
             modifier = Modifier.testTag(MovieListTags.ratingBadge(movie.id))

@@ -4,6 +4,7 @@ import app.cash.turbine.test
 import com.librosleidos.domain.model.Book
 import com.librosleidos.domain.model.BookSort
 import com.librosleidos.domain.model.DateRangeFilter
+import com.librosleidos.domain.model.EntryStatus
 import com.librosleidos.domain.model.MinRatingFilter
 import com.librosleidos.domain.model.Rating
 import com.librosleidos.domain.port.BookRepository
@@ -361,8 +362,12 @@ class BookListViewModelTest {
         var observeCalls = 0
             private set
 
-        override fun observe(sort: BookSort, minRating: Int?, fromEpochDay: Long?) =
-            delegate.observe(sort, minRating, fromEpochDay).also { observeCalls++ }
+        override fun observe(
+            sort: BookSort,
+            minRating: Int?,
+            fromEpochDay: Long?,
+            status: EntryStatus
+        ) = delegate.observe(sort, minRating, fromEpochDay, status).also { observeCalls++ }
     }
 
     private val authors = listOf(

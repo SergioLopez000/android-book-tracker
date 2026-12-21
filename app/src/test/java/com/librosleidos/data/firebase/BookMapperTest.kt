@@ -67,7 +67,7 @@ class BookMapperTest {
         )
         assertEquals(marker, fields["updatedAt"])
         assertEquals("Frank Herbert", fields["author"])
-        assertEquals(dune.dateFinished.toEpochDay(), fields["dateFinishedEpochDay"])
+        assertEquals(dune.dateFinished?.toEpochDay(), fields["dateFinishedEpochDay"])
     }
 
     @Test

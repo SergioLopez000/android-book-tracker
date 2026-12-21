@@ -2,6 +2,7 @@ package com.librosleidos.domain.usecase
 
 import com.librosleidos.domain.model.Book
 import com.librosleidos.domain.model.BookSort
+import com.librosleidos.domain.model.EntryStatus
 import com.librosleidos.domain.model.filterAndSort
 import com.librosleidos.domain.port.BookRepository
 import kotlinx.coroutines.flow.Flow
@@ -23,14 +24,24 @@ class FakeBookRepository(seed: List<Book> = emptyList()) : BookRepository {
         private set
     var lastRequestedFromEpochDay: Long? = null
         private set
+    var lastRequestedStatus: EntryStatus? = null
+        private set
     var lastDeletedId: String? = null
         private set
 
-    override fun observe(sort: BookSort, minRating: Int?, fromEpochDay: Long?): Flow<List<Book>> {
+    override fun observe(
+        sort: BookSort,
+        minRating: Int?,
+        fromEpochDay: Long?,
+        status: EntryStatus
+    ): Flow<List<Book>> {
         lastRequestedSort = sort
         lastRequestedMinRating = minRating
         lastRequestedFromEpochDay = fromEpochDay
-        return books.map { current -> filterAndSort(current, sort, minRating, fromEpochDay) }
+        lastRequestedStatus = status
+        return books.map { current ->
+            filterAndSort(current.filter { it.status == status }, sort, minRating, fromEpochDay)
+        }
     }
 
     override suspend fun findById(id: String): Book? = books.value.find { it.id == id }

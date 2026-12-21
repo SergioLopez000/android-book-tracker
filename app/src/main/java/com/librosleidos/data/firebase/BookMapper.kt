@@ -21,7 +21,11 @@ fun Book.toDto(): BookDto = BookDto(
     coverUrl = coverUrl,
     rating = rating?.value?.toLong(),
     review = review,
-    dateFinishedEpochDay = dateFinished.toEpochDay()
+    // want-to-read slice 2a: only finished books are encoded, exactly as before;
+    // the wishlist shape (no date) is encoded in slice 4a.
+    dateFinishedEpochDay = requireNotNull(dateFinished) {
+        "Book $id has no date finished"
+    }.toEpochDay()
 )
 
 fun BookDto.toDomain(id: String): Book = Book(

@@ -1,5 +1,7 @@
 package com.librosleidos.domain.model
 
+import java.time.LocalDate
+
 /**
  * Pure client-side filter and sort over a list of entries (design D3, spec:
  * "Client-Side Filter and Sort"). Keeps books rated at least [minRating]
@@ -33,7 +35,10 @@ fun <T : LoggedEntry> filterAndSort(
         .filter { entry ->
             val rating = entry.rating
             (minRating == null || (rating != null && rating.value >= minRating)) &&
-                (fromEpochDay == null || entry.loggedOn.toEpochDay() >= fromEpochDay)
+                (fromEpochDay == null || entry.loggedOn.isOnOrAfter(fromEpochDay))
         }
         .sortedWith(primary.thenBy { it.title }.thenBy { it.id })
 }
+
+private fun LocalDate?.isOnOrAfter(epochDay: Long): Boolean =
+    this != null && toEpochDay() >= epochDay
