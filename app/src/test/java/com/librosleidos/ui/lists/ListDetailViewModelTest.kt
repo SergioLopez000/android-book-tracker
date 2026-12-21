@@ -32,6 +32,9 @@ class ListDetailViewModelTest {
     private val dune =
         Book("b1", "Dune", "Frank Herbert", null, Rating(9), "Great.", LocalDate.of(2026, 1, 15))
 
+    private val kindred =
+        Book("w1", "Kindred", "Octavia E. Butler", null, null, "", null, EntryStatus.WISHLIST)
+
     private val repository =
         FakeLists(lists = listOf(SharedList("l1", "Club")), members = listOf(me, ana))
     private val listBooks = FakeBookRepository()
@@ -91,6 +94,30 @@ class ListDetailViewModelTest {
         assertEquals(dune, listBooks.findById("b1"))
         assertFalse(vm.uiState.value.showCopyPicker)
         assertEquals(dune, personalBooks.findById("b1"))
+    }
+
+    /** want-to-read task 2b.3 (design D3, D15, S10): the copy picker holds finished books only. */
+    @Test
+    fun `the copy picker offers finished books and not the wishlist`() = runTest {
+        personalBooks.save(kindred)
+        val vm = viewModel()
+
+        vm.onCopyRequested()
+
+        assertEquals(listOf(dune), vm.uiState.value.personalEntries)
+    }
+
+    @Test
+    fun `only wishlist books leave the copy picker empty`() = runTest {
+        personalBooks.delete("b1")
+        personalBooks.save(kindred)
+        val vm = viewModel()
+
+        vm.onCopyRequested()
+
+        assertTrue(vm.uiState.value.showCopyPicker)
+        assertEquals(emptyList<Book>(), vm.uiState.value.personalEntries)
+        assertEquals("You have no books to copy.", BookListDetailCopy.nothingToCopy)
     }
 
     @Test

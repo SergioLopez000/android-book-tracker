@@ -29,7 +29,7 @@ class UidScopedEntryRepositoryTest {
         FirestoreEntryRepository(
             remote = remote,
             collection = "users/$uid/entries",
-            toDto = { TestDto(it.title, it.rating?.value, it.loggedOn.toEpochDay()) },
+            toDto = { TestDto(it.title, it.rating?.value, checkNotNull(it.loggedOn).toEpochDay()) },
             toDomain = { dto, id ->
                 TestEntry(
                     id,

@@ -35,7 +35,7 @@ class FirestoreEntryRepository<T : LoggedEntry, D>(
         fromEpochDay: Long?,
         status: EntryStatus
     ): Flow<List<T>> = observeAll().map { all ->
-        filterAndSort(all.filter { it.status == status }, sort, minRating, fromEpochDay)
+        filterAndSort(all, sort, minRating, fromEpochDay, status)
     }
 
     override suspend fun findById(id: String): T? = observeAll().first().find { it.id == id }

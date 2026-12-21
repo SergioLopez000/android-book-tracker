@@ -3,9 +3,11 @@ package com.librosleidos.domain.usecase
 import com.librosleidos.domain.model.Book
 import com.librosleidos.domain.model.BookSort
 import com.librosleidos.domain.model.DateRangeFilter
+import com.librosleidos.domain.model.EntryStatus
 import com.librosleidos.domain.model.MinRatingFilter
 import com.librosleidos.domain.model.Rating
 import java.time.Clock
+import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
 import kotlinx.coroutines.flow.first
@@ -196,6 +198,53 @@ class GetBooksUseCaseTest {
 
         assertEquals(listOf("c", "a", "b"), result.map { it.id })
     }
+
+    /** want-to-read task 2b.3 (design D3, D6, S15, S16): the wishlist, oldest added first, null last. */
+    @Test
+    fun `the wishlist status returns only wishlist books oldest added first`() = runTest {
+        val seeded = FakeBookRepository(
+            seed = listOf(
+                wish("pending", "Anansi", null),
+                wish("tue", "Kindred", Instant.parse("2026-03-03T10:00:00Z")),
+                rated("read", 9, daysAgo = 1),
+                wish("mon", "Zami", Instant.parse("2026-03-02T10:00:00Z"))
+            )
+        )
+
+        val result = GetBooksUseCase(seeded)(
+            BookSort.RATING_DESC,
+            minRating = MinRatingFilter.EIGHT_PLUS,
+            range = DateRangeFilter.LAST_MONTH,
+            status = EntryStatus.WISHLIST
+        ).first()
+
+        assertEquals(listOf("mon", "tue", "pending"), result.map { it.id })
+        assertEquals(EntryStatus.WISHLIST, seeded.lastRequestedStatus)
+    }
+
+    @Test
+    fun `the status defaults to finished`() = runTest {
+        val seeded = FakeBookRepository(
+            seed = listOf(rated("read", 9, daysAgo = 1), wish("w", "Kindred", null))
+        )
+
+        val result = GetBooksUseCase(seeded)(BookSort.DATE_FINISHED_DESC).first()
+
+        assertEquals(listOf("read"), result.map { it.id })
+        assertEquals(EntryStatus.FINISHED, seeded.lastRequestedStatus)
+    }
+
+    private fun wish(id: String, title: String, addedAt: Instant?) = Book(
+        id = id,
+        title = title,
+        author = "Author",
+        coverUrl = null,
+        rating = null,
+        review = "",
+        dateFinished = null,
+        status = EntryStatus.WISHLIST,
+        addedAt = addedAt
+    )
 
     private val fixedClock: Clock =
         Clock.fixed(TODAY.atStartOfDay(ZoneOffset.UTC).toInstant(), ZoneOffset.UTC)
