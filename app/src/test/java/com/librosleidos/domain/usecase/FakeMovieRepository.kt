@@ -34,7 +34,7 @@ class FakeMovieRepository(seed: List<Movie> = emptyList()) : MovieRepository {
     ): Flow<List<Movie>> {
         lastRequestedStatus = status
         return movies.map { current ->
-            filterAndSort(current.filter { it.status == status }, sort, minRating, fromEpochDay)
+            filterAndSort(current, sort, minRating, fromEpochDay, status)
         }
     }
 

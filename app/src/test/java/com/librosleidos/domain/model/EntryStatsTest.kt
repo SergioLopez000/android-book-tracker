@@ -1,5 +1,6 @@
 package com.librosleidos.domain.model
 
+import java.time.Instant
 import java.time.LocalDate
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -40,6 +41,31 @@ class EntryStatsTest {
     @Test
     fun `one entry gives one row`() {
         assertEquals(listOf(YearCount(2024, 1)), countByYear(listOf(entry("1", "2024-05-05"))))
+    }
+
+    /** want-to-read task 2b.1 (design D4, S8): only finished entries are counted. */
+    @Test
+    fun `wishlist entries are not counted`() {
+        val entries = listOf(
+            entry("1", "2024-05-05"),
+            TestEntry(
+                "w1",
+                "Kindred",
+                null,
+                null,
+                status = EntryStatus.WISHLIST,
+                addedAt = Instant.parse("2024-05-01T10:00:00Z")
+            ),
+            TestEntry(
+                "w2",
+                "Zami",
+                null,
+                LocalDate.parse("2024-06-06"),
+                status = EntryStatus.WISHLIST
+            )
+        )
+
+        assertEquals(listOf(YearCount(2024, 1)), countByYear(entries))
     }
 
     @Test

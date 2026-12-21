@@ -10,13 +10,13 @@ import java.time.LocalDate
  * which fields are searchable.
  *
  * want-to-read task 2a.2: [status] and [addedAt] default to a finished entry,
- * and [loggedOn] stays non-null so the existing tests read it unchanged.
+ * want-to-read task 2b.1: [loggedOn] is nullable, as on a wishlist entry.
  */
 data class TestEntry(
     override val id: String,
     override val title: String,
     override val rating: Rating?,
-    override val loggedOn: LocalDate,
+    override val loggedOn: LocalDate?,
     override val searchFields: List<String> = listOf(title),
     override val status: EntryStatus = EntryStatus.FINISHED,
     override val addedAt: Instant? = null

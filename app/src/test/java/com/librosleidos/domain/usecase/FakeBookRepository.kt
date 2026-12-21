@@ -40,7 +40,7 @@ class FakeBookRepository(seed: List<Book> = emptyList()) : BookRepository {
         lastRequestedFromEpochDay = fromEpochDay
         lastRequestedStatus = status
         return books.map { current ->
-            filterAndSort(current.filter { it.status == status }, sort, minRating, fromEpochDay)
+            filterAndSort(current, sort, minRating, fromEpochDay, status)
         }
     }
 

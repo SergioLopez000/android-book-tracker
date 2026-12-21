@@ -2,6 +2,7 @@ package com.librosleidos.domain.usecase
 
 import com.librosleidos.domain.model.Book
 import com.librosleidos.domain.model.BookSort
+import com.librosleidos.domain.model.EntryStatus
 import com.librosleidos.domain.model.Movie
 import com.librosleidos.domain.model.YearCount
 import java.time.LocalDate
@@ -33,6 +34,36 @@ class GetEntryStatsUseCaseTest {
             listOf(YearCount(2024, 2), YearCount(2023, 1)),
             GetEntryStatsUseCase(repository)().first()
         )
+    }
+
+    /** want-to-read task 2b.3 (design D14, S8): wishlist entries are not counted. */
+    @Test
+    fun `counts finished entries only`() = runTest {
+        val books = FakeBookRepository(
+            listOf(
+                book("1", "2024-01-05"),
+                Book("w", "Kindred", "a", null, null, "", null, EntryStatus.WISHLIST)
+            )
+        )
+        val movies = FakeMovieRepository(
+            listOf(
+                movie("1", "2023-01-05"),
+                Movie("w", "Tár", "d", null, null, "", null, status = EntryStatus.WISHLIST)
+            )
+        )
+
+        assertEquals(listOf(YearCount(2024, 1)), GetEntryStatsUseCase(books)().first())
+        assertEquals(EntryStatus.FINISHED, books.lastRequestedStatus)
+        assertEquals(listOf(YearCount(2023, 1)), GetEntryStatsUseCase(movies)().first())
+    }
+
+    @Test
+    fun `only wishlist entries give no rows`() = runTest {
+        val books = FakeBookRepository(
+            listOf(Book("w", "Kindred", "a", null, null, "", null, EntryStatus.WISHLIST))
+        )
+
+        assertEquals(emptyList<YearCount>(), GetEntryStatsUseCase(books)().first())
     }
 
     @Test

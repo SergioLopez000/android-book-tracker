@@ -35,7 +35,9 @@ class FirestoreEntryRepositoryTest {
     private fun repositoryOn(collection: String) = FirestoreEntryRepository<TestEntry, TestDto>(
         remote = remote,
         collection = collection,
-        toDto = { TestDto(it.title, it.rating?.value, it.loggedOn.toEpochDay(), it.status) },
+        toDto = {
+            TestDto(it.title, it.rating?.value, checkNotNull(it.loggedOn).toEpochDay(), it.status)
+        },
         toDomain = { dto, id ->
             TestEntry(
                 id,
