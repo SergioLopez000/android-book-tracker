@@ -130,10 +130,10 @@ Files: `A/data/firebase/{MovieDto.kt,MovieMapper.kt}`. Tests `T/data/firebase/{M
 
 Risk: 1 (stored document format).
 
-- [ ] 4b.1 RED/GREEN: as 4a.2/4a.3 for movies (wishlist keeps `year` and `posterUrl`; an invalid poster still reads as unset; `addedAt` rules identical). Spec: CBS "Stored Movie Fields", "Stored Date Added".
-- [ ] 4b.2 TRIANGULATE: `FirestoreEntryRepositoryTest` with a fake remote holding a legacy, a wishlist, a wishlist without `addedAt`, an unknown-status and a valid finished document: the finished observe shows the legacy and finished ones; the wishlist observe shows the wishlist ones with the unstamped one last; the unknown one never appears and is never written.
-- [ ] 4b.3 Local adapter IT (`EMULATOR_JAVA_HOME=<jdk21> bash scripts/run-firestore-adapter-it.sh`, never in CI) against the rules of 1a/1b: a wishlist round trip stores a server `addedAt`; an edit keeps it; mark-as-finished removes `status` and `addedAt`; back to the wishlist stamps a later `addedAt`; offline create then edit (network disabled, both writes queued, network enabled) ends with both writes accepted. Record the result in the PR.
-- [ ] 4b.4 Commit `feat(data): store the movie status and date added`. Rollback boundary: revert this PR.
+- [x] 4b.1 RED/GREEN: as 4a.2/4a.3 for movies (wishlist keeps `year` and `posterUrl`; an invalid poster still reads as unset; `addedAt` rules identical). Spec: CBS "Stored Movie Fields", "Stored Date Added".
+- [x] 4b.2 TRIANGULATE: `FirestoreEntryRepositoryTest` with a fake remote holding a legacy, a wishlist, a wishlist without `addedAt`, an unknown-status and a valid finished document: the finished observe shows the legacy and finished ones; the wishlist observe shows the wishlist ones with the unstamped one last; the unknown one never appears and is never written.
+- [x] 4b.3 Local adapter IT (`EMULATOR_JAVA_HOME=<jdk21> bash scripts/run-firestore-adapter-it.sh`, never in CI) against the rules of 1a/1b: a wishlist round trip stores a server `addedAt`; an edit keeps it; mark-as-finished removes `status` and `addedAt`; back to the wishlist stamps a later `addedAt`; offline create then edit (network disabled, both writes queued, network enabled) ends with both writes accepted. Record the result in the PR.
+- [x] 4b.4 Commit `feat(data): store the movie status and date added`. Rollback boundary: revert this PR.
 
 ## Slice 5 (PR5): Book library tabs (~400 lines)
 
