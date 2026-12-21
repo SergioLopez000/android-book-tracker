@@ -45,12 +45,24 @@ service cloud.firestore {
         && data.dateFinishedEpochDay is int;
     }
 
+    // The date a wishlist entry was added (orders the wishlist, issue #19). On create it must be the
+    // server time of the write; on update either the stored value or the server time of the update,
+    // never a client-chosen time. Re-stamping is allowed because an entry saved offline (or moved back to
+    // the wishlist, or stored before addedAt existed) is sent with a fresh server-time marker. A missing
+    // stored value reads as null, so only the server time is accepted then.
+    function validAddedAt(data) {
+      return data.addedAt is timestamp
+        && (data.addedAt == request.time
+          || (resource != null && resource.data.get('addedAt', null) == data.addedAt));
+    }
+
     // A wishlist book ("Want to read"): personal only, no date, rating or review.
     function validWishlistBook() {
       let data = request.resource.data;
-      return data.keys().hasOnly(['title', 'author', 'coverUrl', 'updatedAt', 'status'])
-        && data.keys().hasAll(['title', 'author', 'coverUrl', 'updatedAt', 'status'])
+      return data.keys().hasOnly(['title', 'author', 'coverUrl', 'updatedAt', 'status', 'addedAt'])
+        && data.keys().hasAll(['title', 'author', 'coverUrl', 'updatedAt', 'status', 'addedAt'])
         && data.status == 'wishlist'
+        && validAddedAt(data)
         && validBookCommon(data);
     }
 
@@ -89,9 +101,10 @@ service cloud.firestore {
     // A wishlist movie ("Want to watch"): personal only, no date, rating or review.
     function validWishlistMovie() {
       let data = request.resource.data;
-      return data.keys().hasOnly(['title', 'director', 'year', 'updatedAt', 'posterUrl', 'status'])
-        && data.keys().hasAll(['title', 'director', 'updatedAt', 'status'])
+      return data.keys().hasOnly(['title', 'director', 'year', 'updatedAt', 'posterUrl', 'status', 'addedAt'])
+        && data.keys().hasAll(['title', 'director', 'updatedAt', 'status', 'addedAt'])
         && data.status == 'wishlist'
+        && validAddedAt(data)
         && validMovieCommon(data);
     }
 

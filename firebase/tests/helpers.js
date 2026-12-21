@@ -50,23 +50,25 @@ function validMovie(overrides = {}) {
   }, overrides);
 }
 
-// A wishlist book ("Want to read"): no date, rating or review. Slice 1b adds `addedAt`.
+// A wishlist book ("Want to read"): no date, rating or review; `addedAt` is the server time it was added.
 function validWishlistBook(overrides = {}) {
   return withOverrides({
     title: "Dune",
     author: "Frank Herbert",
     coverUrl: null,
     status: "wishlist",
+    addedAt: serverTimestamp(),
     updatedAt: serverTimestamp(),
   }, overrides);
 }
 
-// A wishlist movie ("Want to watch"): no date, rating or review. Slice 1b adds `addedAt`.
+// A wishlist movie ("Want to watch"): no date, rating or review; `addedAt` is the server time it was added.
 function validWishlistMovie(overrides = {}) {
   return withOverrides({
     title: "Past Lives",
     director: "Celine Song",
     status: "wishlist",
+    addedAt: serverTimestamp(),
     updatedAt: serverTimestamp(),
   }, overrides);
 }
