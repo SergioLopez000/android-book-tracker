@@ -123,7 +123,7 @@ class AppContainer(
     ): ViewModelProvider.Factory = viewModelFactory {
         val books = if (listId == null) bookRepository else listBooks(listId)
         BookEditViewModel(
-            saveBookUseCaseFor(listId),
+            saveBookUseCaseFor(listId, books),
             searchBookMetadataUseCase,
             GetBookByIdUseCase(books),
             bookId
@@ -132,13 +132,14 @@ class AppContainer(
 
     /**
      * The save use case of the book form: the personal one for a null [listId]; otherwise that
-     * list's, which saves read books only (want-to-read design D15, S10).
+     * list's, which saves read books only (want-to-read design D15, S10). [books] is the store of
+     * [listId], passed by a caller that already resolved it; the use case judges a future date by the
+     * container [clock], like the movie one.
      */
-    internal fun saveBookUseCaseFor(listId: String?): SaveBookUseCase = if (listId == null) {
-        SaveBookUseCase(bookRepository)
-    } else {
-        SaveBookUseCase(listBooks(listId), allowWishlist = false)
-    }
+    internal fun saveBookUseCaseFor(
+        listId: String?,
+        books: BookRepository = if (listId == null) bookRepository else listBooks(listId)
+    ): SaveBookUseCase = SaveBookUseCase(books, clock = clock, allowWishlist = listId == null)
 
     /**
      * The save use case of the movie form: the personal one for a null [listId]; otherwise that
