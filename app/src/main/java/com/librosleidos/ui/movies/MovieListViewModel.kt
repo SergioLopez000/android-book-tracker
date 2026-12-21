@@ -104,7 +104,9 @@ class MovieListViewModel(
     }
 
     private fun observeList(current: LibraryQuery): Flow<MovieListUiState> =
-        observeLibrary(current) { sort, minRating, range -> getMovies(sort, minRating, range) }
+        observeLibrary(current) { sort, minRating, range, status ->
+            getMovies(sort, minRating, range, status)
+        }
             .map { page ->
                 MovieListUiState(
                     movies = page.items,

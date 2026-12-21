@@ -27,6 +27,10 @@ import com.librosleidos.ui.components.TopBarSearchSpec
  * activity's top bar through [searchHost] (the field reads the query
  * straight from the ViewModel's `searchState`), closes it on system Back while open, and closes and clears it
  * before [onBookClicked] navigates. Covered by [BookListRouteTest].
+ *
+ * want-to-read D10: the tabs report to `BookListViewModel.onTabSelected`, so
+ * the selected tab survives opening a book and Back. "Mark as read" is not
+ * wired yet (it navigates to the finish flow in a later slice).
  */
 @Composable
 fun BookListRoute(
@@ -71,6 +75,7 @@ fun BookListRoute(
         onDeleteConfirmed = viewModel::onDeleteConfirmed,
         onDeleteCancelled = viewModel::onDeleteCancelled,
         onDateRangeSelected = viewModel::onDateRangeSelected,
+        onTabSelected = viewModel::onTabSelected,
         onAddRequested = onAddRequested,
         onBookClicked = { id ->
             viewModel.onSearchClosed()

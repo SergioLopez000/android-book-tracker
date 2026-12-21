@@ -2,6 +2,7 @@ package com.librosleidos.ui.library
 
 import com.librosleidos.domain.model.BookSort
 import com.librosleidos.domain.model.DateRangeFilter
+import com.librosleidos.domain.model.EntryStatus
 import com.librosleidos.domain.model.MinRatingFilter
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
@@ -21,7 +22,8 @@ class ObserveLibraryTest {
     private data class Call(
         val sort: BookSort,
         val min: MinRatingFilter,
-        val range: DateRangeFilter
+        val range: DateRangeFilter,
+        val status: EntryStatus = EntryStatus.FINISHED
     )
 
     private val calls = mutableListOf<Call>()
@@ -29,9 +31,10 @@ class ObserveLibraryTest {
     private fun source(
         sort: BookSort,
         min: MinRatingFilter,
-        range: DateRangeFilter
+        range: DateRangeFilter,
+        status: EntryStatus
     ): Flow<List<String>> {
-        calls += Call(sort, min, range)
+        calls += Call(sort, min, range, status)
         return flowOf(if (min == MinRatingFilter.ALL) listOf("a", "b", "c") else listOf("a"))
     }
 
@@ -75,9 +78,48 @@ class ObserveLibraryTest {
             LibraryQuery(
                 BookSort.DATE_FINISHED_DESC,
                 MinRatingFilter.ALL,
-                DateRangeFilter.ALL_TIME
+                DateRangeFilter.ALL_TIME,
+                EntryStatus.FINISHED
             ),
             LibraryQuery()
         )
+    }
+
+    /** want-to-read D10: the wishlist ignores sort filters but the query keeps them. */
+    @Test
+    fun wishlist_observesOnceWithAllAndAllTime_andKeepsTheSelectionsInTheQuery() = runTest {
+        val query = LibraryQuery(
+            sort = BookSort.RATING_DESC,
+            minRating = MinRatingFilter.EIGHT_PLUS,
+            dateRange = DateRangeFilter.LAST_YEAR,
+            status = EntryStatus.WISHLIST
+        )
+
+        val page = observeLibrary(query, ::source).first()
+
+        assertEquals(LibraryPage(items = listOf("a", "b", "c"), totalCount = 3), page)
+        assertEquals(
+            listOf(
+                Call(
+                    BookSort.RATING_DESC,
+                    MinRatingFilter.ALL,
+                    DateRangeFilter.ALL_TIME,
+                    EntryStatus.WISHLIST
+                )
+            ),
+            calls
+        )
+        assertEquals(MinRatingFilter.EIGHT_PLUS, query.minRating)
+        assertEquals(DateRangeFilter.LAST_YEAR, query.dateRange)
+    }
+
+    @Test
+    fun finished_withAMinimum_passesTheFinishedStatusToBothObservations() = runTest {
+        val query = LibraryQuery(minRating = MinRatingFilter.FIVE_PLUS)
+
+        observeLibrary(query, ::source).first()
+
+        assertEquals(setOf(EntryStatus.FINISHED), calls.map { it.status }.toSet())
+        assertEquals(2, calls.size)
     }
 }

@@ -2,6 +2,7 @@ package com.librosleidos.ui.list
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -18,6 +19,7 @@ import androidx.compose.ui.unit.dp
 import com.librosleidos.domain.model.Book
 import com.librosleidos.domain.model.BookSort
 import com.librosleidos.domain.model.DateRangeFilter
+import com.librosleidos.domain.model.EntryStatus
 import com.librosleidos.domain.model.MinRatingFilter
 import com.librosleidos.ui.components.BookCoverImage
 import com.librosleidos.ui.components.RatingBadge
@@ -25,6 +27,8 @@ import com.librosleidos.ui.e2eRoot
 import com.librosleidos.ui.library.CountLine
 import com.librosleidos.ui.library.DateRangeRow
 import com.librosleidos.ui.library.LibraryCopy
+import com.librosleidos.ui.library.LibraryTabLabels
+import com.librosleidos.ui.library.LibraryTabs
 import com.librosleidos.ui.library.LibraryTags
 import com.librosleidos.ui.library.MinRatingChips
 import com.librosleidos.ui.library.SortChips
@@ -59,6 +63,13 @@ import com.librosleidos.ui.library.libraryBody
  *
  * Movies-section D14: the controls, count line and messages are the shared
  * `ui/library` ones, fed the book copy and the `book_list` tags.
+ *
+ * want-to-read D10, D13: "Read" / "Want to read" tabs are fixed above the
+ * list and report [onTabSelected]; the Read tab is unchanged. The Want to
+ * read tab keeps "Add book" and the count line, hides the date-range, sort
+ * and minimum-rating controls (their selections stay in [state] for Read),
+ * and its rows show cover, title, author, "Mark as read" ([onMarkFinished])
+ * and "Remove", with no badge and no date.
  */
 @Composable
 fun BookListScreen(
@@ -71,62 +82,75 @@ fun BookListScreen(
     modifier: Modifier = Modifier,
     onDateRangeSelected: (DateRangeFilter) -> Unit = {},
     onAddRequested: () -> Unit = {},
-    onBookClicked: (String) -> Unit = {}
+    onBookClicked: (String) -> Unit = {},
+    onTabSelected: (EntryStatus) -> Unit = {},
+    onMarkFinished: (String) -> Unit = {}
 ) {
-    LazyColumn(modifier = modifier.fillMaxSize().testTag(BookListTags.LIST)) {
-        item(key = "library_header") {
-            Column {
-                TextButton(
-                    onClick = onAddRequested,
-                    modifier = Modifier.testTag(BookListTags.ADD_BUTTON)
-                ) { Text("Add book") }
+    val isWishlist = state.status == EntryStatus.WISHLIST
+    // The wishlist has no rating: the Read tab's minimum must not pick its messages.
+    val minRating = if (isWishlist) MinRatingFilter.ALL else state.minRating
+    val copy = if (isWishlist) WishlistLibraryCopy else BookLibraryCopy
+    Column(modifier = modifier.fillMaxSize()) {
+        LibraryTabs(
+            selected = state.status,
+            onSelected = onTabSelected,
+            labels = BookTabLabels,
+            tags = BookLibraryTags
+        )
+        LazyColumn(modifier = Modifier.weight(1f).testTag(BookListTags.LIST)) {
+            item(key = "library_header") {
+                Column {
+                    TextButton(
+                        onClick = onAddRequested,
+                        modifier = Modifier.testTag(BookListTags.ADD_BUTTON)
+                    ) { Text("Add book") }
 
-                DateRangeRow(
-                    selected = state.dateRange,
-                    onSelected = onDateRangeSelected,
-                    copy = BookLibraryCopy,
-                    tags = BookLibraryTags
-                )
+                    if (!isWishlist) {
+                        ReadControls(
+                            state = state,
+                            onDateRangeSelected = onDateRangeSelected,
+                            onSortSelected = onSortSelected,
+                            onMinRatingSelected = onMinRatingSelected
+                        )
+                    }
 
-                SortChips(
-                    selected = state.sort,
-                    onSelected = onSortSelected,
-                    tags = BookLibraryTags
-                )
-
-                MinRatingChips(
-                    selected = state.minRating,
-                    onSelected = onMinRatingSelected,
-                    tags = BookLibraryTags
-                )
-
-                if (!state.isLoading) {
-                    CountLine(
-                        shown = state.books.size,
-                        total = state.totalCount,
-                        minRating = state.minRating,
-                        isSearchActive = state.isSearchActive,
-                        copy = BookLibraryCopy,
-                        tags = BookLibraryTags
-                    )
+                    if (!state.isLoading) {
+                        CountLine(
+                            shown = state.books.size,
+                            total = state.totalCount,
+                            minRating = minRating,
+                            isSearchActive = state.isSearchActive,
+                            copy = copy,
+                            tags = BookLibraryTags
+                        )
+                    }
                 }
             }
-        }
 
-        libraryBody(
-            isLoading = state.isLoading,
-            isEmpty = state.isEmpty,
-            isSearchActive = state.isSearchActive,
-            minRating = state.minRating,
-            copy = BookLibraryCopy,
-            tags = BookLibraryTags
-        ) {
-            items(items = state.books, key = { it.id }) { book ->
-                BookListItem(
-                    book = book,
-                    onRemoveRequested = onDeleteRequested,
-                    onClicked = onBookClicked
-                )
+            libraryBody(
+                isLoading = state.isLoading,
+                isEmpty = state.isEmpty,
+                isSearchActive = state.isSearchActive,
+                minRating = minRating,
+                copy = copy,
+                tags = BookLibraryTags
+            ) {
+                items(items = state.books, key = { it.id }) { book ->
+                    if (isWishlist) {
+                        WishlistBookItem(
+                            book = book,
+                            onMarkFinished = onMarkFinished,
+                            onRemoveRequested = onDeleteRequested,
+                            onClicked = onBookClicked
+                        )
+                    } else {
+                        BookListItem(
+                            book = book,
+                            onRemoveRequested = onDeleteRequested,
+                            onClicked = onBookClicked
+                        )
+                    }
+                }
             }
         }
     }
@@ -169,8 +193,82 @@ private val BookLibraryCopy = LibraryCopy(
     searchEmpty = "No books match your search."
 )
 
+/** The Want to read tab's texts: only the empty message differs (want-to-read D13). */
+private val WishlistLibraryCopy = BookLibraryCopy.copy(
+    emptyLibrary = "Nothing in Want to read yet. Add a book you plan to read."
+)
+
+/** The book tab labels confirmed by the user (S14). */
+private val BookTabLabels = LibraryTabLabels(finished = "Read", wishlist = "Want to read")
+
 /** Builds exactly the [BookListTags] values. */
 private val BookLibraryTags = LibraryTags("book_list")
+
+/** The Read tab's date-range, sort and minimum-rating controls, unchanged. */
+@Composable
+private fun ReadControls(
+    state: BookListUiState,
+    onDateRangeSelected: (DateRangeFilter) -> Unit,
+    onSortSelected: (BookSort) -> Unit,
+    onMinRatingSelected: (MinRatingFilter) -> Unit
+) {
+    DateRangeRow(
+        selected = state.dateRange,
+        onSelected = onDateRangeSelected,
+        copy = BookLibraryCopy,
+        tags = BookLibraryTags
+    )
+
+    SortChips(
+        selected = state.sort,
+        onSelected = onSortSelected,
+        tags = BookLibraryTags
+    )
+
+    MinRatingChips(
+        selected = state.minRating,
+        onSelected = onMinRatingSelected,
+        tags = BookLibraryTags
+    )
+}
+
+/**
+ * A Want to read row (want-to-read D13): cover, title, author, "Mark as read"
+ * and "Remove"; no rating badge and no date (the date added only orders).
+ */
+@Composable
+private fun WishlistBookItem(
+    book: Book,
+    onMarkFinished: (String) -> Unit,
+    onRemoveRequested: (String) -> Unit,
+    onClicked: (String) -> Unit
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag(BookListTags.item(book.id))
+            .clickable { onClicked(book.id) }
+            .padding(16.dp)
+    ) {
+        BookCoverImage(
+            coverUrl = book.coverUrl,
+            contentDescription = "${book.title} cover",
+            modifier = Modifier.size(64.dp)
+        )
+        Text(text = book.title)
+        Text(text = book.author)
+        Row {
+            TextButton(
+                onClick = { onMarkFinished(book.id) },
+                modifier = Modifier.testTag(BookListTags.markFinishedButton(book.id))
+            ) { Text("Mark as read") }
+            TextButton(
+                onClick = { onRemoveRequested(book.id) },
+                modifier = Modifier.testTag(BookListTags.removeButton(book.id))
+            ) { Text("Remove") }
+        }
+    }
+}
 
 @Composable
 private fun BookListItem(
