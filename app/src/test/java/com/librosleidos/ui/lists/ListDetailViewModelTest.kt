@@ -107,6 +107,11 @@ class ListDetailViewModelTest {
         assertEquals(listOf(dune), vm.uiState.value.personalEntries)
     }
 
+    /**
+     * The empty [ListDetailUiState.personalEntries] is the state that makes the picker show
+     * "You have no books to copy."; the message itself is asserted on screen in
+     * [ListDetailRouteTest] (2b review R2-001/R3-001).
+     */
     @Test
     fun `only wishlist books leave the copy picker empty`() = runTest {
         personalBooks.delete("b1")
@@ -117,7 +122,22 @@ class ListDetailViewModelTest {
 
         assertTrue(vm.uiState.value.showCopyPicker)
         assertEquals(emptyList<Book>(), vm.uiState.value.personalEntries)
-        assertEquals("You have no books to copy.", BookListDetailCopy.nothingToCopy)
+    }
+
+    /** want-to-read task 3.4 (design D15, S10): a stale or forged wishlist id copies nothing. */
+    @Test
+    fun `copying the id of a wishlist book copies nothing`() = runTest {
+        personalBooks.save(kindred)
+        val vm = viewModel()
+        vm.onCopyRequested()
+
+        vm.onCopyEntry("w1")
+
+        assertEquals(0, listBooks.saveCount)
+        assertEquals(null, listBooks.findById("w1"))
+        assertFalse(vm.uiState.value.showCopyPicker)
+        assertEquals(null, vm.uiState.value.message)
+        assertEquals(kindred, personalBooks.findById("w1"))
     }
 
     @Test

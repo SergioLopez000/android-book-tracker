@@ -123,11 +123,31 @@ class AppContainer(
     ): ViewModelProvider.Factory = viewModelFactory {
         val books = if (listId == null) bookRepository else listBooks(listId)
         BookEditViewModel(
-            SaveBookUseCase(books),
+            saveBookUseCaseFor(listId),
             searchBookMetadataUseCase,
             GetBookByIdUseCase(books),
             bookId
         )
+    }
+
+    /**
+     * The save use case of the book form: the personal one for a null [listId]; otherwise that
+     * list's, which saves read books only (want-to-read design D15, S10).
+     */
+    internal fun saveBookUseCaseFor(listId: String?): SaveBookUseCase = if (listId == null) {
+        SaveBookUseCase(bookRepository)
+    } else {
+        SaveBookUseCase(listBooks(listId), allowWishlist = false)
+    }
+
+    /**
+     * The save use case of the movie form: the personal one for a null [listId]; otherwise that
+     * list's, which saves watched movies only (want-to-read design D15, S10).
+     */
+    internal fun saveMovieUseCaseFor(listId: String?): SaveMovieUseCase = if (listId == null) {
+        saveMovieUseCase
+    } else {
+        SaveMovieUseCase(listMovies(listId), clock = clock, allowWishlist = false)
     }
 
     /** Statistics of the personal books (reading-stats D7); no filter applies. */
@@ -163,7 +183,7 @@ class AppContainer(
         } else {
             val movies = listMovies(listId)
             MovieEditViewModel(
-                SaveMovieUseCase(movies, clock = clock),
+                saveMovieUseCaseFor(listId),
                 GetEntryByIdUseCase(movies),
                 clock,
                 movieId,

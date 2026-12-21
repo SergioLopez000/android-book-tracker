@@ -43,4 +43,4 @@ sealed interface SearchState {
 }
 
 /** Which entry-form field a [SaveBookRejection][com.librosleidos.domain.usecase.SaveBookRejection] maps to. */
-enum class BookEditField { TITLE, RATING, DATE_FINISHED }
+enum class BookEditField { TITLE, RATING, DATE_FINISHED, STATUS }

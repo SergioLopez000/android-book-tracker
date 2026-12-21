@@ -28,6 +28,8 @@ class FakeBookRepository(seed: List<Book> = emptyList()) : BookRepository {
         private set
     var lastDeletedId: String? = null
         private set
+    var saveCount: Int = 0
+        private set
 
     override fun observe(
         sort: BookSort,
@@ -47,6 +49,7 @@ class FakeBookRepository(seed: List<Book> = emptyList()) : BookRepository {
     override suspend fun findById(id: String): Book? = books.value.find { it.id == id }
 
     override suspend fun save(entry: Book) {
+        saveCount++
         books.value = books.value.filter { it.id != entry.id } + entry
     }
 

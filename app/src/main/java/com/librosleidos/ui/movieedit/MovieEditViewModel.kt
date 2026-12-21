@@ -169,25 +169,13 @@ class MovieEditViewModel(
                 is SaveMovieOutcome.Rejected -> _uiState.update {
                     it.copy(
                         isSaving = false,
-                        fieldErrors = mapOf(fieldFor(outcome.reason) to messageFor(outcome.reason))
+                        fieldErrors = mapOf(
+                            movieEditFieldError(outcome.reason, LocalDate.now(clock).year)
+                        )
                     )
                 }
             }
         }
-    }
-
-    private fun fieldFor(reason: SaveMovieRejection): MovieEditField = when (reason) {
-        SaveMovieRejection.BLANK_TITLE -> MovieEditField.TITLE
-        SaveMovieRejection.INVALID_YEAR -> MovieEditField.YEAR
-        SaveMovieRejection.INVALID_RATING -> MovieEditField.RATING
-        SaveMovieRejection.FUTURE_DATE_WATCHED -> MovieEditField.DATE_WATCHED
-    }
-
-    private fun messageFor(reason: SaveMovieRejection): String = when (reason) {
-        SaveMovieRejection.BLANK_TITLE -> "Title is required."
-        SaveMovieRejection.INVALID_YEAR -> yearMessage(LocalDate.now(clock).year)
-        SaveMovieRejection.INVALID_RATING -> "Rating must be a whole number from 1 to 10."
-        SaveMovieRejection.FUTURE_DATE_WATCHED -> "Date watched cannot be in the future."
     }
 
     private companion object {
@@ -206,6 +194,31 @@ private fun MovieEditUiState.toRequest() = SaveMovieRequest(
     dateWatched = dateWatched,
     posterUrl = posterUrl
 )
+
+/** The form field and message of a save rejection (want-to-read design D13). */
+internal fun movieEditFieldError(
+    reason: SaveMovieRejection,
+    currentYear: Int
+): Pair<MovieEditField, String> = when (reason) {
+    SaveMovieRejection.BLANK_TITLE -> MovieEditField.TITLE to "Title is required."
+
+    SaveMovieRejection.INVALID_YEAR -> MovieEditField.YEAR to yearMessage(currentYear)
+
+    SaveMovieRejection.INVALID_RATING ->
+        MovieEditField.RATING to "Rating must be a whole number from 1 to 10."
+
+    SaveMovieRejection.FUTURE_DATE_WATCHED ->
+        MovieEditField.DATE_WATCHED to "Date watched cannot be in the future."
+
+    SaveMovieRejection.MISSING_DATE_WATCHED ->
+        MovieEditField.DATE_WATCHED to "Date watched is required."
+
+    SaveMovieRejection.WISHLIST_HAS_FINISHED_FIELDS ->
+        MovieEditField.STATUS to "Want to watch items cannot have a date, rating or comment."
+
+    SaveMovieRejection.WISHLIST_NOT_ALLOWED ->
+        MovieEditField.STATUS to "Lists only hold watched movies."
+}
 
 private fun yearMessage(currentYear: Int): String =
     "Year must be a whole number from ${SaveMovieUseCase.MIN_YEAR} to $currentYear."

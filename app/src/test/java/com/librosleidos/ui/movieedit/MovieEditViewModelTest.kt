@@ -5,6 +5,7 @@ import com.librosleidos.domain.model.Movie
 import com.librosleidos.domain.model.Rating
 import com.librosleidos.domain.usecase.FakeMovieRepository
 import com.librosleidos.domain.usecase.GetEntryByIdUseCase
+import com.librosleidos.domain.usecase.SaveMovieRejection
 import com.librosleidos.domain.usecase.SaveMovieUseCase
 import com.librosleidos.ui.MainDispatcherRule
 import java.time.Clock
@@ -288,7 +289,8 @@ class MovieEditViewModelTest {
                 "movie_edit_error_title",
                 "movie_edit_error_year",
                 "movie_edit_error_rating",
-                "movie_edit_error_date_watched"
+                "movie_edit_error_date_watched",
+                "movie_edit_error_status"
             ),
             MovieEditField.entries.map(MovieEditTags::error)
         )
@@ -342,5 +344,32 @@ class MovieEditViewModelTest {
     fun `poster tags match the movie entry spec`() {
         assertEquals("movie_edit_poster", MovieEditTags.POSTER)
         assertEquals("movie_edit_poster_clear_button", MovieEditTags.POSTER_CLEAR_BUTTON)
+    }
+
+    /** want-to-read task 3.4 (design D13): each save rejection maps to its field and message. */
+    @Test
+    fun `each save rejection maps to its field and message`() {
+        val wishlistMessage = "Want to watch items cannot have a date, rating or comment."
+        val expected = mapOf(
+            SaveMovieRejection.BLANK_TITLE to (MovieEditField.TITLE to "Title is required."),
+            SaveMovieRejection.INVALID_YEAR to
+                (MovieEditField.YEAR to "Year must be a whole number from 1888 to 2026."),
+            SaveMovieRejection.INVALID_RATING to
+                (MovieEditField.RATING to "Rating must be a whole number from 1 to 10."),
+            SaveMovieRejection.FUTURE_DATE_WATCHED to
+                (MovieEditField.DATE_WATCHED to "Date watched cannot be in the future."),
+            SaveMovieRejection.MISSING_DATE_WATCHED to
+                (MovieEditField.DATE_WATCHED to "Date watched is required."),
+            SaveMovieRejection.WISHLIST_HAS_FINISHED_FIELDS to
+                (MovieEditField.STATUS to wishlistMessage),
+            SaveMovieRejection.WISHLIST_NOT_ALLOWED to
+                (MovieEditField.STATUS to "Lists only hold watched movies.")
+        )
+
+        assertEquals(SaveMovieRejection.entries.toSet(), expected.keys)
+        expected.forEach { (reason, fieldError) ->
+            assertEquals(fieldError, movieEditFieldError(reason, currentYear = 2026))
+        }
+        assertEquals("movie_edit_error_status", MovieEditTags.error(MovieEditField.STATUS))
     }
 }

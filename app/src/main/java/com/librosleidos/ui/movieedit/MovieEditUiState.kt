@@ -28,7 +28,7 @@ data class MovieEditUiState(
 )
 
 /** Which movie-form field a [SaveMovieRejection][com.librosleidos.domain.usecase.SaveMovieRejection] maps to. */
-enum class MovieEditField { TITLE, YEAR, RATING, DATE_WATCHED }
+enum class MovieEditField { TITLE, YEAR, RATING, DATE_WATCHED, STATUS }
 
 /** Title lookup state (movie-entry "Movie Metadata Lookup"); an empty [Results] is "No matches". */
 sealed interface MovieSearchState {
