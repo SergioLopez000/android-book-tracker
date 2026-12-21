@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.librosleidos.data.firebase.NeedsConnectionException
 import com.librosleidos.domain.model.BookSort
+import com.librosleidos.domain.model.EntryStatus
 import com.librosleidos.domain.model.LoggedEntry
 import com.librosleidos.domain.model.Member
 import com.librosleidos.domain.model.searchEntries
@@ -108,8 +109,11 @@ class ListDetailViewModel<T : LoggedEntry>(
 
     fun onCopyDismissed() = _uiState.update { it.copy(showCopyPicker = false) }
 
+    /** Copies only a finished entry: a stale or wishlist id copies nothing (want-to-read D15, S10). */
     fun onCopyEntry(entryId: String) = guarded {
-        personalEntries.findById(entryId)?.let { listEntries.save(it) }
+        personalEntries.findById(entryId)
+            ?.takeIf { it.status == EntryStatus.FINISHED }
+            ?.let { listEntries.save(it) }
         _uiState.update { it.copy(showCopyPicker = false) }
     }
 

@@ -154,22 +154,31 @@ class BookEditViewModel(
                 is SaveBookOutcome.Rejected -> _uiState.update {
                     it.copy(
                         isSaving = false,
-                        fieldErrors = mapOf(fieldFor(outcome.reason) to messageFor(outcome.reason))
+                        fieldErrors = mapOf(bookEditFieldError(outcome.reason))
                     )
                 }
             }
         }
     }
-
-    private fun fieldFor(reason: SaveBookRejection): BookEditField = when (reason) {
-        SaveBookRejection.BLANK_TITLE -> BookEditField.TITLE
-        SaveBookRejection.INVALID_RATING -> BookEditField.RATING
-        SaveBookRejection.FUTURE_DATE_FINISHED -> BookEditField.DATE_FINISHED
-    }
-
-    private fun messageFor(reason: SaveBookRejection): String = when (reason) {
-        SaveBookRejection.BLANK_TITLE -> "Title is required."
-        SaveBookRejection.INVALID_RATING -> "Rating must be a whole number from 1 to 10."
-        SaveBookRejection.FUTURE_DATE_FINISHED -> "Date finished cannot be in the future."
-    }
 }
+
+/** The form field and message of a save rejection (want-to-read design D13). */
+internal fun bookEditFieldError(reason: SaveBookRejection): Pair<BookEditField, String> =
+    when (reason) {
+        SaveBookRejection.BLANK_TITLE -> BookEditField.TITLE to "Title is required."
+
+        SaveBookRejection.INVALID_RATING ->
+            BookEditField.RATING to "Rating must be a whole number from 1 to 10."
+
+        SaveBookRejection.FUTURE_DATE_FINISHED ->
+            BookEditField.DATE_FINISHED to "Date finished cannot be in the future."
+
+        SaveBookRejection.MISSING_DATE_FINISHED ->
+            BookEditField.DATE_FINISHED to "Date finished is required."
+
+        SaveBookRejection.WISHLIST_HAS_FINISHED_FIELDS ->
+            BookEditField.STATUS to "Want to read items cannot have a date, rating or comment."
+
+        SaveBookRejection.WISHLIST_NOT_ALLOWED ->
+            BookEditField.STATUS to "Lists only hold read books."
+    }

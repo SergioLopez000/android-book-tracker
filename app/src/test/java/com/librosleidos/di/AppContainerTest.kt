@@ -16,10 +16,17 @@ import com.librosleidos.data.remote.CallableMovieMetadataSource
 import com.librosleidos.data.remote.OpenLibraryMetadataSource
 import com.librosleidos.domain.model.Book
 import com.librosleidos.domain.model.BookSort
+import com.librosleidos.domain.model.EntryStatus
 import com.librosleidos.domain.model.LoggedEntry
 import com.librosleidos.domain.model.Movie
 import com.librosleidos.domain.port.BookMetadataSource
 import com.librosleidos.domain.port.EntryRepository
+import com.librosleidos.domain.usecase.SaveBookOutcome
+import com.librosleidos.domain.usecase.SaveBookRejection
+import com.librosleidos.domain.usecase.SaveBookRequest
+import com.librosleidos.domain.usecase.SaveMovieOutcome
+import com.librosleidos.domain.usecase.SaveMovieRejection
+import com.librosleidos.domain.usecase.SaveMovieRequest
 import com.librosleidos.e2e.InMemoryBookRepository
 import com.librosleidos.e2e.InMemoryEntryRepository
 import com.librosleidos.e2e.InMemorySharedListRepository
@@ -94,8 +101,61 @@ class AppContainerTest {
         assertTrue(container.bookRepository is InMemoryBookRepository)
     }
 
-    private suspend fun <T : LoggedEntry> EntryRepository<T>.all() =
-        observe(BookSort.DATE_FINISHED_DESC, null, null).first()
+    private suspend fun <T : LoggedEntry> EntryRepository<T>.all(
+        status: EntryStatus = EntryStatus.FINISHED
+    ) = observe(BookSort.DATE_FINISHED_DESC, null, null, status).first()
+
+    private val kindredRequest = SaveBookRequest(
+        title = "Kindred",
+        author = "Octavia E. Butler",
+        rating = null,
+        dateFinished = null,
+        status = EntryStatus.WISHLIST
+    )
+    private val pastLivesRequest =
+        SaveMovieRequest(title = "Past Lives", dateWatched = null, status = EntryStatus.WISHLIST)
+
+    /** want-to-read task 3.4 (design D15, S10): the list edit forms save finished entries only. */
+    @Test
+    fun `the list edit save use cases reject the wishlist and store nothing in the list`() =
+        runTest {
+            val services = E2eApp().cloudServices()
+            val container = AppContainer(services)
+
+            assertEquals(
+                SaveBookOutcome.Rejected(SaveBookRejection.WISHLIST_NOT_ALLOWED),
+                container.saveBookUseCaseFor(listId = "l1")(kindredRequest)
+            )
+            assertEquals(
+                SaveMovieOutcome.Rejected(SaveMovieRejection.WISHLIST_NOT_ALLOWED),
+                container.saveMovieUseCaseFor(listId = "l1")(pastLivesRequest)
+            )
+            for (status in EntryStatus.entries) {
+                assertEquals(emptyList<Book>(), services.listBooks("l1").all(status))
+                assertEquals(emptyList<Movie>(), services.listMovies("l1").all(status))
+                assertEquals(emptyList<Book>(), container.bookRepository.all(status))
+                assertEquals(emptyList<Movie>(), container.movieRepository.all(status))
+            }
+        }
+
+    @Test
+    fun `the personal edit save use cases accept the wishlist`() = runTest {
+        val container = AppContainer(E2eApp().cloudServices())
+
+        val book = container.saveBookUseCaseFor(listId = null)(kindredRequest)
+        val movie = container.saveMovieUseCaseFor(listId = null)(pastLivesRequest)
+
+        assertTrue(book is SaveBookOutcome.Saved)
+        assertTrue(movie is SaveMovieOutcome.Saved)
+        assertEquals(
+            listOf("Kindred"),
+            container.bookRepository.all(EntryStatus.WISHLIST).map { it.title }
+        )
+        assertEquals(
+            listOf("Past Lives"),
+            container.movieRepository.all(EntryStatus.WISHLIST).map { it.title }
+        )
+    }
 
     @Test
     fun `the default container stores movies in Firestore, scoped to the signed in user`() {

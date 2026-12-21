@@ -8,6 +8,7 @@ import com.librosleidos.domain.model.Rating
 import com.librosleidos.domain.port.BookMetadataSource
 import com.librosleidos.domain.usecase.FakeBookRepository
 import com.librosleidos.domain.usecase.GetBookByIdUseCase
+import com.librosleidos.domain.usecase.SaveBookRejection
 import com.librosleidos.domain.usecase.SaveBookUseCase
 import com.librosleidos.domain.usecase.SearchBookMetadataUseCase
 import com.librosleidos.ui.MainDispatcherRule
@@ -304,5 +305,27 @@ class BookEditViewModelTest {
 
         val id = vm.uiState.value.id!!
         assertEquals("Dune", listBooks.findById(id)?.title)
+    }
+
+    /** want-to-read task 3.4 (design D13): every save rejection maps to its field and exact message. */
+    @Test
+    fun `each save rejection maps to its field and message`() {
+        val expected = mapOf(
+            SaveBookRejection.BLANK_TITLE to (BookEditField.TITLE to "Title is required."),
+            SaveBookRejection.INVALID_RATING to
+                (BookEditField.RATING to "Rating must be a whole number from 1 to 10."),
+            SaveBookRejection.FUTURE_DATE_FINISHED to
+                (BookEditField.DATE_FINISHED to "Date finished cannot be in the future."),
+            SaveBookRejection.MISSING_DATE_FINISHED to
+                (BookEditField.DATE_FINISHED to "Date finished is required."),
+            SaveBookRejection.WISHLIST_HAS_FINISHED_FIELDS to
+                (BookEditField.STATUS to "Want to read items cannot have a date, rating or comment."),
+            SaveBookRejection.WISHLIST_NOT_ALLOWED to
+                (BookEditField.STATUS to "Lists only hold read books.")
+        )
+
+        assertEquals(SaveBookRejection.entries.toSet(), expected.keys)
+        expected.forEach { (reason, fieldError) -> assertEquals(fieldError, bookEditFieldError(reason)) }
+        assertEquals("book_edit_error_status", BookEditTags.error(BookEditField.STATUS))
     }
 }

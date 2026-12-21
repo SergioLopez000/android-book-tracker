@@ -107,11 +107,11 @@ Files: `A/domain/usecase/{SaveBookUseCase,SaveMovieUseCase}.kt`, `A/ui/lists/Lis
 
 Risk: 3 (save request and rejection contract), 2 (app-side enforcement of the S2/S4 security criterion before the database).
 
-- [ ] 3.1 RED: `SaveBookUseCase` with a fixed clock: WISHLIST with rating 7 / a date / review "Great" → `WISHLIST_HAS_FINISHED_FIELDS`, nothing persisted (fake repository unchanged); WISHLIST with title only → saved with status WISHLIST, no date, no rating, review "" and the request's `addedAt` (null stays null; a given `Instant` is kept); FINISHED with an `addedAt` in the request → saved with `addedAt` null; FINISHED without date → `MISSING_DATE_FINISHED`; order: blank title first, then status rules, then rating, then date; `allowWishlist = false` + WISHLIST → `WISHLIST_NOT_ALLOWED`; PRESERVE: every existing case passes with the defaults. Spec: BE "Book Status", SBL "Only Finished Entries in Lists"; D5.
-- [ ] 3.2 GREEN: `SaveBookRequest.status` and `addedAt`, nullable `dateFinished`, rejections, `addedAt` normalization, optional `clock`.
-- [ ] 3.3 RED/GREEN: the same for `SaveMovieUseCase` (`MISSING_DATE_WATCHED`; year still validated on a wishlist movie; poster and `addedAt` kept on the wishlist). Spec: ME "Movie Status".
-- [ ] 3.4 RED/GREEN: `onCopyEntry` with the id of a wishlist entry copies nothing; the list book/movie edit factories build use cases that reject WISHLIST (`AppContainerTest`). The ViewModels map the new rejections to the D13 messages under `*_edit_error_status` / the date field. Spec: SBL "Only Finished Entries in Lists"; D15.
-- [ ] 3.5 Commit `feat(domain): validate the entry status on save`. Rollback boundary: revert this PR (pure logic; no stored data change).
+- [x] 3.1 RED: `SaveBookUseCase` with a fixed clock: WISHLIST with rating 7 / a date / review "Great" → `WISHLIST_HAS_FINISHED_FIELDS`, nothing persisted (fake repository unchanged); WISHLIST with title only → saved with status WISHLIST, no date, no rating, review "" and the request's `addedAt` (null stays null; a given `Instant` is kept); FINISHED with an `addedAt` in the request → saved with `addedAt` null; FINISHED without date → `MISSING_DATE_FINISHED`; order: blank title first, then status rules, then rating, then date; `allowWishlist = false` + WISHLIST → `WISHLIST_NOT_ALLOWED`; PRESERVE: every existing case passes with the defaults. Spec: BE "Book Status", SBL "Only Finished Entries in Lists"; D5.
+- [x] 3.2 GREEN: `SaveBookRequest.status` and `addedAt`, nullable `dateFinished`, rejections, `addedAt` normalization, optional `clock`.
+- [x] 3.3 RED/GREEN: the same for `SaveMovieUseCase` (`MISSING_DATE_WATCHED`; year still validated on a wishlist movie; poster and `addedAt` kept on the wishlist). Spec: ME "Movie Status".
+- [x] 3.4 RED/GREEN: `onCopyEntry` with the id of a wishlist entry copies nothing; the list book/movie edit factories build use cases that reject WISHLIST (`AppContainerTest`). The ViewModels map the new rejections to the D13 messages under `*_edit_error_status` / the date field. Spec: SBL "Only Finished Entries in Lists"; D15.
+- [x] 3.5 Commit `feat(domain): validate the entry status on save`. Rollback boundary: revert this PR (pure logic; no stored data change).
 
 ## Slice 4a (PR4a): Stored status and date added, books (~300 lines)
 

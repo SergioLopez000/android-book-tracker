@@ -5,10 +5,11 @@ package com.librosleidos.domain.model
  * book-entry "Validate 1–10 Rating"). Fractions are not representable.
  *
  * Validated at construction so an invalid `Rating` can never exist once
- * constructed — callers that accept raw, possibly-invalid input
- * (e.g. [com.librosleidos.domain.usecase.SaveBookUseCase]) must catch the
- * thrown [IllegalArgumentException] and turn it into a domain-level
- * validation result themselves. A book without a rating has no `Rating`
+ * constructed: an out-of-range value throws [IllegalArgumentException].
+ * Callers that accept raw, possibly-invalid input (e.g.
+ * [com.librosleidos.domain.usecase.SaveBookUseCase]) check the value
+ * against [MIN]..[MAX] first and turn it into a domain-level rejection, so
+ * they never build an invalid one. A book without a rating has no `Rating`
  * at all (`Book.rating == null`).
  */
 @JvmInline

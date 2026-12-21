@@ -1,8 +1,13 @@
 package com.librosleidos.domain.usecase
 
+import com.librosleidos.domain.model.Book
 import com.librosleidos.domain.model.BookSort
+import com.librosleidos.domain.model.EntryStatus
 import com.librosleidos.domain.model.Rating
+import java.time.Clock
+import java.time.Instant
 import java.time.LocalDate
+import java.time.ZoneOffset
 import java.util.UUID
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
@@ -170,5 +175,165 @@ class SaveBookUseCaseTest {
         val second = useCase(validRequest(dateFinished = today))
 
         assertTrue(second is SaveBookOutcome.Saved)
+    }
+
+    // want-to-read slice 3 (design D5; spec book-entry "Book Status", shared-book-lists "Only
+    // Finished Entries in Lists"). The clock is fixed in the past, so a future-date rejection
+    // below can only come from the injected clock, never from the system one.
+
+    private val fixedToday = LocalDate.of(2020, 1, 10)
+    private val clock =
+        Clock.fixed(fixedToday.atStartOfDay().toInstant(ZoneOffset.UTC), ZoneOffset.UTC)
+    private val statusUseCase =
+        SaveBookUseCase(repository, newId = { "generated-${++counter}" }, clock = clock)
+    private val listUseCase = SaveBookUseCase(
+        repository,
+        newId = { "generated-${++counter}" },
+        clock = clock,
+        allowWishlist = false
+    )
+    private val added = Instant.parse("2026-03-01T10:00:00.123456Z")
+
+    private fun wishlistRequest(
+        title: String = "Kindred",
+        rating: Int? = null,
+        review: String = "",
+        dateFinished: LocalDate? = null,
+        addedAt: Instant? = null
+    ) = SaveBookRequest(
+        title = title,
+        author = "Octavia E. Butler",
+        rating = rating,
+        review = review,
+        dateFinished = dateFinished,
+        status = EntryStatus.WISHLIST,
+        addedAt = addedAt
+    )
+
+    private fun rejected(reason: SaveBookRejection) = SaveBookOutcome.Rejected(reason)
+
+    private suspend fun assertNothingStored() {
+        assertEquals(0, repository.saveCount)
+        for (status in EntryStatus.entries) {
+            val stored = repository.observe(BookSort.DATE_FINISHED_DESC, null, null, status).first()
+            assertEquals(emptyList<Book>(), stored)
+        }
+    }
+
+    private fun kindred(review: String = "", addedAt: Instant? = null) = Book(
+        id = "generated-1",
+        title = "Kindred",
+        author = "Octavia E. Butler",
+        coverUrl = null,
+        rating = null,
+        review = review,
+        dateFinished = null,
+        status = EntryStatus.WISHLIST,
+        addedAt = addedAt
+    )
+
+    @Test
+    fun `a wishlist request with a rating, a date or a comment is rejected and stores nothing`() =
+        runTest {
+            val hasFields = rejected(SaveBookRejection.WISHLIST_HAS_FINISHED_FIELDS)
+
+            assertEquals(hasFields, statusUseCase(wishlistRequest(rating = 7)))
+            assertEquals(hasFields, statusUseCase(wishlistRequest(dateFinished = fixedToday)))
+            assertEquals(hasFields, statusUseCase(wishlistRequest(review = "Great")))
+            assertEquals(hasFields, statusUseCase(wishlistRequest(review = " Great ")))
+            assertNothingStored()
+        }
+
+    @Test
+    fun `a wishlist book is saved without date, rating or comment and unstamped`() = runTest {
+        val outcome = statusUseCase(wishlistRequest())
+
+        assertEquals(SaveBookOutcome.Saved("generated-1"), outcome)
+        assertEquals(kindred(), repository.findById("generated-1"))
+    }
+
+    @Test
+    fun `a wishlist edit keeps the date added of the request`() = runTest {
+        val outcome = statusUseCase(wishlistRequest(addedAt = added))
+
+        assertEquals(SaveBookOutcome.Saved("generated-1"), outcome)
+        assertEquals(kindred(addedAt = added), repository.findById("generated-1"))
+    }
+
+    /**
+     * Carry-over A1: D5 rejects only a non-blank comment, so a whitespace-only comment carries no
+     * comment and is normalized to "" (never reaching the `review.isEmpty()` invariant of [Book]).
+     */
+    @Test
+    fun `a whitespace-only comment on a wishlist book is saved as no comment`() = runTest {
+        val blank = statusUseCase(wishlistRequest(review = " "))
+        assertEquals(SaveBookOutcome.Saved("generated-1"), blank)
+        assertEquals(kindred(), repository.findById("generated-1"))
+
+        val tab = wishlistRequest(review = "\t").copy(id = "generated-1")
+        assertEquals(SaveBookOutcome.Saved("generated-1"), statusUseCase(tab))
+        assertEquals(kindred(), repository.findById("generated-1"))
+    }
+
+    @Test
+    fun `a finished request drops the date added it carries`() = runTest {
+        val request = validRequest(dateFinished = fixedToday).copy(addedAt = added)
+
+        assertEquals(SaveBookOutcome.Saved("generated-1"), statusUseCase(request))
+
+        val stored = repository.findById("generated-1")
+        assertEquals(EntryStatus.FINISHED, stored?.status)
+        assertNull(stored?.addedAt)
+        assertEquals(fixedToday, stored?.dateFinished)
+    }
+
+    @Test
+    fun `a finished request without a date is rejected and stores nothing`() = runTest {
+        val outcome = statusUseCase(validRequest().copy(dateFinished = null))
+
+        assertEquals(rejected(SaveBookRejection.MISSING_DATE_FINISHED), outcome)
+        assertNothingStored()
+    }
+
+    @Test
+    fun `the future date check uses the injected clock`() = runTest {
+        val tomorrow = validRequest(dateFinished = fixedToday.plusDays(1))
+
+        assertEquals(rejected(SaveBookRejection.FUTURE_DATE_FINISHED), statusUseCase(tomorrow))
+        assertNothingStored()
+    }
+
+    @Test
+    fun `a list use case rejects the wishlist and still saves finished books`() = runTest {
+        val wishlist = listUseCase(wishlistRequest())
+        assertEquals(rejected(SaveBookRejection.WISHLIST_NOT_ALLOWED), wishlist)
+        assertNothingStored()
+
+        val finished = listUseCase(validRequest(dateFinished = fixedToday))
+
+        assertEquals(SaveBookOutcome.Saved("generated-1"), finished)
+        assertEquals(EntryStatus.FINISHED, repository.findById("generated-1")?.status)
+    }
+
+    @Test
+    fun `rejections run title, then status rules, then rating, then date`() = runTest {
+        val everything = wishlistRequest(title = " ", rating = 0, review = "Great")
+
+        assertEquals(rejected(SaveBookRejection.BLANK_TITLE), listUseCase(everything))
+        assertEquals(
+            rejected(SaveBookRejection.WISHLIST_NOT_ALLOWED),
+            listUseCase(everything.copy(title = "Kindred"))
+        )
+        assertEquals(
+            rejected(SaveBookRejection.WISHLIST_HAS_FINISHED_FIELDS),
+            statusUseCase(everything.copy(title = "Kindred"))
+        )
+        val finishedNoDate = validRequest(rating = 11).copy(dateFinished = null)
+        assertEquals(rejected(SaveBookRejection.INVALID_RATING), statusUseCase(finishedNoDate))
+        assertEquals(
+            rejected(SaveBookRejection.MISSING_DATE_FINISHED),
+            statusUseCase(finishedNoDate.copy(rating = 7))
+        )
+        assertNothingStored()
     }
 }
