@@ -1,15 +1,22 @@
 package com.librosleidos.data.firebase
 
 import app.cash.turbine.test
+import com.google.firebase.Timestamp
 import com.librosleidos.domain.model.BookSort
 import com.librosleidos.domain.model.EntryStatus
 import com.librosleidos.domain.model.Rating
 import com.librosleidos.domain.model.TestEntry
 import java.io.IOException
+import java.time.Instant
 import java.time.LocalDate
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Test
 
 /** The stored shape of a [TestEntry]: rating as a raw Int, like the Firestore fields. */
@@ -152,5 +159,104 @@ class FirestoreEntryRepositoryTest {
             cancelAndIgnoreRemainingEvents()
         }
         assertNull(repository.findById("far"))
+    }
+
+    // want-to-read slice 4b.2 (design D6, D8; cloud-book-sync "Reading the Entry Status",
+    // "Stored Date Added", "No Status Migration"; S11, S15): the movie repository over stored
+    // field maps decoded by [MovieCodec], as [FirestoreEntriesRemote] does.
+
+    @Test
+    fun `the movie repository splits stored documents by status and skips an unknown one`() =
+        runTest {
+            val stamped = Instant.parse("2026-03-01T10:00:00.123456Z")
+            val unknown = mapOf<String, Any?>(
+                "title" to "Unknown",
+                "director" to "D",
+                "status" to "reading",
+                "updatedAt" to "server-time"
+            )
+            val remote = StoredFieldsRemote(
+                "legacy" to finishedFields("Legacy", LocalDate.of(2024, 1, 1)),
+                "finished" to finishedFields("Finished", LocalDate.of(2024, 6, 1)) +
+                    ("status" to "finished"),
+                "stamped" to wishlistFields("Zodiac") +
+                    ("addedAt" to Timestamp(stamped.epochSecond, stamped.nano)),
+                "unstamped" to wishlistFields("Arrival"),
+                "unknown" to unknown
+            )
+            val movies = FirestoreMovieRepository(remote, StoredFieldsRemote.COLLECTION)
+
+            assertEquals(
+                listOf("finished", "legacy"),
+                movies.observe(BookSort.DATE_FINISHED_DESC, null, null).first().map { it.id }
+            )
+            val wishlist =
+                movies.observe(BookSort.DATE_FINISHED_DESC, null, null, EntryStatus.WISHLIST)
+                    .first()
+            assertEquals(listOf("stamped", "unstamped"), wishlist.map { it.id })
+            assertEquals(listOf(stamped, null), wishlist.map { it.addedAt })
+            assertNull(movies.findById("unknown"))
+
+            movies.save(wishlist.first().copy(year = 1999))
+            movies.save(checkNotNull(movies.findById("legacy")).copy(rating = Rating(5)))
+
+            assertEquals(listOf("stamped", "legacy"), remote.writes)
+            assertSame(unknown, remote.fields("unknown"))
+            assertEquals(
+                Timestamp(stamped.epochSecond, stamped.nano),
+                remote.fields("stamped")?.get("addedAt")
+            )
+            assertNull(remote.fields("legacy")?.get("status"))
+        }
+
+    private fun finishedFields(title: String, day: LocalDate) = mapOf<String, Any?>(
+        "title" to title,
+        "director" to "D",
+        "rating" to 7L,
+        "review" to "",
+        "dateWatchedEpochDay" to day.toEpochDay(),
+        "updatedAt" to "server-time"
+    )
+
+    private fun wishlistFields(title: String) = mapOf<String, Any?>(
+        "title" to title,
+        "director" to "D",
+        "status" to "wishlist",
+        "updatedAt" to "server-time"
+    )
+
+    /** Stored field maps decoded and encoded with [MovieCodec], like the real adapter. */
+    private class StoredFieldsRemote(vararg documents: Pair<String, Map<String, Any?>>) :
+        EntriesRemote<MovieDto> {
+        private val stored = MutableStateFlow(documents.toMap())
+        val writes = mutableListOf<String>()
+
+        fun fields(id: String): Map<String, Any?>? = stored.value[id]
+
+        override fun observe(collection: String): Flow<List<RemoteEntry<MovieDto>>> =
+            stored.map { all ->
+                all.mapNotNull { (id, fields) ->
+                    MovieCodec.decode(fields)?.let { RemoteEntry(id, it) }
+                }
+            }
+
+        override fun set(
+            collection: String,
+            id: String,
+            dto: MovieDto,
+            onFailure: (Throwable) -> Unit
+        ) {
+            writes += id
+            stored.value = stored.value + (id to MovieCodec.encode(dto, updatedAt = "server-time"))
+        }
+
+        override fun delete(collection: String, id: String, onFailure: (Throwable) -> Unit) {
+            writes += id
+            stored.value = stored.value - id
+        }
+
+        companion object {
+            const val COLLECTION = "users/u/movies"
+        }
     }
 }
