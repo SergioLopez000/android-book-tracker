@@ -2,6 +2,7 @@ package com.librosleidos.ui.lists
 
 import com.librosleidos.domain.model.Book
 import com.librosleidos.domain.model.BookSort
+import com.librosleidos.domain.model.EntryStatus
 import com.librosleidos.domain.model.Member
 import com.librosleidos.domain.model.Rating
 import com.librosleidos.domain.model.SharedList
@@ -310,7 +311,8 @@ class ListDetailViewModelTest {
         override fun observe(
             sort: BookSort,
             minRating: Int?,
-            fromEpochDay: Long?
+            fromEpochDay: Long?,
+            status: EntryStatus
         ): Flow<List<Book>> = flow { error("stream") }
 
         override suspend fun findById(id: String): Book? = null

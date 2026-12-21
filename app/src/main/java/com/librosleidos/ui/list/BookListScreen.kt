@@ -196,7 +196,7 @@ private fun BookListItem(
             rating = book.rating?.value,
             modifier = Modifier.testTag(BookListTags.ratingBadge(book.id))
         )
-        Text(text = "${book.dateFinished}")
+        book.dateFinished?.let { Text(text = "$it") }
         if (book.review.isNotBlank()) {
             Text(text = book.review)
         }

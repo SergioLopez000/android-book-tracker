@@ -1,6 +1,7 @@
 package com.librosleidos.e2e
 
 import com.librosleidos.domain.model.BookSort
+import com.librosleidos.domain.model.EntryStatus
 import com.librosleidos.domain.model.LoggedEntry
 import com.librosleidos.domain.model.filterAndSort
 import com.librosleidos.domain.port.EntryRepository
@@ -18,8 +19,14 @@ class InMemoryEntryRepository<T : LoggedEntry> : EntryRepository<T> {
 
     private val entries = MutableStateFlow<List<T>>(emptyList())
 
-    override fun observe(sort: BookSort, minRating: Int?, fromEpochDay: Long?): Flow<List<T>> =
-        entries.map { current -> filterAndSort(current, sort, minRating, fromEpochDay) }
+    override fun observe(
+        sort: BookSort,
+        minRating: Int?,
+        fromEpochDay: Long?,
+        status: EntryStatus
+    ): Flow<List<T>> = entries.map { current ->
+        filterAndSort(current.filter { it.status == status }, sort, minRating, fromEpochDay)
+    }
 
     override suspend fun findById(id: String): T? = entries.value.find { it.id == id }
 

@@ -78,7 +78,7 @@ class BookEditViewModel(
                         coverUrl = book.coverUrl,
                         rating = book.rating?.value,
                         review = book.review,
-                        dateFinished = book.dateFinished
+                        dateFinished = book.dateFinished ?: it.dateFinished
                     )
                 }
             }

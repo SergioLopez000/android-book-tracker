@@ -5,6 +5,7 @@ import com.librosleidos.domain.model.AuthResult
 import com.librosleidos.domain.model.AuthState
 import com.librosleidos.domain.model.Book
 import com.librosleidos.domain.model.BookSort
+import com.librosleidos.domain.model.EntryStatus
 import com.librosleidos.domain.model.Movie
 import com.librosleidos.domain.model.Rating
 import java.time.LocalDate
@@ -145,6 +146,29 @@ class InMemoryServicesTest {
         review = "",
         dateWatched = LocalDate.of(2025, 2, 22)
     )
+
+    @Test
+    fun inMemoryEntries_observeKeepsTheRequestedStatus_finishedByDefault() = runTest {
+        val books = InMemoryBookRepository()
+        val wanted = Book(
+            id = "w1",
+            title = "Kindred",
+            author = "Octavia E. Butler",
+            coverUrl = null,
+            rating = null,
+            review = "",
+            dateFinished = null,
+            status = EntryStatus.WISHLIST
+        )
+        books.save(book(id = "b1"))
+        books.save(wanted)
+
+        assertEquals(listOf("b1"), books.allBooks().map { it.id })
+        assertEquals(
+            listOf(wanted),
+            books.observe(BookSort.DATE_FINISHED_DESC, null, null, EntryStatus.WISHLIST).first()
+        )
+    }
 
     @Test
     fun inMemoryMovies_areStoredApartFromTheBooks() = runTest {

@@ -84,10 +84,10 @@ Files: `A/domain/model/{EntryStatus.kt,LoggedEntry.kt,Book.kt,Movie.kt}`, `A/dom
 
 Risk: 3 (port `observe` signature, `LoggedEntry` and entry constructors are shared contracts), 1 (domain shape the stored format maps to).
 
-- [ ] 2a.1 RED: `Book`/`Movie` invariants: FINISHED without a date throws; FINISHED with `addedAt` throws; WISHLIST with a date, a rating or a non-empty review throws; WISHLIST with title only, with or without `addedAt`, is valid; defaults are FINISHED and `addedAt = null`; existing constructors compile unchanged. Spec: BE "Book Status", ME "Movie Status"; D1, D2.
-- [ ] 2a.2 GREEN: `EntryStatus`, `LoggedEntry.status` and `addedAt: Instant?`, nullable `loggedOn`, `Book.dateFinished: LocalDate?`, `Movie.dateWatched: LocalDate?`, `status` and `addedAt` last with defaults, `init` invariants.
-- [ ] 2a.3 RED/GREEN: `EntryRepository.observe(..., status = FINISHED)` with every implementation and fake forwarding it (a fake records the received status). PRESERVE: the full JVM suite stays green with the defaults.
-- [ ] 2a.4 Commit `feat(domain): add the entry status and date added to the entry model`. Rollback boundary: revert this PR (no stored data changes; nothing can create a wishlist entry yet).
+- [x] 2a.1 RED: `Book`/`Movie` invariants: FINISHED without a date throws; FINISHED with `addedAt` throws; WISHLIST with a date, a rating or a non-empty review throws; WISHLIST with title only, with or without `addedAt`, is valid; defaults are FINISHED and `addedAt = null`; existing constructors compile unchanged. Spec: BE "Book Status", ME "Movie Status"; D1, D2.
+- [x] 2a.2 GREEN: `EntryStatus`, `LoggedEntry.status` and `addedAt: Instant?`, nullable `loggedOn`, `Book.dateFinished: LocalDate?`, `Movie.dateWatched: LocalDate?`, `status` and `addedAt` last with defaults, `init` invariants.
+- [x] 2a.3 RED/GREEN: `EntryRepository.observe(..., status = FINISHED)` with every implementation and fake forwarding it (a fake records the received status). PRESERVE: the full JVM suite stays green with the defaults.
+- [x] 2a.4 Commit `feat(domain): add the entry status and date added to the entry model`. Rollback boundary: revert this PR (no stored data changes; nothing can create a wishlist entry yet).
 
 ## Slice 2b (PR2b): Per-status queries (~220 lines)
 

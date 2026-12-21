@@ -2,6 +2,7 @@ package com.librosleidos.data.firebase
 
 import app.cash.turbine.test
 import com.librosleidos.domain.model.BookSort
+import com.librosleidos.domain.model.EntryStatus
 import com.librosleidos.domain.model.Rating
 import com.librosleidos.domain.model.TestEntry
 import java.io.IOException
@@ -12,7 +13,12 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 
 /** The stored shape of a [TestEntry]: rating as a raw Int, like the Firestore fields. */
-data class TestDto(val title: String, val rating: Int?, val epochDay: Long)
+data class TestDto(
+    val title: String,
+    val rating: Int?,
+    val epochDay: Long,
+    val status: EntryStatus = EntryStatus.FINISHED
+)
 
 /**
  * movies-section task 1.3.1 (design D5): [FirestoreEntryRepository] works for
@@ -29,9 +35,15 @@ class FirestoreEntryRepositoryTest {
     private fun repositoryOn(collection: String) = FirestoreEntryRepository<TestEntry, TestDto>(
         remote = remote,
         collection = collection,
-        toDto = { TestDto(it.title, it.rating?.value, it.loggedOn.toEpochDay()) },
+        toDto = { TestDto(it.title, it.rating?.value, it.loggedOn.toEpochDay(), it.status) },
         toDomain = { dto, id ->
-            TestEntry(id, dto.title, dto.rating?.let(::Rating), LocalDate.ofEpochDay(dto.epochDay))
+            TestEntry(
+                id,
+                dto.title,
+                dto.rating?.let(::Rating),
+                LocalDate.ofEpochDay(dto.epochDay),
+                status = dto.status
+            )
         },
         onWriteFailed = { id, error -> failures += id to error }
     )
@@ -58,6 +70,22 @@ class FirestoreEntryRepositoryTest {
             assertEquals(listOf("b", "c"), awaitItem().map { it.id })
             cancelAndIgnoreRemainingEvents()
         }
+    }
+
+    @Test
+    fun `observe keeps the entries of the requested status, finished by default`() = runTest {
+        repository.save(entry("read"))
+        repository.save(entry("wanted").copy(status = EntryStatus.WISHLIST))
+
+        repository.observe(BookSort.DATE_FINISHED_DESC, null, null).test {
+            assertEquals(listOf("read"), awaitItem().map { it.id })
+            cancelAndIgnoreRemainingEvents()
+        }
+        repository.observe(BookSort.DATE_FINISHED_DESC, null, null, EntryStatus.WISHLIST).test {
+            assertEquals(listOf("wanted"), awaitItem().map { it.id })
+            cancelAndIgnoreRemainingEvents()
+        }
+        assertEquals(EntryStatus.WISHLIST, repository.findById("wanted")?.status)
     }
 
     @Test

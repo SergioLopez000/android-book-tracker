@@ -80,7 +80,7 @@ class MovieEditViewModel(
                 rating = movie.rating?.value,
                 review = movie.review,
                 posterUrl = movie.posterUrl?.takeIf(::isAllowedPosterUrl),
-                dateWatched = movie.dateWatched
+                dateWatched = movie.dateWatched ?: it.dateWatched
             )
         }
     }

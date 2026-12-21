@@ -23,7 +23,11 @@ fun Movie.toDto(): MovieDto = MovieDto(
     year = year?.toLong(),
     rating = rating?.value?.toLong(),
     review = review,
-    dateWatchedEpochDay = dateWatched.toEpochDay(),
+    // want-to-read slice 2a: only finished movies are encoded, exactly as before;
+    // the wishlist shape (no date) is encoded in slice 4b.
+    dateWatchedEpochDay = requireNotNull(dateWatched) {
+        "Movie $id has no date watched"
+    }.toEpochDay(),
     posterUrl = posterUrl
 )
 
