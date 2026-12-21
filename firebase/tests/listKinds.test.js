@@ -118,7 +118,7 @@ describe("list kind rules", () => {
 // Non-vacuity (same pattern as metadata-rate-limits.test.js): against a relaxed in-memory copy whose
 // list-movie create/update drops `listKind(listId) == 'movies'`, the "movie into a book list" cases
 // succeed, so their deny assertions above fail if the kind check is ever removed.
-const KIND_CHECK = /(match \/movies\/\{movieId\} \{\s*allow read, delete: if isMember\(listId\);\s*allow create, update: if isMember\(listId\)) && listKind\(listId\) == 'movies'( && validMovie\(\);)/;
+const KIND_CHECK = /(match \/movies\/\{movieId\} \{\s*allow read, delete: if isMember\(listId\);\s*allow create, update: if isMember\(listId\)) && listKind\(listId\) == 'movies'( && validFinishedMovie\(\);)/;
 
 function relaxedRules() {
   const rules = readFileSync(join(__dirname, "..", "firestore.rules"), "utf8");

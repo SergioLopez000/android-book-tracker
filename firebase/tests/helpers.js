@@ -50,6 +50,27 @@ function validMovie(overrides = {}) {
   }, overrides);
 }
 
+// A wishlist book ("Want to read"): no date, rating or review. Slice 1b adds `addedAt`.
+function validWishlistBook(overrides = {}) {
+  return withOverrides({
+    title: "Dune",
+    author: "Frank Herbert",
+    coverUrl: null,
+    status: "wishlist",
+    updatedAt: serverTimestamp(),
+  }, overrides);
+}
+
+// A wishlist movie ("Want to watch"): no date, rating or review. Slice 1b adds `addedAt`.
+function validWishlistMovie(overrides = {}) {
+  return withOverrides({
+    title: "Past Lives",
+    director: "Celine Song",
+    status: "wishlist",
+    updatedAt: serverTimestamp(),
+  }, overrides);
+}
+
 const DAY_MS = 24 * 60 * 60 * 1000;
 const inDays = (n) => Timestamp.fromMillis(Date.now() + n * DAY_MS);
 
@@ -87,5 +108,5 @@ function joinBatch(db, uid, code, { listId = "l1", uses = 1, memberOverrides = {
 }
 
 module.exports = {
-  PROJECT_ID, createTestEnv, validBook, validMovie, validList, validMember, validInvite, seed, seedList, joinBatch, inDays, Timestamp,
+  PROJECT_ID, createTestEnv, validBook, validMovie, validWishlistBook, validWishlistMovie, validList, validMember, validInvite, seed, seedList, joinBatch, inDays, Timestamp,
 };
