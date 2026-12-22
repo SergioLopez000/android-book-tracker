@@ -7,6 +7,7 @@ import com.librosleidos.data.remote.ChainedMetadataSource
 import com.librosleidos.data.remote.HttpUrlConnectionClient
 import com.librosleidos.data.remote.OpenLibraryMetadataSource
 import com.librosleidos.domain.model.AuthState
+import com.librosleidos.domain.model.EntryStatus
 import com.librosleidos.domain.model.ListKind
 import com.librosleidos.domain.model.Member
 import com.librosleidos.domain.port.AuthGateway
@@ -116,19 +117,34 @@ class AppContainer(
         BookListViewModel(getBooksUseCase, deleteBookUseCase)
     }
 
-    /** A null [listId] edits the personal library; otherwise the books of that list (design D12). */
+    /**
+     * A null [listId] edits the personal library; otherwise the books of that list (design D12).
+     * Only the personal form offers the status choice (want-to-read D12, D15): [wishlist] starts a new
+     * book as want to read and [finish] opens a loaded want-to-read book as read with today from the
+     * container [clock]. A list form ignores both and saves read books only.
+     */
     fun bookEditViewModelFactory(
         bookId: String?,
-        listId: String? = null
+        listId: String? = null,
+        wishlist: Boolean = false,
+        finish: Boolean = false
     ): ViewModelProvider.Factory = viewModelFactory {
+        val personal = listId == null
         val books = if (listId == null) bookRepository else listBooks(listId)
         BookEditViewModel(
             saveBookUseCaseFor(listId, books),
             searchBookMetadataUseCase,
             GetBookByIdUseCase(books),
-            bookId
+            bookId,
+            statusEditable = personal,
+            initialStatus = initialStatus(personal && wishlist),
+            markFinished = personal && finish,
+            clock = clock
         )
     }
+
+    private fun initialStatus(wishlist: Boolean): EntryStatus =
+        if (wishlist) EntryStatus.WISHLIST else EntryStatus.FINISHED
 
     /**
      * The save use case of the book form: the personal one for a null [listId]; otherwise that
@@ -167,11 +183,15 @@ class AppContainer(
 
     /**
      * A null [movieId] adds a movie; the view model and the save use case share one [clock]. A non-null
-     * [listId] edits the movies of that list (design D6, D15) instead of the personal ones.
+     * [listId] edits the movies of that list (design D6, D15) instead of the personal ones. Only the
+     * personal form offers the status choice: [wishlist] starts a new movie as want to watch and
+     * [finish] opens a loaded want-to-watch movie as watched (want-to-read D12); a list form ignores both.
      */
     fun movieEditViewModelFactory(
         movieId: String?,
-        listId: String? = null
+        listId: String? = null,
+        wishlist: Boolean = false,
+        finish: Boolean = false
     ): ViewModelProvider.Factory = viewModelFactory {
         if (listId == null) {
             MovieEditViewModel(
@@ -179,7 +199,10 @@ class AppContainer(
                 getMovieByIdUseCase,
                 clock,
                 movieId,
-                searchMovieMetadataUseCase
+                searchMovieMetadataUseCase,
+                statusEditable = true,
+                initialStatus = initialStatus(wishlist),
+                markFinished = finish
             )
         } else {
             val movies = listMovies(listId)

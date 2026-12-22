@@ -96,4 +96,29 @@ class MovieListTabsRouteTest {
         assertEquals(EntryStatus.WISHLIST, viewModel.uiState.value.status)
         assertEquals(EntryStatus.FINISHED, newViewModel().uiState.value.status)
     }
+
+    /**
+     * want-to-read task 9.1 (design D12): "Add movie" reports the selected tab and "Mark as
+     * watched" reports the movie. Spec: movie-entry "Add Movie Manually", "Mark a Movie as Watched".
+     */
+    @Test
+    fun addReportsTheSelectedTab_andMarkAsWatchedReportsTheMovie() {
+        val added = mutableListOf<EntryStatus>()
+        val marked = mutableListOf<String>()
+        composeTestRule.setContent {
+            MovieListRoute(
+                viewModel = newViewModel(),
+                onAddRequested = { added += it },
+                onMarkFinished = { marked += it }
+            )
+        }
+
+        composeTestRule.onNodeWithTag(MovieListTags.ADD_BUTTON).performClick()
+        composeTestRule.onNodeWithTag(MovieListTags.TAB_WISHLIST).performClick()
+        composeTestRule.onNodeWithTag(MovieListTags.ADD_BUTTON).performClick()
+        composeTestRule.onNodeWithTag(MovieListTags.markFinishedButton("d")).performClick()
+
+        assertEquals(listOf(EntryStatus.FINISHED, EntryStatus.WISHLIST), added)
+        assertEquals(listOf("d"), marked)
+    }
 }
