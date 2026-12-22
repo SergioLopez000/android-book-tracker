@@ -1,6 +1,12 @@
+import { $, browser } from "@wdio/globals";
 import type { BookFixture } from "../data/books.ts";
 import { BasePage, type Element } from "./base.page.ts";
-import { bookEditTags } from "./tags.ts";
+import { bookEditTags, type EntryStatusOption } from "./tags.ts";
+
+const FORM_TIMEOUT_MS = 20_000;
+
+/** The `yyyy-MM-dd` shape of the date field (`LocalDate.toString()`). */
+const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
 
 /** Book edit screen (add and edit share it). */
 class BookEditPage extends BasePage {
@@ -26,6 +32,90 @@ class BookEditPage extends BasePage {
 
   private get ratingClearButton(): Element {
     return this.byTag(bookEditTags.ratingClearButton);
+  }
+
+  private get dateField(): Element {
+    return this.byTag(bookEditTags.dateField);
+  }
+
+  private status(status: EntryStatusOption): Element {
+    return this.byTag(bookEditTags.status(status));
+  }
+
+  /**
+   * Selects "Read" (`finished`) or "Want to read" (`wishlist`) in the "Status" control and waits until that
+   * option announces itself selected. Only personal books show the control.
+   */
+  async selectStatus(status: EntryStatusOption): Promise<void> {
+    await this.hideKeyboard();
+    await this.tap(this.status(status));
+    await this.assertStatusSelected(status);
+  }
+
+  async assertStatusSelected(status: EntryStatusOption): Promise<void> {
+    await this.reveal(() => this.status(status));
+    await browser.waitUntil(async () => this.isChosen(this.status(status)), {
+      timeout: FORM_TIMEOUT_MS,
+      timeoutMsg: `The ${status} book status is not selected`,
+    });
+  }
+
+  /** The warning shown when a read book is switched to "Want to read" (date, rating and comment go away). */
+  async assertStatusWarning(): Promise<void> {
+    const warning = this.byTag(bookEditTags.statusWarning);
+    await this.reveal(() => warning);
+    await this.waitForVisible(warning, FORM_TIMEOUT_MS);
+  }
+
+  /** The "Date finished" value, `yyyy-MM-dd` (shown only while "Read" is selected). */
+  async readDate(): Promise<string> {
+    await this.hideKeyboard();
+    await this.reveal(() => this.dateField);
+    await this.waitForVisible(this.dateField, FORM_TIMEOUT_MS);
+    let date = "";
+    await browser.waitUntil(
+      async () => {
+        date = (await this.dateField.getText()).trim();
+        return ISO_DAY.test(date);
+      },
+      { timeout: FORM_TIMEOUT_MS, timeoutMsg: "The date finished field shows no yyyy-MM-dd date" },
+    );
+    return date;
+  }
+
+  /**
+   * Opens the date finished picker with "Choose date finished" and confirms it with "OK", keeping the preset
+   * day; returns the field's date afterwards. The picker is a dialog window without `e2eRoot`, so its tags are
+   * not resource ids there: it is driven by the icon's description and the "OK" text.
+   */
+  async pickDate(): Promise<string> {
+    await this.hideKeyboard();
+    const open = (): Element => $('android=new UiSelector().description("Choose date finished")');
+    await this.reveal(open);
+    await this.tap(open());
+    const confirm = $('android=new UiSelector().text("OK").clickable(true)');
+    await this.waitForVisible(confirm, FORM_TIMEOUT_MS);
+    await confirm.click();
+    await confirm.waitForExist({ timeout: FORM_TIMEOUT_MS, reverse: true });
+    return this.readDate();
+  }
+
+  /**
+   * "Not rated" on the form: the slider is shown and there is no "Clear" action, which exists only while a
+   * rating is set (the readout text is hidden from accessibility).
+   */
+  async assertNotRated(): Promise<void> {
+    await this.hideKeyboard();
+    await this.reveal(() => this.ratingSlider);
+    await this.waitForVisible(this.ratingSlider, FORM_TIMEOUT_MS);
+    await this.ratingClearButton.waitForExist({ timeout: FORM_TIMEOUT_MS, reverse: true });
+  }
+
+  /** Fills the title and the author of a want-to-read book (the form hides date, rating and comment) and saves. */
+  async fillWishlistAndSave(book: Pick<BookFixture, "title" | "author">): Promise<void> {
+    await this.typeTitle(book.title);
+    await this.typeAuthor(book.author);
+    await this.save();
   }
 
   async typeTitle(title: string): Promise<void> {

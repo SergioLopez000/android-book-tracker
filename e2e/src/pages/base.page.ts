@@ -92,6 +92,16 @@ export abstract class BasePage {
     await this.waitForVisible(clear());
   }
 
+  /**
+   * Whether a single-choice option is the chosen one. Compose reports `selected` as the Android selected state
+   * only for the tab role (tabs, bottom bar items); other selectable options, such as the radio-button role of a
+   * segmented button, are reported as checkable and checked instead.
+   */
+  protected async isChosen(element: Element): Promise<boolean> {
+    if (!(await element.isExisting())) return false;
+    return (await element.isSelected()) || (await element.getAttribute("checked")) === "true";
+  }
+
   protected async hideKeyboard(): Promise<void> {
     if (await browser.isKeyboardShown()) await browser.hideKeyboard();
   }

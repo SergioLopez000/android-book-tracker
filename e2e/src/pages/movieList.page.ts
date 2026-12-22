@@ -1,7 +1,8 @@
-import { $ } from "@wdio/globals";
+import { $, browser } from "@wdio/globals";
 import { BasePage, type Element } from "./base.page.ts";
 import {
   type DateRangeOption,
+  type EntryStatusOption,
   type MinRatingOption,
   MOVIE_LIST_ITEM_PATTERN,
   MOVIE_LIST_ITEM_SELECTOR_REGEX,
@@ -162,6 +163,43 @@ class MovieListPage extends BasePage {
     const element = await this.rowLine(title, String.raw`textMatches("^Watched \d{4}-\d{2}-\d{2}$")`);
     await this.reveal(element);
     await this.waitForVisible(element(), ITEM_TIMEOUT_MS);
+  }
+
+  /** The row shows "Watched <day>" for one of `days` (`yyyy-MM-dd`; two days when the test straddles midnight). */
+  async assertMovieWatchedOn(title: string, days: readonly string[]): Promise<void> {
+    const pattern = `^Watched (${days.join("|")})$`;
+    const element = await this.rowLine(title, `textMatches("${quote(pattern)}")`);
+    await this.reveal(element);
+    await this.waitForVisible(element(), ITEM_TIMEOUT_MS);
+  }
+
+  /**
+   * Selects the "Watched" (`finished`) or "Want to watch" (`wishlist`) tab and waits until it announces itself
+   * selected. The tabs are fixed above the list, so they never need revealing.
+   */
+  async selectTab(status: EntryStatusOption): Promise<void> {
+    const tab = (): Element => this.byTag(movieListTags.tab(status));
+    await this.tap(tab());
+    await browser.waitUntil(async () => this.isChosen(tab()), {
+      timeout: ITEM_TIMEOUT_MS,
+      timeoutMsg: `The ${status} movie tab did not become selected`,
+    });
+  }
+
+  /** The titles of the rows on screen, top to bottom: the first text of each row (the poster has none). */
+  async rowTitles(): Promise<string[]> {
+    const titles: string[] = [];
+    for (const item of await this.byTagPattern(MOVIE_LIST_ITEM_SELECTOR_REGEX)) {
+      const title = item.$('android=new UiSelector().className("android.widget.TextView")');
+      if (await title.isExisting()) titles.push(await title.getText());
+    }
+    return titles;
+  }
+
+  /** Taps "Mark as watched" on the Want to watch row of `title`; the form opens with "Watched" and today's date. */
+  async markFinished(title: string): Promise<void> {
+    const id = await this.itemIdByTitle(title);
+    await this.tap(this.byTag(movieListTags.markFinishedButton(id)));
   }
 
   /** The date-range, sort and minimum-rating controls are chips at the top of the list (S8). */
