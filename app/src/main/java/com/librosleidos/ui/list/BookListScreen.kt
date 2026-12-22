@@ -1,7 +1,10 @@
 package com.librosleidos.ui.list
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -13,6 +16,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
@@ -100,10 +104,29 @@ fun BookListScreen(
         LazyColumn(modifier = Modifier.weight(1f).testTag(BookListTags.LIST)) {
             item(key = "library_header") {
                 Column {
-                    TextButton(
-                        onClick = onAddRequested,
-                        modifier = Modifier.testTag(BookListTags.ADD_BUTTON)
-                    ) { Text("Add book") }
+                    // "Add book" shares the count line's row: it gives back the height of the fixed
+                    // tabs, so a 320x640 screen still shows the first row's title (PR #246).
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box(modifier = Modifier.weight(1f)) {
+                            if (!state.isLoading) {
+                                CountLine(
+                                    shown = state.books.size,
+                                    total = state.totalCount,
+                                    minRating = minRating,
+                                    isSearchActive = state.isSearchActive,
+                                    copy = copy,
+                                    tags = BookLibraryTags
+                                )
+                            }
+                        }
+                        TextButton(
+                            onClick = onAddRequested,
+                            modifier = Modifier.testTag(BookListTags.ADD_BUTTON)
+                        ) { Text("Add book") }
+                    }
 
                     if (!isWishlist) {
                         ReadControls(
@@ -111,17 +134,6 @@ fun BookListScreen(
                             onDateRangeSelected = onDateRangeSelected,
                             onSortSelected = onSortSelected,
                             onMinRatingSelected = onMinRatingSelected
-                        )
-                    }
-
-                    if (!state.isLoading) {
-                        CountLine(
-                            shown = state.books.size,
-                            total = state.totalCount,
-                            minRating = minRating,
-                            isSearchActive = state.isSearchActive,
-                            copy = copy,
-                            tags = BookLibraryTags
                         )
                     }
                 }
@@ -243,18 +255,7 @@ private fun WishlistBookItem(
     onRemoveRequested: (String) -> Unit,
     onClicked: (String) -> Unit
 ) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .testTag(BookListTags.item(book.id))
-            .clickable { onClicked(book.id) }
-            .padding(16.dp)
-    ) {
-        BookCoverImage(
-            coverUrl = book.coverUrl,
-            contentDescription = "${book.title} cover",
-            modifier = Modifier.size(64.dp)
-        )
+    BookRow(book = book, tag = BookListTags.item(book.id), onClicked = onClicked) {
         Text(text = book.title)
         Text(text = book.author)
         Row {
@@ -276,18 +277,7 @@ private fun BookListItem(
     onRemoveRequested: (String) -> Unit,
     onClicked: (String) -> Unit = {}
 ) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .testTag(BookListTags.item(book.id))
-            .clickable { onClicked(book.id) }
-            .padding(16.dp)
-    ) {
-        BookCoverImage(
-            coverUrl = book.coverUrl,
-            contentDescription = "${book.title} cover",
-            modifier = Modifier.size(64.dp)
-        )
+    BookRow(book = book, tag = BookListTags.item(book.id), onClicked = onClicked) {
         Text(text = book.title)
         Text(text = book.author)
         RatingBadge(
@@ -302,5 +292,34 @@ private fun BookListItem(
             onClick = { onRemoveRequested(book.id) },
             modifier = Modifier.testTag(BookListTags.removeButton(book.id))
         ) { Text("Remove") }
+    }
+}
+
+/**
+ * A book row: the cover beside the texts, so the title sits at the top of the
+ * row and a 320x640 screen still shows the first one below the fixed tabs and
+ * the controls (PR #246). The whole row is the [tag]ged click target.
+ */
+@Composable
+private fun BookRow(
+    book: Book,
+    tag: String,
+    onClicked: (String) -> Unit,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag(tag)
+            .clickable { onClicked(book.id) }
+            .padding(16.dp),
+        horizontalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        BookCoverImage(
+            coverUrl = book.coverUrl,
+            contentDescription = "${book.title} cover",
+            modifier = Modifier.size(64.dp)
+        )
+        Column(modifier = Modifier.weight(1f), content = content)
     }
 }
