@@ -159,12 +159,12 @@ Risk: none.
 
 ## Slice 7a (PR7a): Shared date field (~150 lines)
 
-Files: `A/ui/components/EntryDateField.kt` (moved from `MovieEditScreen.kt:176-240`), `A/ui/movieedit/MovieEditScreen.kt` (use it). Tests `T/ui/components/EntryDateFieldTest.kt`, `T/ui/movieedit/MovieEditScreenTest.kt` (PRESERVE).
+Files: `A/ui/components/{EntryDateField,EntryDateFieldTags}.kt` (moved from `MovieEditScreen.kt:176-240`), `A/ui/movieedit/MovieEditScreen.kt` (use it). Tests `T/ui/components/EntryDateFieldTest.kt`, `T/ui/movieedit/MovieEditScreenTest.kt` (PRESERVE).
 
 Risk: none (behavior-preserving extraction).
 
-- [ ] 7a.1 RED/GREEN: `EntryDateField(date, today, label, actionLabel, tags, onDateChanged)`: shows `yyyy-MM-dd`, opens the picker preset to the value, future days not selectable, dismiss keeps the date; the movie form uses it with its current labels and tags and every existing movie date test passes unchanged (PRESERVE: ME "Choose Date Watched").
-- [ ] 7a.2 Commit `refactor(ui): extract the entry date field from the movie form`. Rollback boundary: revert this PR.
+- [x] 7a.1 RED/GREEN: `EntryDateField(date, today, label, actionLabel, tags, onDateChanged)`: shows `yyyy-MM-dd`, opens the picker preset to the value, future days not selectable, dismiss keeps the date; the movie form uses it with its current labels and tags and every existing movie date test passes unchanged (PRESERVE: ME "Choose Date Watched").
+- [x] 7a.2 Commit `refactor(ui): extract the entry date field from the movie form`. Rollback boundary: revert this PR.
 
 ## Slice 7b (PR7b): Book form (~330 lines)
 

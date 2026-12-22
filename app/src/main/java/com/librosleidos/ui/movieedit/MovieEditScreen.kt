@@ -1,7 +1,5 @@
 package com.librosleidos.ui.movieedit
 
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -12,37 +10,22 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
-import androidx.compose.material3.DatePicker
-import androidx.compose.material3.DatePickerDialog
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.SelectableDates
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.librosleidos.domain.model.MovieMetadata
+import com.librosleidos.ui.components.EntryDateField
+import com.librosleidos.ui.components.EntryDateFieldTags
 import com.librosleidos.ui.components.MoviePosterImage
 import com.librosleidos.ui.components.RatingSlider
 import com.librosleidos.ui.components.RatingSliderTestTags
-import java.time.Instant
 import java.time.LocalDate
-import java.time.ZoneOffset
 
 /** The year field takes digits only (spec movie-entry "Movie Entry Accessibility and Tags"). */
 internal val YearKeyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
@@ -111,7 +94,14 @@ fun MovieEditScreen(
         )
         ErrorText(state, MovieEditField.YEAR)
 
-        DateWatchedField(state.dateWatched, today, onDateWatchedChanged)
+        EntryDateField(
+            date = state.dateWatched,
+            today = today,
+            label = "Date watched",
+            actionLabel = "Choose date watched",
+            tags = DateWatchedTags,
+            onDateChanged = onDateWatchedChanged
+        )
         ErrorText(state, MovieEditField.DATE_WATCHED)
 
         RatingSlider(
@@ -171,82 +161,11 @@ private val EditRatingTags = RatingSliderTestTags(
     clear = MovieEditTags.RATING_CLEAR_BUTTON
 )
 
-/** Days after [today] cannot be picked; the picker works in UTC midnights. */
-@OptIn(ExperimentalMaterial3Api::class)
-internal fun notAfter(today: LocalDate): SelectableDates = object : SelectableDates {
-    override fun isSelectableDate(utcTimeMillis: Long): Boolean = utcTimeMillis.toUtcDate() <= today
-
-    override fun isSelectableYear(year: Int): Boolean = year <= today.year
-}
-
-private fun Long.toUtcDate(): LocalDate =
-    Instant.ofEpochMilli(this).atZone(ZoneOffset.UTC).toLocalDate()
-
-private fun LocalDate.toUtcMillis(): Long = atStartOfDay().toInstant(ZoneOffset.UTC).toEpochMilli()
-
-/** Read-only date field; tapping it or its icon opens the picker (spec "Choose Date Watched"). */
-@Composable
-private fun DateWatchedField(
-    date: LocalDate,
-    today: LocalDate,
-    onDateWatchedChanged: (LocalDate) -> Unit
-) {
-    var picking by rememberSaveable { mutableStateOf(false) }
-    val interactions = remember { MutableInteractionSource() }
-    LaunchedEffect(interactions) {
-        interactions.interactions.collect { if (it is PressInteraction.Release) picking = true }
-    }
-    OutlinedTextField(
-        value = date.toString(),
-        onValueChange = {},
-        readOnly = true,
-        interactionSource = interactions,
-        modifier = Modifier.fillMaxWidth().testTag(MovieEditTags.DATE_FIELD),
-        label = { Text("Date watched") },
-        trailingIcon = {
-            IconButton(
-                onClick = { picking = true },
-                modifier = Modifier.semantics { contentDescription = "Choose date watched" }
-            ) { Text("\uD83D\uDCC5", modifier = Modifier.clearAndSetSemantics {}) }
-        }
-    )
-    if (picking) {
-        DatePickerContent(
-            date = date,
-            today = today,
-            onConfirm = {
-                picking = false
-                onDateWatchedChanged(it)
-            },
-            onDismiss = { picking = false }
-        )
-    }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun DatePickerContent(
-    date: LocalDate,
-    today: LocalDate,
-    onConfirm: (LocalDate) -> Unit,
-    onDismiss: () -> Unit
-) {
-    val pickerState = rememberDatePickerState(
-        initialSelectedDateMillis = date.toUtcMillis(),
-        selectableDates = notAfter(today)
-    )
-    DatePickerDialog(
-        onDismissRequest = onDismiss,
-        modifier = Modifier.testTag(MovieEditTags.DATE_DIALOG),
-        confirmButton = {
-            TextButton(
-                onClick = { onConfirm(pickerState.selectedDateMillis?.toUtcDate() ?: date) },
-                modifier = Modifier.testTag(MovieEditTags.DATE_CONFIRM_BUTTON)
-            ) { Text("OK") }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Close") } }
-    ) { DatePicker(state = pickerState) }
-}
+private val DateWatchedTags = EntryDateFieldTags(
+    field = MovieEditTags.DATE_FIELD,
+    dialog = MovieEditTags.DATE_DIALOG,
+    confirm = MovieEditTags.DATE_CONFIRM_BUTTON
+)
 
 @Composable
 private fun NotFoundContent(onBackRequested: () -> Unit, modifier: Modifier = Modifier) {
