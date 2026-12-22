@@ -6,6 +6,8 @@ import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -18,6 +20,7 @@ import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.librosleidos.domain.model.EntryStatus
 import com.librosleidos.ui.CoilTestRule
 import com.librosleidos.ui.components.notAfter
 import java.time.LocalDate
@@ -232,5 +235,122 @@ class MovieEditScreenTest {
 
         composeTestRule.onNodeWithTag(MovieEditTags.POSTER).assertDoesNotExist()
         composeTestRule.onNodeWithTag(MovieEditTags.POSTER_CLEAR_BUTTON).assertDoesNotExist()
+    }
+
+    // --- want-to-read slice 8 (spec movie-entry "Movie Status", "Move a Movie Back to Want to
+    // Watch", "Movie Status Tags"; design D12, D13) ---
+
+    private val statuses = mutableListOf<EntryStatus>()
+
+    private fun showStatus(state: MovieEditUiState) {
+        composeTestRule.setContent {
+            MovieEditScreen(
+                state = state,
+                onTitleChanged = {},
+                onDirectorChanged = {},
+                onYearChanged = {},
+                onDateWatchedChanged = {},
+                onRatingChanged = {},
+                onReviewChanged = {},
+                onSaveRequested = {},
+                onCancelRequested = {},
+                onStatusChanged = { statuses += it },
+                today = today
+            )
+        }
+    }
+
+    private val wishlistState = MovieEditUiState(
+        title = "Perfect Days",
+        year = "2023",
+        posterUrl = posterUrl,
+        dateWatched = null,
+        status = EntryStatus.WISHLIST,
+        statusEditable = true
+    )
+
+    @Test
+    fun statusNotEditable_rendersNoStatusControl() {
+        showStatus(MovieEditUiState(dateWatched = today))
+
+        composeTestRule.onNodeWithTag(MovieEditTags.STATUS_FINISHED).assertDoesNotExist()
+        composeTestRule.onNodeWithTag(MovieEditTags.STATUS_WISHLIST).assertDoesNotExist()
+        composeTestRule.onNodeWithText("Status").assertDoesNotExist()
+        composeTestRule.onNodeWithTag(MovieEditTags.DATE_FIELD).assertExists()
+    }
+
+    @Test
+    fun statusEditable_watchedSelected_announcesWatchedSelectedAndWantToWatchNot() {
+        showStatus(MovieEditUiState(dateWatched = today, statusEditable = true))
+
+        composeTestRule.onNodeWithText("Status").assertExists()
+        composeTestRule.onNodeWithTag(MovieEditTags.STATUS_FINISHED)
+            .assertTextContains("Watched").assertIsSelected()
+        composeTestRule.onNodeWithTag(MovieEditTags.STATUS_WISHLIST)
+            .assertTextContains("Want to watch").assertIsNotSelected()
+    }
+
+    @Test
+    fun statusEditable_wantToWatchSelected_announcesTheOppositeSelection() {
+        showStatus(wishlistState)
+
+        composeTestRule.onNodeWithTag(MovieEditTags.STATUS_FINISHED).assertIsNotSelected()
+        composeTestRule.onNodeWithTag(MovieEditTags.STATUS_WISHLIST).assertIsSelected()
+    }
+
+    @Test
+    fun selectingAStatusReportsIt() {
+        showStatus(MovieEditUiState(dateWatched = today, statusEditable = true))
+
+        composeTestRule.onNodeWithTag(MovieEditTags.STATUS_WISHLIST).performClick()
+
+        assertEquals(listOf(EntryStatus.WISHLIST), statuses)
+    }
+
+    @Test
+    fun wantToWatch_hidesDateRatingAndComment_andKeepsTitleDirectorYearAndPoster() {
+        showStatus(wishlistState)
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithTag(MovieEditTags.DATE_FIELD).assertDoesNotExist()
+        composeTestRule.onNodeWithTag(MovieEditTags.RATING_SLIDER).assertDoesNotExist()
+        composeTestRule.onNodeWithTag(MovieEditTags.REVIEW_FIELD).assertDoesNotExist()
+        composeTestRule.onNodeWithTag(MovieEditTags.TITLE_FIELD).assertExists()
+        composeTestRule.onNodeWithTag(MovieEditTags.DIRECTOR_FIELD).assertExists()
+        composeTestRule.onNodeWithTag(MovieEditTags.YEAR_FIELD).assertTextContains("2023")
+        composeTestRule.onNodeWithTag(MovieEditTags.POSTER).performScrollTo().assertExists()
+        composeTestRule.onNodeWithTag(MovieEditTags.STATUS_WARNING).assertDoesNotExist()
+    }
+
+    @Test
+    fun watchedMovieMovedToWantToWatch_showsTheWarning() {
+        showStatus(
+            MovieEditUiState(
+                id = "m7",
+                rating = 5,
+                dateWatched = picked,
+                status = EntryStatus.WISHLIST,
+                loadedStatus = EntryStatus.FINISHED,
+                statusEditable = true
+            )
+        )
+
+        composeTestRule.onNodeWithTag(MovieEditTags.STATUS_WARNING).assertTextContains(
+            "Saving as want to watch removes the date watched, the rating and the comment."
+        )
+    }
+
+    @Test
+    fun statusRejection_isShownUnderTheStatusControl() {
+        showStatus(
+            MovieEditUiState(
+                dateWatched = today,
+                statusEditable = true,
+                fieldErrors = mapOf(MovieEditField.STATUS to "Lists only hold watched movies.")
+            )
+        )
+
+        composeTestRule.onNodeWithTag(MovieEditTags.error(MovieEditField.STATUS))
+            .assertTextContains("Lists only hold watched movies.")
     }
 }

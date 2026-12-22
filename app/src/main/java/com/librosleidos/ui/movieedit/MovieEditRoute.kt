@@ -54,6 +54,7 @@ fun MovieEditRoute(
         onSearchQueryChanged = viewModel::onSearchQueryChanged,
         onSearchRequested = viewModel::onSearchRequested,
         onResultSelected = viewModel::onResultSelected,
+        onStatusChanged = viewModel::onStatusChanged,
         onSaveRequested = viewModel::onSaveRequested,
         onCancelRequested = onCancelRequested,
         modifier = modifier

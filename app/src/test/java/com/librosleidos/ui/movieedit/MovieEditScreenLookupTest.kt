@@ -11,6 +11,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.librosleidos.domain.model.EntryStatus
 import com.librosleidos.domain.model.MovieMetadata
 import com.librosleidos.ui.CoilTestRule
 import java.time.LocalDate
@@ -107,6 +108,39 @@ class MovieEditScreenLookupTest {
 
         composeTestRule.onNodeWithTag(MovieEditTags.searchResult(0))
             .assert(hasText("Director", substring = true).not())
+    }
+
+    /** want-to-read slice 8 (spec movie-entry "Movie Status"): Want to watch keeps the lookup. */
+    @Test
+    fun wantToWatchAddScreenKeepsTheLookup() {
+        composeTestRule.setContent {
+            MovieEditScreen(
+                state = MovieEditUiState(
+                    dateWatched = null,
+                    searchEnabled = true,
+                    search = MovieSearchState.Results(listOf(alien)),
+                    status = EntryStatus.WISHLIST,
+                    statusEditable = true
+                ),
+                onTitleChanged = {}, onDirectorChanged = {}, onYearChanged = {},
+                onDateWatchedChanged = {}, onRatingChanged = {}, onReviewChanged = {},
+                onSaveRequested = {}, onCancelRequested = {},
+                onSearchQueryChanged = { queries += it },
+                onSearchRequested = { searched++ },
+                onResultSelected = { chosen += it },
+                today = today
+            )
+        }
+
+        composeTestRule.onNodeWithTag(MovieEditTags.SEARCH_FIELD).performTextInput("alien")
+        composeTestRule.onNodeWithTag(MovieEditTags.SEARCH_BUTTON).performClick()
+        composeTestRule.onNodeWithTag(
+            MovieEditTags.searchResult(0)
+        ).performScrollTo().performClick()
+        assertEquals(listOf("alien"), queries)
+        assertEquals(1, searched)
+        assertEquals(listOf(alien), chosen)
+        composeTestRule.onNodeWithTag(MovieEditTags.DATE_FIELD).assertDoesNotExist()
     }
 
     @Test

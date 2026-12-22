@@ -25,6 +25,9 @@ object MovieEditTags {
     const val POSTER_CLEAR_BUTTON = "movie_edit_poster_clear_button"
     const val NOT_FOUND = "movie_edit_not_found"
     const val NOT_FOUND_BACK_BUTTON = "movie_edit_not_found_back_button"
+    const val STATUS_FINISHED = "movie_edit_status_finished"
+    const val STATUS_WISHLIST = "movie_edit_status_wishlist"
+    const val STATUS_WARNING = "movie_edit_status_warning"
 
     fun searchResult(index: Int): String = "movie_edit_search_result_$index"
 

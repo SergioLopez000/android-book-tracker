@@ -2,6 +2,7 @@ package com.librosleidos.ui.movieedit
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.librosleidos.domain.model.EntryStatus
 import com.librosleidos.domain.model.MetadataQueryBounds
 import com.librosleidos.domain.model.Movie
 import com.librosleidos.domain.model.MovieMetadata
@@ -36,21 +37,33 @@ sealed interface MovieEditEffect {
  * Existing Movie". [clock] gives today (the default date watched) and the
  * current year written in the year message; pass the same clock as
  * [saveMovie]'s.
+ *
+ * want-to-read design D12 (spec movie-entry "Movie Status", "Mark a Movie as
+ * Watched", "Move a Movie Back to Want to Watch"): [statusEditable] shows the
+ * status control; a new movie starts with [initialStatus], watched with today
+ * from [clock] or want to watch without a date. A loaded want-to-watch movie
+ * opens without a date unless [markFinished], which opens it as watched with
+ * today, no rating and an empty comment.
  */
-@Suppress("TooManyFunctions")
+@Suppress("TooManyFunctions", "LongParameterList")
 class MovieEditViewModel(
     private val saveMovie: SaveMovieUseCase,
     private val getMovieById: GetEntryByIdUseCase<Movie>,
     private val clock: Clock = Clock.systemDefaultZone(),
     movieId: String? = null,
-    private val searchMetadata: SearchMovieMetadataUseCase? = null
+    private val searchMetadata: SearchMovieMetadataUseCase? = null,
+    statusEditable: Boolean = false,
+    initialStatus: EntryStatus = EntryStatus.FINISHED,
+    private val markFinished: Boolean = false
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(
         MovieEditUiState(
             id = movieId,
-            dateWatched = LocalDate.now(clock),
-            searchEnabled = movieId == null && searchMetadata != null
+            dateWatched = LocalDate.now(clock).takeIf { initialStatus == EntryStatus.FINISHED },
+            searchEnabled = movieId == null && searchMetadata != null,
+            status = initialStatus,
+            statusEditable = statusEditable
         )
     )
     private var searchJob: Job? = null
@@ -71,17 +84,38 @@ class MovieEditViewModel(
             _uiState.update { it.copy(notFound = true) }
             return
         }
+        _uiState.update { loaded(it, movie) }
+    }
+
+    private fun loaded(state: MovieEditUiState, movie: Movie): MovieEditUiState {
+        val form = state.copy(
+            id = movie.id,
+            title = movie.title,
+            director = movie.director,
+            year = movie.year?.toString().orEmpty(),
+            rating = movie.rating?.value,
+            review = movie.review,
+            posterUrl = movie.posterUrl?.takeIf(::isAllowedPosterUrl),
+            dateWatched = movie.dateWatched,
+            status = movie.status,
+            loadedStatus = movie.status,
+            addedAt = movie.addedAt
+        )
+        return if (markFinished) asWatched(form) else form
+    }
+
+    /** "Watched" keeps a draft date; a want-to-watch movie has none, so it gets today (D12). */
+    private fun asWatched(state: MovieEditUiState): MovieEditUiState = state.copy(
+        status = EntryStatus.FINISHED,
+        dateWatched = state.dateWatched ?: LocalDate.now(clock)
+    )
+
+    fun onStatusChanged(status: EntryStatus) {
         _uiState.update {
-            it.copy(
-                id = movie.id,
-                title = movie.title,
-                director = movie.director,
-                year = movie.year?.toString().orEmpty(),
-                rating = movie.rating?.value,
-                review = movie.review,
-                posterUrl = movie.posterUrl?.takeIf(::isAllowedPosterUrl),
-                dateWatched = movie.dateWatched ?: it.dateWatched
-            )
+            when (status) {
+                EntryStatus.FINISHED -> asWatched(it)
+                EntryStatus.WISHLIST -> it.copy(status = EntryStatus.WISHLIST)
+            }
         }
     }
 
@@ -183,17 +217,26 @@ class MovieEditViewModel(
     }
 }
 
-/** The form as a save request; an empty year means no year. */
-private fun MovieEditUiState.toRequest() = SaveMovieRequest(
-    id = id,
-    title = title,
-    director = director,
-    year = year.toIntOrNull(),
-    rating = rating,
-    review = review,
-    dateWatched = dateWatched,
-    posterUrl = posterUrl
-)
+/**
+ * The form as a save request; an empty year means no year. A want-to-watch movie drops the draft
+ * date, rating and comment and sends the date added it loaded (null for a new one or a watched
+ * movie moved back, so the server stamps it); a watched movie never sends a date added (D12).
+ */
+private fun MovieEditUiState.toRequest(): SaveMovieRequest {
+    val wishlist = status == EntryStatus.WISHLIST
+    return SaveMovieRequest(
+        id = id,
+        title = title,
+        director = director,
+        year = year.toIntOrNull(),
+        rating = if (wishlist) null else rating,
+        review = if (wishlist) "" else review,
+        dateWatched = if (wishlist) null else dateWatched,
+        posterUrl = posterUrl,
+        status = status,
+        addedAt = if (wishlist) addedAt else null
+    )
+}
 
 /** The form field and message of a save rejection (want-to-read design D13). */
 internal fun movieEditFieldError(
