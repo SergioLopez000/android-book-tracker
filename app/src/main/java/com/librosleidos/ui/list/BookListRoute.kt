@@ -6,6 +6,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import com.librosleidos.domain.model.EntryStatus
 import com.librosleidos.ui.components.RegisterTopBarAction
 import com.librosleidos.ui.components.RegisterTopBarSearch
 import com.librosleidos.ui.components.TopBarAction
@@ -29,17 +30,19 @@ import com.librosleidos.ui.components.TopBarSearchSpec
  * before [onBookClicked] navigates. Covered by [BookListRouteTest].
  *
  * want-to-read D10: the tabs report to `BookListViewModel.onTabSelected`, so
- * the selected tab survives opening a book and Back. "Mark as read" is not
- * wired yet (it navigates to the finish flow in a later slice).
+ * the selected tab survives opening a book and Back. [onAddRequested]
+ * receives the selected tab, so "Add book" on Want to read opens the form as
+ * want to read (D12); "Mark as read" reports the book to [onMarkFinished].
  */
 @Composable
 fun BookListRoute(
     viewModel: BookListViewModel,
     modifier: Modifier = Modifier,
     searchHost: TopBarSearchHost? = null,
-    onAddRequested: () -> Unit = {},
+    onAddRequested: (EntryStatus) -> Unit = {},
     onBookClicked: (String) -> Unit = {},
-    onStatsRequested: () -> Unit = {}
+    onStatsRequested: () -> Unit = {},
+    onMarkFinished: (String) -> Unit = {}
 ) {
     val state by viewModel.uiState.collectAsState()
     val search by viewModel.searchState.collectAsState()
@@ -76,11 +79,15 @@ fun BookListRoute(
         onDeleteCancelled = viewModel::onDeleteCancelled,
         onDateRangeSelected = viewModel::onDateRangeSelected,
         onTabSelected = viewModel::onTabSelected,
-        onAddRequested = onAddRequested,
+        onAddRequested = { onAddRequested(state.status) },
         onBookClicked = { id ->
             viewModel.onSearchClosed()
             onBookClicked(id)
         },
-        modifier = modifier
+        modifier = modifier,
+        onMarkFinished = { id ->
+            viewModel.onSearchClosed()
+            onMarkFinished(id)
+        }
     )
 }

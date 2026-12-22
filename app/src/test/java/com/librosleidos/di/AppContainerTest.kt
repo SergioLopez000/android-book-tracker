@@ -30,9 +30,13 @@ import com.librosleidos.domain.usecase.SaveMovieRequest
 import com.librosleidos.e2e.InMemoryBookRepository
 import com.librosleidos.e2e.InMemoryEntryRepository
 import com.librosleidos.e2e.InMemorySharedListRepository
+import com.librosleidos.ui.edit.BookEditUiState
+import com.librosleidos.ui.edit.BookEditViewModel
 import com.librosleidos.ui.movieedit.MovieEditField
+import com.librosleidos.ui.movieedit.MovieEditUiState
 import com.librosleidos.ui.movieedit.MovieEditViewModel
 import java.time.Clock
+import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
 import kotlinx.coroutines.Dispatchers
@@ -228,6 +232,51 @@ class AppContainerTest {
         assertEquals(emptyList<Book>(), container.bookRepository.all())
         assertEquals(emptyList<Book>(), services.listBooks("l1").all())
     }
+
+    /**
+     * want-to-read task 9.3 (design D12, D15): only the personal forms offer the status; `wishlist`
+     * starts a new entry as want to read/watch and `finish` opens a wishlist entry as finished with
+     * today from the container clock. A list form ignores both.
+     */
+    @Test
+    fun `the edit factories offer the status on personal forms only, with wishlist and finish`() =
+        runTest {
+            Dispatchers.setMain(UnconfinedTestDispatcher(testScheduler))
+            val today = LocalDate.of(2025, 3, 1)
+            val clock = Clock.fixed(today.atStartOfDay().toInstant(ZoneOffset.UTC), ZoneOffset.UTC)
+            val container = AppContainer(E2eApp().cloudServices(), clock)
+            val added = Instant.parse("2025-02-01T10:00:00Z")
+            container.bookRepository.save(
+                Book("k", "Kindred", "", null, null, "", null, EntryStatus.WISHLIST, added)
+            )
+            container.movieRepository.save(
+                pastLives.copy(dateWatched = null, status = EntryStatus.WISHLIST, addedAt = added)
+            )
+            fun book(id: String?, listId: String?, wishlist: Boolean, finish: Boolean) =
+                container.bookEditViewModelFactory(id, listId, wishlist, finish)
+                    .create(BookEditViewModel::class.java, CreationExtras.Empty).uiState.value
+            fun movie(id: String?, listId: String?, wishlist: Boolean, finish: Boolean) =
+                container.movieEditViewModelFactory(id, listId, wishlist, finish)
+                    .create(MovieEditViewModel::class.java, CreationExtras.Empty).uiState.value
+
+            val wantedBook = book(null, null, wishlist = true, finish = false)
+            val listBook = book(null, "l1", wishlist = true, finish = false)
+            val markedBook = book("k", null, wishlist = false, finish = true)
+            val wantedMovie = movie(null, null, wishlist = true, finish = false)
+            val listMovie = movie(null, "l1", wishlist = true, finish = false)
+            val markedMovie = movie("m1", null, wishlist = false, finish = true)
+
+            assertEquals(Triple(true, EntryStatus.WISHLIST, null), wantedBook.statusTriple())
+            assertEquals(Triple(false, EntryStatus.FINISHED, today), listBook.statusTriple())
+            assertEquals(Triple(true, EntryStatus.FINISHED, today), markedBook.statusTriple())
+            assertEquals(Triple(true, EntryStatus.WISHLIST, null), wantedMovie.statusTriple())
+            assertEquals(Triple(false, EntryStatus.FINISHED, today), listMovie.statusTriple())
+            assertEquals(Triple(true, EntryStatus.FINISHED, today), markedMovie.statusTriple())
+        }
+
+    private fun BookEditUiState.statusTriple() = Triple(statusEditable, status, dateFinished)
+
+    private fun MovieEditUiState.statusTriple() = Triple(statusEditable, status, dateWatched)
 
     @After
     fun resetMainDispatcher() {

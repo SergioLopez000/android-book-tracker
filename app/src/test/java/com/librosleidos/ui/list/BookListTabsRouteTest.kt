@@ -96,4 +96,30 @@ class BookListTabsRouteTest {
         assertEquals(EntryStatus.WISHLIST, viewModel.uiState.value.status)
         assertEquals(EntryStatus.FINISHED, newViewModel().uiState.value.status)
     }
+
+    /**
+     * want-to-read task 9.1 (design D12): "Add book" reports the selected tab, so the
+     * Want to read tab opens the form with "Want to read"; "Mark as read" reports the book.
+     * Spec: book-entry "Add Book Manually", "Mark a Book as Read".
+     */
+    @Test
+    fun addReportsTheSelectedTab_andMarkAsReadReportsTheBook() {
+        val added = mutableListOf<EntryStatus>()
+        val marked = mutableListOf<String>()
+        composeTestRule.setContent {
+            BookListRoute(
+                viewModel = newViewModel(),
+                onAddRequested = { added += it },
+                onMarkFinished = { marked += it }
+            )
+        }
+
+        composeTestRule.onNodeWithTag(BookListTags.ADD_BUTTON).performClick()
+        composeTestRule.onNodeWithTag(BookListTags.TAB_WISHLIST).performClick()
+        composeTestRule.onNodeWithTag(BookListTags.ADD_BUTTON).performClick()
+        composeTestRule.onNodeWithTag(BookListTags.markFinishedButton("k")).performClick()
+
+        assertEquals(listOf(EntryStatus.FINISHED, EntryStatus.WISHLIST), added)
+        assertEquals(listOf("k"), marked)
+    }
 }

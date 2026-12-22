@@ -22,18 +22,27 @@ import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.librosleidos.domain.model.Book
+import com.librosleidos.domain.model.BookSort
+import com.librosleidos.domain.model.EntryStatus
 import com.librosleidos.domain.model.MinRatingFilter
 import com.librosleidos.domain.model.Movie
+import com.librosleidos.domain.model.Rating
 import com.librosleidos.ui.account.DeleteAccountMessages
 import com.librosleidos.ui.account.DeleteAccountTags
 import com.librosleidos.ui.auth.SignInTags
+import com.librosleidos.ui.edit.BookEditTags
 import com.librosleidos.ui.list.BookListTags
 import com.librosleidos.ui.lists.ListsTags
 import com.librosleidos.ui.movieedit.MovieEditTags
 import com.librosleidos.ui.movies.MovieListTags
 import com.librosleidos.ui.navigation.Section
+import com.librosleidos.ui.stats.StatsTags
+import java.time.Instant
 import java.time.LocalDate
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -355,7 +364,6 @@ class MainActivitySmokeTest {
     @Test
     @Config(sdk = [34], application = SmokeTestApp::class, qualifiers = "w320dp-h640dp")
     fun theFirstMovieRowIsVisibleOnASmallPhoneWithTheBottomBar() {
-        val app = ApplicationProvider.getApplicationContext<SmokeTestApp>()
         runBlocking {
             app.movies.save(
                 Movie("m1", "Past Lives", "", null, null, "", LocalDate.of(2025, 2, 22))
@@ -366,5 +374,185 @@ class MainActivitySmokeTest {
 
         composeTestRule.onNodeWithTag(Section.MOVIES.tag).assertIsDisplayed()
         composeTestRule.onNodeWithTag(MovieListTags.item("m1")).assertIsDisplayed()
+    }
+
+    private val app get() = ApplicationProvider.getApplicationContext<SmokeTestApp>()
+
+    private fun topOf(text: String): Float =
+        composeTestRule.onNodeWithText(text).fetchSemanticsNode().boundsInRoot.top
+
+    private fun saveBookForm() {
+        composeTestRule.onNodeWithTag(BookEditTags.SAVE_BUTTON).performScrollTo().performClick()
+        waitForTag(BookListTags.ADD_BUTTON)
+        composeTestRule.waitForIdle()
+    }
+
+    private fun saveMovieForm() {
+        composeTestRule.onNodeWithTag(MovieEditTags.SAVE_BUTTON).performScrollTo().performClick()
+        waitForTag(MovieListTags.ADD_BUTTON)
+        composeTestRule.waitForIdle()
+    }
+
+    /** From the Want to read tab: the form opens with "Want to read" selected and no date. */
+    private fun addWantToReadBook(title: String) {
+        composeTestRule.onNodeWithTag(BookListTags.ADD_BUTTON).performClick()
+        waitForTag(BookEditTags.STATUS_WISHLIST)
+        composeTestRule.onNodeWithTag(BookEditTags.STATUS_WISHLIST).assertIsSelected()
+        composeTestRule.onNodeWithTag(BookEditTags.STATUS_FINISHED).assertIsNotSelected()
+        composeTestRule.onNodeWithTag(BookEditTags.DATE_FIELD).assertDoesNotExist()
+        composeTestRule.onNodeWithTag(BookEditTags.TITLE_FIELD).performTextInput(title)
+        saveBookForm()
+        waitForText(title)
+    }
+
+    /**
+     * want-to-read task 9.1 (design D6, D12). Spec book-entry "Add Book Manually", book-library
+     * "Want to Read Tab" (oldest added first; a book moved back goes to the end of the queue).
+     */
+    @Test
+    @Config(sdk = [34], application = SmokeTestApp::class, qualifiers = "w411dp-h2000dp")
+    fun wantToReadAdd_queuesBooksOldestFirst_andABookMovedBackGoesLast() {
+        runBlocking {
+            app.books.save(
+                Book(
+                    id = "d",
+                    title = "Dune",
+                    author = "Frank Herbert",
+                    coverUrl = null,
+                    rating = Rating(9),
+                    review = "",
+                    dateFinished = LocalDate.of(2025, 1, 15)
+                )
+            )
+        }
+        waitForTag(BookListTags.item("d"))
+        composeTestRule.onNodeWithTag(BookListTags.TAB_WISHLIST).performClick()
+
+        addWantToReadBook("Zebra")
+        composeTestRule.onNodeWithTag(BookListTags.TAB_WISHLIST).assertIsSelected()
+        addWantToReadBook("Alpha")
+        assert(topOf("Zebra") < topOf("Alpha")) { "the second book must be listed below the first" }
+
+        composeTestRule.onNodeWithTag(BookListTags.TAB_FINISHED).performClick()
+        waitForText("Dune")
+        composeTestRule.onNodeWithText("Zebra").assertDoesNotExist()
+        composeTestRule.onNodeWithText("Alpha").assertDoesNotExist()
+        composeTestRule.onNodeWithTag(BookListTags.item("d"))
+            .performTouchInput { click(Offset(20f, 20f)) }
+        waitForTag(BookEditTags.STATUS_WISHLIST)
+        composeTestRule.onNodeWithTag(BookEditTags.STATUS_FINISHED).assertIsSelected()
+        composeTestRule.onNodeWithTag(BookEditTags.STATUS_WISHLIST).performClick()
+        composeTestRule.onNodeWithTag(BookEditTags.STATUS_WARNING).assertExists()
+        saveBookForm()
+
+        composeTestRule.onNodeWithTag(BookListTags.TAB_WISHLIST).performClick()
+        waitForText("Dune")
+        assert(topOf("Alpha") < topOf("Dune")) { "a book moved back must be listed last" }
+        val stored = runBlocking { app.books.findById("d") }
+        assertEquals(EntryStatus.WISHLIST, stored?.status)
+        assertEquals(null, stored?.rating)
+    }
+
+    /**
+     * want-to-read task 9.1 (design D12, D14). Spec book-entry "Mark a Book as Read",
+     * library-statistics: the book counts only once it is read.
+     */
+    @Test
+    @Config(sdk = [34], application = SmokeTestApp::class, qualifiers = "w411dp-h2000dp")
+    fun markAsRead_opensTheFormAsReadWithToday_andMovesTheBookToRead() {
+        val today = LocalDate.now()
+        runBlocking {
+            app.books.save(
+                Book(
+                    id = "k",
+                    title = "Kindred",
+                    author = "Octavia E. Butler",
+                    coverUrl = null,
+                    rating = null,
+                    review = "",
+                    dateFinished = null,
+                    status = EntryStatus.WISHLIST,
+                    addedAt = Instant.parse("2026-01-05T10:00:00Z")
+                )
+            )
+        }
+        waitForTag(BookListTags.STATS_BUTTON)
+        composeTestRule.onNodeWithTag(BookListTags.STATS_BUTTON).performClick()
+        waitForTag(StatsTags.BOOKS.emptyState)
+        back()
+
+        composeTestRule.onNodeWithTag(BookListTags.TAB_WISHLIST).performClick()
+        waitForTag(BookListTags.markFinishedButton("k"))
+        composeTestRule.onNodeWithTag(BookListTags.markFinishedButton("k")).performClick()
+        waitForTag(BookEditTags.STATUS_FINISHED)
+        composeTestRule.onNodeWithTag(BookEditTags.STATUS_FINISHED).assertIsSelected()
+        composeTestRule.onNodeWithTag(BookEditTags.DATE_FIELD).assertTextContains(today.toString())
+        saveBookForm()
+
+        waitForText("Nothing in Want to read yet. Add a book you plan to read.")
+        composeTestRule.onNodeWithTag(BookListTags.TAB_FINISHED).performClick()
+        waitForTag(BookListTags.item("k"))
+        val stored = runBlocking { app.books.findById("k") }
+        assertEquals(EntryStatus.FINISHED, stored?.status)
+        assertEquals(today, stored?.dateFinished)
+        composeTestRule.onNodeWithTag(BookListTags.STATS_BUTTON).performClick()
+        waitForCount(StatsTags.BOOKS.count(today.year))
+        composeTestRule.onNodeWithTag(StatsTags.BOOKS.count(today.year), useUnmergedTree = true)
+            .assertTextContains("1")
+    }
+
+    /**
+     * want-to-read task 9.1 and 9.3 (design D12). Spec movie-entry "Add Movie Manually",
+     * "Mark a Movie as Watched" (title "Edit movie"), library-statistics.
+     */
+    @Test
+    @Config(sdk = [34], application = SmokeTestApp::class, qualifiers = "w411dp-h2000dp")
+    fun wantToWatchAdd_andMarkAsWatched_moveTheMovieToWatched() {
+        val today = LocalDate.now()
+        open(Section.MOVIES)
+        waitForTag(MovieListTags.TAB_WISHLIST)
+        composeTestRule.onNodeWithTag(MovieListTags.TAB_WISHLIST).performClick()
+        composeTestRule.onNodeWithTag(MovieListTags.ADD_BUTTON).performClick()
+        waitForTag(MovieEditTags.STATUS_WISHLIST)
+        composeTestRule.onNodeWithText("Add movie").assertExists()
+        composeTestRule.onNodeWithTag(MovieEditTags.STATUS_WISHLIST).assertIsSelected()
+        composeTestRule.onNodeWithTag(MovieEditTags.DATE_FIELD).assertDoesNotExist()
+        composeTestRule.onNodeWithTag(MovieEditTags.TITLE_FIELD).performTextInput("Perfect Days")
+        saveMovieForm()
+        waitForText("Perfect Days")
+        val id = runBlocking {
+            app.movies.observe(BookSort.DATE_FINISHED_DESC, null, null, EntryStatus.WISHLIST)
+                .first().single().id
+        }
+        composeTestRule.onNodeWithTag(MovieListTags.TAB_FINISHED).performClick()
+        waitForText("No movies yet. Add one to get started.")
+        composeTestRule.onNodeWithTag(MovieListTags.STATS_BUTTON).performClick()
+        waitForTag(StatsTags.MOVIES.emptyState)
+        back()
+
+        composeTestRule.onNodeWithTag(MovieListTags.TAB_WISHLIST).performClick()
+        waitForTag(MovieListTags.markFinishedButton(id))
+        composeTestRule.onNodeWithTag(MovieListTags.markFinishedButton(id)).performClick()
+        waitForTag(MovieEditTags.STATUS_FINISHED)
+        composeTestRule.onNodeWithText("Edit movie").assertExists()
+        composeTestRule.onNodeWithTag(MovieEditTags.STATUS_FINISHED).assertIsSelected()
+        composeTestRule.onNodeWithTag(MovieEditTags.DATE_FIELD).assertTextContains(today.toString())
+        saveMovieForm()
+
+        waitForText("Nothing in Want to watch yet. Add a movie you plan to watch.")
+        composeTestRule.onNodeWithTag(MovieListTags.TAB_FINISHED).performClick()
+        waitForTag(MovieListTags.item(id))
+        val stored = runBlocking { app.movies.findById(id) }
+        assertEquals(EntryStatus.FINISHED, stored?.status)
+        assertEquals(today, stored?.dateWatched)
+        composeTestRule.onNodeWithTag(MovieListTags.STATS_BUTTON).performClick()
+        waitForCount(StatsTags.MOVIES.count(today.year))
+        composeTestRule.onNodeWithTag(StatsTags.MOVIES.count(today.year), useUnmergedTree = true)
+            .assertTextContains("1")
+    }
+
+    private fun waitForCount(tag: String) = composeTestRule.waitUntil(timeoutMillis = 5_000) {
+        composeTestRule.onAllNodesWithTag(tag, useUnmergedTree = true)
+            .fetchSemanticsNodes().isNotEmpty()
     }
 }

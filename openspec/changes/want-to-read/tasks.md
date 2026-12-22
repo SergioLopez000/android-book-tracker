@@ -193,10 +193,10 @@ Files: `A/MainActivity.kt` (edit routes gain `wishlist` and `finish` boolean arg
 
 Risk: 5 (first build that writes `status: "wishlist"` and `addedAt`; denied by older rules, so it must not merge before 1a and 1b are deployed to dev, and must not be promoted before the rules reach that environment).
 
-- [ ] 9.1 RED: smoke: on the Want to read tab "Add book" opens the form with "Want to read" selected; saving shows the book on that tab only; a second added book shows below it (end of the queue); a read book moved back shows last; "Mark as read" opens the form with "Read" and today; saving moves it to the Read tab with the same id; the Book statistics count it only after that; same flow for movies. Fails: routes and actions not wired. Spec: BE "Add Book Manually", "Mark a Book as Read"; ME "Add Movie Manually", "Mark a Movie as Watched"; BL/ML wishlist order; LS.
-- [ ] 9.2 RED: list forms ("Add book" in a book list, a list movie edit) show no status control and save finished copies; the copy picker never lists a wishlist book. Spec: SBL "Only Finished Entries in Lists".
-- [ ] 9.3 GREEN: routes, factories, route callbacks. PRESERVE: existing navigation, edit, list-detail and statistics smoke tests green; the edit title is "Edit movie" for mark-as-watched.
-- [ ] 9.4 Commit `feat(app): wire want to read and mark as finished`. Rollback boundary: revert this PR first in any rollback; wishlist documents already stored stay in Firestore, invisible to builds without the feature and harmless.
+- [x] 9.1 RED: smoke: on the Want to read tab "Add book" opens the form with "Want to read" selected; saving shows the book on that tab only; a second added book shows below it (end of the queue); a read book moved back shows last; "Mark as read" opens the form with "Read" and today; saving moves it to the Read tab with the same id; the Book statistics count it only after that; same flow for movies. Fails: routes and actions not wired. Spec: BE "Add Book Manually", "Mark a Book as Read"; ME "Add Movie Manually", "Mark a Movie as Watched"; BL/ML wishlist order; LS.
+- [x] 9.2 RED: list forms ("Add book" in a book list, a list movie edit) show no status control and save finished copies; the copy picker never lists a wishlist book. Spec: SBL "Only Finished Entries in Lists".
+- [x] 9.3 GREEN: routes, factories, route callbacks. PRESERVE: existing navigation, edit, list-detail and statistics smoke tests green; the edit title is "Edit movie" for mark-as-watched.
+- [x] 9.4 Commit `feat(app): wire want to read and mark as finished`. Rollback boundary: revert this PR first in any rollback; wishlist documents already stored stay in Firestore, invisible to builds without the feature and harmless.
 
 ## Slice 10 (PR10): E2e and docs (~400 lines)
 
