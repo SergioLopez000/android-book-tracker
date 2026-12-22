@@ -2,13 +2,16 @@ package com.librosleidos.ui.edit
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.librosleidos.domain.model.Book
 import com.librosleidos.domain.model.BookMetadata
+import com.librosleidos.domain.model.EntryStatus
 import com.librosleidos.domain.usecase.GetBookByIdUseCase
 import com.librosleidos.domain.usecase.SaveBookOutcome
 import com.librosleidos.domain.usecase.SaveBookRejection
 import com.librosleidos.domain.usecase.SaveBookRequest
 import com.librosleidos.domain.usecase.SaveBookUseCase
 import com.librosleidos.domain.usecase.SearchBookMetadataUseCase
+import java.time.Clock
 import java.time.LocalDate
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
@@ -48,15 +51,34 @@ sealed interface BookEditEffect {
  * Degradation" requirement, whose two scenarios ("No results from either
  * source" vs. "Network failure during lookup") call for distinguishable
  * messaging that the current use-case contract cannot provide.
+ *
+ * want-to-read design D11, D12 (spec book-entry "Book Status", "Choose Date
+ * Finished", "Mark a Book as Read", "Move a Book Back to Want to Read"):
+ * [statusEditable] shows the status control; a new book starts with
+ * [initialStatus], read with today from [clock] or want to read without a
+ * date. A loaded want-to-read book opens without a date unless [markFinished],
+ * which opens it as read with today, no rating and an empty comment.
  */
+@Suppress("LongParameterList")
 class BookEditViewModel(
     private val saveBook: SaveBookUseCase,
     private val searchMetadata: SearchBookMetadataUseCase,
     private val getBookById: GetBookByIdUseCase,
-    bookId: String? = null
+    bookId: String? = null,
+    statusEditable: Boolean = false,
+    initialStatus: EntryStatus = EntryStatus.FINISHED,
+    private val markFinished: Boolean = false,
+    private val clock: Clock = Clock.systemDefaultZone()
 ) : ViewModel() {
 
-    private val _uiState = MutableStateFlow(BookEditUiState(id = bookId))
+    private val _uiState = MutableStateFlow(
+        BookEditUiState(
+            id = bookId,
+            status = initialStatus,
+            dateFinished = LocalDate.now(clock).takeIf { initialStatus == EntryStatus.FINISHED },
+            statusEditable = statusEditable
+        )
+    )
     val uiState: StateFlow<BookEditUiState> = _uiState.asStateFlow()
 
     private val _effects = Channel<BookEditEffect>(Channel.BUFFERED)
@@ -70,17 +92,39 @@ class BookEditViewModel(
                     _uiState.update { it.copy(notFound = true) }
                     return@launch
                 }
-                _uiState.update {
-                    it.copy(
-                        id = book.id,
-                        title = book.title,
-                        author = book.author,
-                        coverUrl = book.coverUrl,
-                        rating = book.rating?.value,
-                        review = book.review,
-                        dateFinished = book.dateFinished ?: it.dateFinished
-                    )
-                }
+                _uiState.update { loaded(it, book) }
+            }
+        }
+    }
+
+    private fun loaded(state: BookEditUiState, book: Book): BookEditUiState {
+        val form = state.copy(
+            id = book.id,
+            title = book.title,
+            author = book.author,
+            coverUrl = book.coverUrl,
+            rating = book.rating?.value,
+            review = book.review,
+            dateFinished = book.dateFinished,
+            status = book.status,
+            loadedStatus = book.status,
+            addedAt = book.addedAt
+        )
+        return if (markFinished) asRead(form) else form
+    }
+
+    /** "Read" keeps a draft date; a want-to-read book has none, so it gets today (D12). */
+    private fun asRead(state: BookEditUiState): BookEditUiState = state.copy(
+        status = EntryStatus.FINISHED,
+        dateFinished =
+            state.dateFinished ?: LocalDate.now(clock)
+    )
+
+    fun onStatusChanged(status: EntryStatus) {
+        _uiState.update {
+            when (status) {
+                EntryStatus.FINISHED -> asRead(it)
+                EntryStatus.WISHLIST -> it.copy(status = EntryStatus.WISHLIST)
             }
         }
     }
@@ -134,17 +178,7 @@ class BookEditViewModel(
         if (current.notFound) return
         _uiState.update { it.copy(isSaving = true, fieldErrors = emptyMap()) }
         viewModelScope.launch {
-            val outcome = saveBook(
-                SaveBookRequest(
-                    id = current.id,
-                    title = current.title,
-                    author = current.author,
-                    coverUrl = current.coverUrl,
-                    rating = current.rating,
-                    review = current.review,
-                    dateFinished = current.dateFinished
-                )
-            )
+            val outcome = saveBook(saveRequestOf(current))
             when (outcome) {
                 is SaveBookOutcome.Saved -> {
                     _uiState.update { it.copy(id = outcome.id, isSaving = false) }
@@ -160,6 +194,26 @@ class BookEditViewModel(
             }
         }
     }
+}
+
+/**
+ * The save request of the form (want-to-read design D12): a want-to-read book drops the draft date,
+ * rating and comment and sends the date added it loaded (null for a new one or a read book moved
+ * back, so the server stamps it); a read book never sends a date added.
+ */
+private fun saveRequestOf(state: BookEditUiState): SaveBookRequest {
+    val wishlist = state.status == EntryStatus.WISHLIST
+    return SaveBookRequest(
+        id = state.id,
+        title = state.title,
+        author = state.author,
+        coverUrl = state.coverUrl,
+        rating = if (wishlist) null else state.rating,
+        review = if (wishlist) "" else state.review,
+        dateFinished = if (wishlist) null else state.dateFinished,
+        status = state.status,
+        addedAt = if (wishlist) state.addedAt else null
+    )
 }
 
 /** The form field and message of a save rejection (want-to-read design D13). */

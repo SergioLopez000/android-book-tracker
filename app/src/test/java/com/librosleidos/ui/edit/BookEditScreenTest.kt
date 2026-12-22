@@ -4,7 +4,15 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -13,6 +21,8 @@ import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.librosleidos.domain.model.BookMetadata
+import com.librosleidos.domain.model.EntryStatus
+import java.time.LocalDate
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -321,5 +331,165 @@ class BookEditScreenTest {
         composeTestRule.onNodeWithTag(BookEditTags.NOT_FOUND_BACK_BUTTON).performClick()
 
         assert(backInvoked) { "expected the back action to invoke onCancelRequested" }
+    }
+
+    // --- want-to-read slice 7b (spec book-entry "Choose Date Finished", "Book Status",
+    // "Move a Book Back to Want to Read", "Book Status Tags"; design D11, D12, D13) ---
+
+    private val today = LocalDate.of(2025, 3, 15)
+    private val dates = mutableListOf<LocalDate>()
+    private val statuses = mutableListOf<EntryStatus>()
+
+    private fun setForm(state: BookEditUiState) {
+        composeTestRule.setContent {
+            BookEditScreen(
+                state = state,
+                onTitleChanged = {},
+                onAuthorChanged = {},
+                onRatingChanged = {},
+                onReviewChanged = {},
+                onSearchQueryChanged = {},
+                onSearchRequested = {},
+                onResultSelected = {},
+                onSaveRequested = {},
+                onCancelRequested = {},
+                onDateFinishedChanged = { dates += it },
+                onStatusChanged = { statuses += it },
+                today = today
+            )
+        }
+    }
+
+    @Test
+    fun readBook_showsDateFinishedWithItsLabelAndStoredDate() {
+        setForm(noOpState.copy(dateFinished = LocalDate.of(2024, 11, 3)))
+
+        composeTestRule.onNodeWithText("Date finished").assertExists()
+        composeTestRule.onNodeWithTag("book_edit_date_field").assertTextContains("2024-11-03")
+    }
+
+    @Test
+    fun datePicker_isTagged_presetToTheValue_andConfirmReportsIt() {
+        setForm(noOpState.copy(dateFinished = LocalDate.of(2025, 2, 22)))
+
+        composeTestRule.onNodeWithContentDescription("Choose date finished").performClick()
+        composeTestRule.onNodeWithTag("book_edit_date_dialog").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("book_edit_date_confirm_button").performClick()
+
+        assertEquals(listOf(LocalDate.of(2025, 2, 22)), dates)
+    }
+
+    @Test
+    fun datePicker_dismissKeepsTheDate() {
+        setForm(noOpState.copy(dateFinished = LocalDate.of(2025, 2, 22)))
+
+        composeTestRule.onNodeWithTag("book_edit_date_field").performClick()
+        composeTestRule.onNodeWithText("Close").performClick()
+
+        assertEquals(emptyList<LocalDate>(), dates)
+        composeTestRule.onNodeWithTag("book_edit_date_field").assertTextContains("2025-02-22")
+    }
+
+    @Test
+    fun datePicker_daysAfterTodayAreDisabled() {
+        setForm(noOpState.copy(dateFinished = today))
+
+        composeTestRule.onNodeWithTag("book_edit_date_field").performClick()
+
+        composeTestRule.onNode(hasText("March 14, 2025", substring = true)).assertIsEnabled()
+        composeTestRule.onNode(hasText("March 16, 2025", substring = true)).assertIsNotEnabled()
+    }
+
+    @Test
+    fun statusNotEditable_rendersNoStatusControl() {
+        setForm(noOpState)
+
+        composeTestRule.onNodeWithTag("book_edit_status_finished").assertDoesNotExist()
+        composeTestRule.onNodeWithTag("book_edit_status_wishlist").assertDoesNotExist()
+        composeTestRule.onNodeWithTag("book_edit_date_field").assertExists()
+    }
+
+    @Test
+    fun statusEditable_readSelected_announcesReadSelectedAndWantToReadNot() {
+        setForm(noOpState.copy(statusEditable = true))
+
+        composeTestRule.onNodeWithText("Status").assertExists()
+        composeTestRule.onNodeWithTag("book_edit_status_finished")
+            .assertTextContains("Read").assertIsSelected()
+        composeTestRule.onNodeWithTag("book_edit_status_wishlist")
+            .assertTextContains("Want to read").assertIsNotSelected()
+    }
+
+    @Test
+    fun statusEditable_wantToReadSelected_announcesTheOppositeSelection() {
+        setForm(
+            noOpState.copy(
+                statusEditable = true,
+                status = EntryStatus.WISHLIST,
+                dateFinished = null
+            )
+        )
+
+        composeTestRule.onNodeWithTag("book_edit_status_finished").assertIsNotSelected()
+        composeTestRule.onNodeWithTag("book_edit_status_wishlist").assertIsSelected()
+    }
+
+    @Test
+    fun selectingAStatusReportsIt() {
+        setForm(noOpState.copy(statusEditable = true))
+
+        composeTestRule.onNodeWithTag("book_edit_status_wishlist").performClick()
+
+        assertEquals(listOf(EntryStatus.WISHLIST), statuses)
+    }
+
+    @Test
+    fun wantToRead_hidesDateRatingAndComment_andKeepsTitleAuthorAndLookup() {
+        setForm(
+            noOpState.copy(
+                statusEditable = true,
+                status = EntryStatus.WISHLIST,
+                dateFinished = null
+            )
+        )
+
+        composeTestRule.onNodeWithTag("book_edit_date_field").assertDoesNotExist()
+        composeTestRule.onNodeWithTag("book_edit_rating_slider").assertDoesNotExist()
+        composeTestRule.onNodeWithTag("book_edit_review_field").assertDoesNotExist()
+        composeTestRule.onNodeWithTag("book_edit_title_field").assertExists()
+        composeTestRule.onNodeWithTag("book_edit_author_field").assertExists()
+        composeTestRule.onNodeWithTag("book_edit_search_field").assertExists()
+        composeTestRule.onNodeWithTag("book_edit_status_warning").assertDoesNotExist()
+    }
+
+    @Test
+    fun readBookMovedToWantToRead_showsTheWarning() {
+        setForm(
+            noOpState.copy(
+                id = "7",
+                statusEditable = true,
+                status = EntryStatus.WISHLIST,
+                loadedStatus = EntryStatus.FINISHED,
+                rating = 8
+            )
+        )
+
+        composeTestRule.onNodeWithTag("book_edit_status_warning").assertTextContains(
+            "Saving as want to read removes the date finished, the rating and the comment."
+        )
+    }
+
+    @Test
+    fun statusRejection_isShownUnderTheStatusControl() {
+        setForm(
+            noOpState.copy(
+                statusEditable = true,
+                fieldErrors = mapOf(BookEditField.STATUS to "Lists only hold read books.")
+            )
+        )
+
+        composeTestRule.onNodeWithTag(
+            "book_edit_error_status"
+        ).assertTextContains("Lists only hold read books.")
     }
 }

@@ -4,6 +4,7 @@ import app.cash.turbine.test
 import com.librosleidos.domain.model.Book
 import com.librosleidos.domain.model.BookMetadata
 import com.librosleidos.domain.model.BookSort
+import com.librosleidos.domain.model.EntryStatus
 import com.librosleidos.domain.model.Rating
 import com.librosleidos.domain.port.BookMetadataSource
 import com.librosleidos.domain.usecase.FakeBookRepository
@@ -12,11 +13,15 @@ import com.librosleidos.domain.usecase.SaveBookRejection
 import com.librosleidos.domain.usecase.SaveBookUseCase
 import com.librosleidos.domain.usecase.SearchBookMetadataUseCase
 import com.librosleidos.ui.MainDispatcherRule
+import java.time.Clock
+import java.time.Instant
 import java.time.LocalDate
+import java.time.ZoneOffset
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -54,16 +59,218 @@ class BookEditViewModelTest {
         dateFinished = LocalDate.of(2026, 1, 10)
     )
 
+    private val today = LocalDate.of(2026, 3, 10)
+    private val fixedClock = Clock.fixed(today.atStartOfDay().toInstant(ZoneOffset.UTC), ZoneOffset.UTC)
+    private val addedOn = Instant.parse("2026-03-01T09:00:00Z")
+
+    private val wishlistBook = Book(
+        id = "9",
+        title = "Kindred",
+        author = "Octavia E. Butler",
+        coverUrl = null,
+        rating = null,
+        review = "",
+        dateFinished = null,
+        status = EntryStatus.WISHLIST,
+        addedAt = addedOn
+    )
+
+    @Suppress("LongParameterList")
     private fun viewModel(
         repository: FakeBookRepository = FakeBookRepository(),
         metadataSource: BookMetadataSource = FakeBookMetadataSource(),
-        bookId: String? = null
+        bookId: String? = null,
+        statusEditable: Boolean = false,
+        initialStatus: EntryStatus = EntryStatus.FINISHED,
+        markFinished: Boolean = false
     ) = BookEditViewModel(
-        saveBook = SaveBookUseCase(repository),
+        saveBook = SaveBookUseCase(repository, clock = fixedClock),
         searchMetadata = SearchBookMetadataUseCase(metadataSource),
         getBookById = GetBookByIdUseCase(repository),
-        bookId = bookId
+        bookId = bookId,
+        statusEditable = statusEditable,
+        initialStatus = initialStatus,
+        markFinished = markFinished,
+        clock = fixedClock
     )
+
+    private suspend fun BookEditViewModel.saveAndAwait() {
+        effects.test {
+            onSaveRequested()
+            assertEquals(BookEditEffect.SaveCompleted, awaitItem())
+        }
+    }
+
+    // --- want-to-read slice 7b (spec book-entry "Book Status", "Mark a Book as Read",
+    // "Move a Book Back to Want to Read", "Choose Date Finished"; design D11, D12) ---
+
+    @Test
+    fun `by default the status is not editable and a new book is read today and saved read`() = runTest {
+        val repository = FakeBookRepository()
+        val vm = viewModel(repository = repository)
+
+        val initial = vm.uiState.value
+        assertFalse(initial.statusEditable)
+        assertEquals(EntryStatus.FINISHED, initial.status)
+        assertEquals(today, initial.dateFinished)
+
+        vm.onTitleChanged("Dune")
+        vm.saveAndAwait()
+
+        val stored = repository.findById(vm.uiState.value.id!!)!!
+        assertEquals(EntryStatus.FINISHED, stored.status)
+        assertEquals(today, stored.dateFinished)
+        assertNull(stored.addedAt)
+    }
+
+    @Test
+    fun `a picked date finished is saved`() = runTest {
+        val repository = FakeBookRepository()
+        val vm = viewModel(repository = repository)
+
+        vm.onTitleChanged("Dune")
+        vm.onDateFinishedChanged(LocalDate.of(2025, 2, 22))
+        vm.saveAndAwait()
+
+        assertEquals(LocalDate.of(2025, 2, 22), repository.findById(vm.uiState.value.id!!)?.dateFinished)
+    }
+
+    @Test
+    fun `a new want-to-read book has no date and saves without date, rating, comment or date added`() = runTest {
+        val repository = FakeBookRepository()
+        val vm = viewModel(repository = repository, statusEditable = true, initialStatus = EntryStatus.WISHLIST)
+
+        val initial = vm.uiState.value
+        assertEquals(EntryStatus.WISHLIST, initial.status)
+        assertNull(initial.dateFinished)
+        assertFalse(initial.statusWarningShown)
+
+        vm.onTitleChanged("Kindred")
+        vm.onAuthorChanged("Octavia E. Butler")
+        vm.saveAndAwait()
+
+        val stored = repository.findById(vm.uiState.value.id!!)!!
+        assertEquals(EntryStatus.WISHLIST, stored.status)
+        assertNull(stored.dateFinished)
+        assertNull(stored.rating)
+        assertEquals("", stored.review)
+        assertNull(stored.addedAt)
+    }
+
+    @Test
+    fun `a loaded want-to-read book opens without a date and keeps its date added when saved`() = runTest {
+        val repository = FakeBookRepository(seed = listOf(wishlistBook))
+        val vm = viewModel(repository = repository, bookId = "9", statusEditable = true)
+
+        val loaded = vm.uiState.value
+        assertEquals(EntryStatus.WISHLIST, loaded.status)
+        assertNull(loaded.dateFinished)
+
+        vm.onTitleChanged("Kindred (new ed.)")
+        vm.saveAndAwait()
+
+        val stored = repository.findById("9")!!
+        assertEquals("Kindred (new ed.)", stored.title)
+        assertEquals(EntryStatus.WISHLIST, stored.status)
+        assertEquals(addedOn, stored.addedAt)
+    }
+
+    @Test
+    fun `want to read on a read book shows the warning and saves it without date, rating, comment or date added`() = runTest {
+        val repository = FakeBookRepository(seed = listOf(existingBook))
+        val vm = viewModel(repository = repository, bookId = "7", statusEditable = true)
+        assertFalse(vm.uiState.value.statusWarningShown)
+
+        vm.onStatusChanged(EntryStatus.WISHLIST)
+
+        assertTrue(vm.uiState.value.statusWarningShown)
+        vm.saveAndAwait()
+        val stored = repository.findById("7")!!
+        assertEquals(EntryStatus.WISHLIST, stored.status)
+        assertNull(stored.dateFinished)
+        assertNull(stored.rating)
+        assertEquals("", stored.review)
+        assertNull(stored.addedAt)
+    }
+
+    @Test
+    fun `selecting read again before saving restores the date, rating and comment`() = runTest {
+        val repository = FakeBookRepository(seed = listOf(existingBook))
+        val vm = viewModel(repository = repository, bookId = "7", statusEditable = true)
+
+        vm.onStatusChanged(EntryStatus.WISHLIST)
+        vm.onStatusChanged(EntryStatus.FINISHED)
+
+        val state = vm.uiState.value
+        assertEquals(EntryStatus.FINISHED, state.status)
+        assertEquals(LocalDate.of(2026, 1, 10), state.dateFinished)
+        assertEquals(8, state.rating)
+        assertEquals("Classic cyberpunk.", state.review)
+        assertFalse(state.statusWarningShown)
+        vm.saveAndAwait()
+        assertEquals(existingBook, repository.findById("7"))
+    }
+
+    @Test
+    fun `mark finished on a want-to-read book prefills read, today, not rated and an empty comment`() = runTest {
+        val repository = FakeBookRepository(seed = listOf(wishlistBook))
+        val vm = viewModel(repository = repository, bookId = "9", statusEditable = true, markFinished = true)
+
+        val state = vm.uiState.value
+        assertEquals(EntryStatus.FINISHED, state.status)
+        assertEquals(today, state.dateFinished)
+        assertNull(state.rating)
+        assertEquals("", state.review)
+        assertFalse(state.statusWarningShown)
+
+        vm.onRatingChanged(9)
+        vm.saveAndAwait()
+        val stored = repository.findById("9")!!
+        assertEquals(EntryStatus.FINISHED, stored.status)
+        assertEquals(today, stored.dateFinished)
+        assertEquals(Rating(9), stored.rating)
+        assertNull(stored.addedAt)
+    }
+
+    @Test
+    fun `selecting read on a want-to-read book behaves like mark as read`() = runTest {
+        val vm = viewModel(
+            repository = FakeBookRepository(seed = listOf(wishlistBook)),
+            bookId = "9",
+            statusEditable = true
+        )
+
+        vm.onStatusChanged(EntryStatus.FINISHED)
+
+        val state = vm.uiState.value
+        assertEquals(EntryStatus.FINISHED, state.status)
+        assertEquals(today, state.dateFinished)
+        assertNull(state.rating)
+        assertEquals("", state.review)
+    }
+
+    @Test
+    fun `mark finished without saving leaves the book in the wishlist`() = runTest {
+        val repository = FakeBookRepository(seed = listOf(wishlistBook))
+        viewModel(repository = repository, bookId = "9", statusEditable = true, markFinished = true)
+
+        assertEquals(0, repository.saveCount)
+        assertEquals(wishlistBook, repository.findById("9"))
+    }
+
+    @Test
+    fun `mark finished on a read book keeps its stored values`() = runTest {
+        val vm = viewModel(
+            repository = FakeBookRepository(seed = listOf(existingBook)),
+            bookId = "7",
+            markFinished = true
+        )
+
+        val state = vm.uiState.value
+        assertEquals(LocalDate.of(2026, 1, 10), state.dateFinished)
+        assertEquals(8, state.rating)
+        assertEquals("Classic cyberpunk.", state.review)
+    }
 
     @Test
     fun `initial state for a new book has no id and empty fields`() = runTest {

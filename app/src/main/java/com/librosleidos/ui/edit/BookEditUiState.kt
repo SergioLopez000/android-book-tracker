@@ -1,6 +1,8 @@
 package com.librosleidos.ui.edit
 
 import com.librosleidos.domain.model.BookMetadata
+import com.librosleidos.domain.model.EntryStatus
+import java.time.Instant
 import java.time.LocalDate
 
 /**
@@ -12,6 +14,14 @@ import java.time.LocalDate
  * search box needs its own editable text separate from the (possibly
  * already-prefilled) `title` field, so a user can search for one title
  * while still editing a different one.
+ *
+ * want-to-read design D12: [status] is the chosen status, [loadedStatus] the
+ * stored one (null for a new book), [addedAt] the date added as loaded (sent
+ * back only when a want-to-read book is saved as one). [dateFinished], [rating]
+ * and [review] keep their draft values while "Want to read" is selected, so
+ * selecting "Read" again restores them; [dateFinished] is null on a
+ * want-to-read book until "Read" is selected. [statusEditable] shows the
+ * status control (hidden until the personal forms are wired, slice 9).
  */
 data class BookEditUiState(
     val id: String? = null,
@@ -20,14 +30,22 @@ data class BookEditUiState(
     val coverUrl: String? = null,
     val rating: Int? = null,
     val review: String = "",
-    val dateFinished: LocalDate = LocalDate.now(),
+    val dateFinished: LocalDate? = LocalDate.now(),
     val searchQuery: String = "",
     val search: SearchState = SearchState.Idle,
     val fieldErrors: Map<BookEditField, String> = emptyMap(),
     val isSaving: Boolean = false,
     /** True when the requested book id does not exist (design D11): no form, no save. */
-    val notFound: Boolean = false
-)
+    val notFound: Boolean = false,
+    val status: EntryStatus = EntryStatus.FINISHED,
+    val loadedStatus: EntryStatus? = null,
+    val addedAt: Instant? = null,
+    val statusEditable: Boolean = false
+) {
+    /** A read book switched to "Want to read" loses its date, rating and comment on save (spec S6). */
+    val statusWarningShown: Boolean
+        get() = status == EntryStatus.WISHLIST && loadedStatus == EntryStatus.FINISHED
+}
 
 /**
  * Metadata lookup state (design: `book-metadata-lookup`). [Unavailable] is
