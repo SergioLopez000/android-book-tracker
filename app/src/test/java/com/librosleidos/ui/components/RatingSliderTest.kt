@@ -1,5 +1,10 @@
 package com.librosleidos.ui.components
 
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -255,6 +260,46 @@ class RatingSliderTest {
         assertSliderState("10 of 10")
     }
 
+    /**
+     * A scroll of the form that starts on the empty slider is not a tap: it sets no rating (e2e run
+     * 51043737199: the swipe that scrolled to "Save" began on the just-cleared slider and rated the book).
+     */
+    @Test
+    fun scrollStartingOnTheEmptySlider_setsNoRating() {
+        composeTestRule.setContent {
+            RinconDeLecturaTheme {
+                var value by remember { mutableStateOf<Int?>(null) }
+                Column(
+                    modifier = Modifier
+                        .testTag(SCROLL_HOST)
+                        .verticalScroll(rememberScrollState())
+                ) {
+                    RatingSlider(
+                        value = value,
+                        modifier = Modifier.testTag(HOST),
+                        onValueChange = {
+                            emitted += it
+                            value = it
+                        }
+                    )
+                    Spacer(modifier = Modifier.height(2000.dp))
+                }
+            }
+        }
+        val sliderBounds = slider().getUnclippedBoundsInRoot()
+        val scrollHost = composeTestRule.onNodeWithTag(SCROLL_HOST)
+        val y =
+            (sliderBounds.top + sliderBounds.bottom) / 2 - scrollHost.getUnclippedBoundsInRoot().top
+
+        scrollHost.performTouchInput {
+            val start = Offset(width / 2f, y.toPx())
+            swipe(start, start - Offset(0f, 300f))
+        }
+
+        assertTrue("emitted $emitted", emitted.isEmpty())
+        assertSliderState(RatingText.NOT_RATED)
+    }
+
     @Test
     fun clear_emptiesTheRatingAndFocusesTheSlider() {
         showSlider(7)
@@ -286,5 +331,6 @@ class RatingSliderTest {
 
     private companion object {
         const val HOST = "rating_slider_host"
+        const val SCROLL_HOST = "rating_slider_scroll_host"
     }
 }

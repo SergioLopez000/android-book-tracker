@@ -189,22 +189,27 @@ private class EmissionTracker {
  * Material3 slider reports nothing for a tap at stop 1 (the value does not
  * change). After the slider handled the gesture (final pass), if nothing was
  * sent yet and the rating is still empty, send the stop under the release
- * point. Observes only, consumes nothing.
+ * point. Only a tap counts: a gesture that moved past the touch slop (for
+ * example a scroll of the form that started on the slider) sends nothing.
+ * Observes only, consumes nothing.
  */
 private suspend fun PointerInputScope.setTappedValueWhenEmpty(
     tracker: EmissionTracker,
     emit: (Int?) -> Unit
 ) {
     awaitEachGesture {
-        awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+        val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
         tracker.sinceDown = false
+        var moved = false
         var release: Offset? = null
         while (release == null) {
             val event = awaitPointerEvent(PointerEventPass.Final)
-            if (event.changes.all { !it.pressed }) release = event.changes.first().position
+            val position = event.changes.first().position
+            if ((position - down.position).getDistance() > viewConfiguration.touchSlop) moved = true
+            if (event.changes.all { !it.pressed }) release = position
         }
         val stillEmpty = !tracker.sinceDown && tracker.lastSent == null
-        if (stillEmpty) emit(stopAt(release.x, size.width.toFloat()))
+        if (stillEmpty && !moved) emit(stopAt(release.x, size.width.toFloat()))
     }
 }
 
