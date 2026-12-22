@@ -300,6 +300,66 @@ class RatingSliderTest {
         assertSliderState(RatingText.NOT_RATED)
     }
 
+    /** Host-local y of the slider's centre line, in px. */
+    private fun sliderCenterY(): Float {
+        val hostTop = composeTestRule.onNodeWithTag(HOST).getUnclippedBoundsInRoot().top
+        val sliderBounds = slider().getUnclippedBoundsInRoot()
+        val center = (sliderBounds.top + sliderBounds.bottom) / 2 - hostTop
+        return with(composeTestRule.density) { center.toPx() }
+    }
+
+    /**
+     * Review R3-001: a deliberate horizontal drag past the touch slop that stays on stop 1 rates
+     * the empty slider 1 (only a vertical scroll is not a tap).
+     */
+    @Test
+    fun horizontalDragFromEmpty_stayingOnTheFirstStop_sets1() {
+        showSlider(null)
+        val y = sliderCenterY()
+
+        composeTestRule.onNodeWithTag(HOST).performTouchInput {
+            val slop = viewConfiguration.touchSlop
+            down(Offset(0f, y))
+            moveBy(Offset(slop * 3 / 4, 0f))
+            moveBy(Offset(slop * 3 / 4, 0f))
+            up()
+        }
+
+        assertEquals(listOf<Int?>(1), emitted)
+        assertSliderState("1 of 10")
+    }
+
+    /** Review R3-002: a tap with sub-slop jitter at stop 1 still rates the empty slider 1. */
+    @Test
+    fun jitterTapFromEmpty_atFirstStop_sets1() {
+        showSlider(null)
+        val y = sliderCenterY()
+
+        composeTestRule.onNodeWithTag(HOST).performTouchInput {
+            down(Offset(0f, y))
+            moveBy(Offset(2f, 2f))
+            up()
+        }
+
+        assertEquals(listOf<Int?>(1), emitted)
+        assertSliderState("1 of 10")
+    }
+
+    /** A vertical swipe on the empty slider is not a tap, even with no scroll container around it. */
+    @Test
+    fun verticalSwipeOnTheEmptySlider_setsNoRating() {
+        showSlider(null)
+        val y = sliderCenterY()
+
+        composeTestRule.onNodeWithTag(HOST).performTouchInput {
+            val start = Offset(width / 2f, y)
+            swipe(start, start + Offset(0f, 300f))
+        }
+
+        assertTrue("emitted $emitted", emitted.isEmpty())
+        assertSliderState(RatingText.NOT_RATED)
+    }
+
     @Test
     fun clear_emptiesTheRatingAndFocusesTheSlider() {
         showSlider(7)
