@@ -174,8 +174,10 @@ class BookListPage extends BasePage {
   async rowTitles(): Promise<string[]> {
     const titles: string[] = [];
     for (const item of await this.byTagPattern(LIST_ITEM_SELECTOR_REGEX)) {
-      const title = item.$('android=new UiSelector().className("android.widget.TextView")');
-      if (await title.isExisting()) titles.push(await title.getText());
+      // A row has several texts (title, author or director, actions); the first one is the title.
+      const texts = await item.$$('android=new UiSelector().className("android.widget.TextView")');
+      const first = texts[0];
+      if (first) titles.push(await first.getText());
     }
     return titles;
   }
