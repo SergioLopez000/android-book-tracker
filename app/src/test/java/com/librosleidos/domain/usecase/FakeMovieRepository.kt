@@ -23,6 +23,12 @@ class FakeMovieRepository(seed: List<Movie> = emptyList()) : MovieRepository {
     var saveCount: Int = 0
         private set
 
+    var lastRequestedMinRating: Int? = null
+        private set
+
+    var lastRequestedFromEpochDay: Long? = null
+        private set
+
     var lastRequestedStatus: EntryStatus? = null
         private set
 
@@ -32,6 +38,8 @@ class FakeMovieRepository(seed: List<Movie> = emptyList()) : MovieRepository {
         fromEpochDay: Long?,
         status: EntryStatus
     ): Flow<List<Movie>> {
+        lastRequestedMinRating = minRating
+        lastRequestedFromEpochDay = fromEpochDay
         lastRequestedStatus = status
         return movies.map { current ->
             filterAndSort(current, sort, minRating, fromEpochDay, status)

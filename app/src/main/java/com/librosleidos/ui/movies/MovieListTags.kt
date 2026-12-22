@@ -2,6 +2,7 @@ package com.librosleidos.ui.movies
 
 import com.librosleidos.domain.model.BookSort
 import com.librosleidos.domain.model.DateRangeFilter
+import com.librosleidos.domain.model.EntryStatus
 import com.librosleidos.domain.model.MinRatingFilter
 import com.librosleidos.ui.components.SearchTags
 import com.librosleidos.ui.library.LibraryTags
@@ -30,6 +31,8 @@ object MovieListTags {
     const val DELETE_DIALOG = "movie_list_delete_dialog"
     const val DELETE_CONFIRM_BUTTON = "movie_list_delete_confirm_button"
     const val DELETE_CANCEL_BUTTON = "movie_list_delete_cancel_button"
+    const val TAB_FINISHED = "movie_list_tab_finished"
+    const val TAB_WISHLIST = "movie_list_tab_wishlist"
 
     /** The top-bar search tags of My movies. */
     val SEARCH: SearchTags = LIBRARY.search
@@ -45,6 +48,12 @@ object MovieListTags {
     fun removeButton(id: String): String = LIBRARY.removeButton(id)
 
     fun ratingBadge(id: String): String = LIBRARY.ratingBadge(id)
+
+    /** The tab of [status] (want-to-read D13). */
+    fun tab(status: EntryStatus): String = LIBRARY.tab(status)
+
+    /** The "Mark as watched" action of a wishlist row (want-to-read D13). */
+    fun markFinishedButton(id: String): String = LIBRARY.markFinishedButton(id)
 
     /** The poster of a row, or its placeholder. */
     fun poster(id: String): String = "movie_list_poster_$id"

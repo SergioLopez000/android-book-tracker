@@ -26,6 +26,10 @@ private val MovieSearchLabels = SearchLabels(
  * movie search in the activity's top bar through [searchHost], closes the
  * search on system Back while open, and closes it before [onMovieClicked]
  * navigates. Not yet reachable: the Movies section destination is slice 9.
+ *
+ * want-to-read D10: the tabs report to `MovieListViewModel.onTabSelected`, so
+ * the selected tab survives opening a movie and Back. "Mark as watched" is
+ * not wired yet (it navigates to the finish flow in a later slice).
  */
 @Composable
 fun MovieListRoute(
@@ -72,6 +76,7 @@ fun MovieListRoute(
         onDeleteConfirmed = viewModel::onDeleteConfirmed,
         onDeleteCancelled = viewModel::onDeleteCancelled,
         onDateRangeSelected = viewModel::onDateRangeSelected,
+        onTabSelected = viewModel::onTabSelected,
         onAddRequested = onAddRequested,
         onMovieClicked = { id ->
             viewModel.onSearchClosed()

@@ -267,6 +267,29 @@ class MainActivitySmokeTest {
             .assertIsSelected()
     }
 
+    /**
+     * want-to-read task 6.2 TRIANGULATE: the movie tab lives in the Movies entry's ViewModel,
+     * which the section switch saves and restores. Spec movie-library "Movie Library Tabs"
+     * (Tab kept after switching sections).
+     */
+    @Test
+    fun movieWantToWatchTab_isKeptAfterSwitchingToBooksAndBack() {
+        val emptyWishlist = "Nothing in Want to watch yet. Add a movie you plan to watch."
+        open(Section.MOVIES)
+        waitForTag(MovieListTags.TAB_WISHLIST)
+        composeTestRule.onNodeWithTag(MovieListTags.TAB_FINISHED).assertIsSelected()
+        composeTestRule.onNodeWithTag(MovieListTags.TAB_WISHLIST).performClick()
+        waitForText(emptyWishlist)
+
+        open(Section.BOOKS)
+        composeTestRule.onNodeWithTag(BookListTags.TAB_FINISHED).assertIsSelected()
+        open(Section.MOVIES)
+
+        composeTestRule.onNodeWithTag(MovieListTags.TAB_WISHLIST).assertIsSelected()
+        composeTestRule.onNodeWithTag(MovieListTags.TAB_FINISHED).assertIsNotSelected()
+        composeTestRule.onNodeWithText(emptyWishlist).assertExists()
+    }
+
     /** Spec "Hidden on other screens", movie-entry add and edit titles, Movies apart from Books. */
     @Test
     @Config(sdk = [34], qualifiers = "w411dp-h2000dp") // a tall screen: the row must be on screen
