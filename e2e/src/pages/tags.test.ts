@@ -180,6 +180,44 @@ test("the statistics tags mirror StatsTags.kt", () => {
   }
 });
 
+test("the library tabs mirror BookListTags.tab and MovieListTags.tab", () => {
+  assert.equal(bookListTags.tab("finished"), "book_list_tab_finished");
+  assert.equal(bookListTags.tab("wishlist"), "book_list_tab_wishlist");
+  assert.equal(movieListTags.tab("finished"), "movie_list_tab_finished");
+  assert.equal(movieListTags.tab("wishlist"), "movie_list_tab_wishlist");
+});
+
+test("the Mark as read / Mark as watched actions embed the string id", () => {
+  assert.equal(bookListTags.markFinishedButton(UUID), `book_list_mark_finished_button_${UUID}`);
+  assert.equal(bookListTags.markFinishedButton("a_b-1"), "book_list_mark_finished_button_a_b-1");
+  assert.equal(movieListTags.markFinishedButton(UUID), `movie_list_mark_finished_button_${UUID}`);
+  assert.equal(movieListTags.markFinishedButton("7"), "movie_list_mark_finished_button_7");
+  assert.notEqual(bookListTags.markFinishedButton("a"), bookListTags.markFinishedButton("b"));
+});
+
+test("the book status, warning and date finished tags mirror BookEditTags.kt", () => {
+  assert.equal(bookEditTags.status("finished"), "book_edit_status_finished");
+  assert.equal(bookEditTags.status("wishlist"), "book_edit_status_wishlist");
+  assert.equal(bookEditTags.statusWarning, "book_edit_status_warning");
+  assert.equal(bookEditTags.dateField, "book_edit_date_field");
+  assert.equal(bookEditTags.dateDialog, "book_edit_date_dialog");
+  assert.equal(bookEditTags.dateConfirmButton, "book_edit_date_confirm_button");
+});
+
+test("the book form error lines mirror BookEditTags.error", () => {
+  assert.equal(bookEditTags.error("title"), "book_edit_error_title");
+  assert.equal(bookEditTags.error("rating"), "book_edit_error_rating");
+  assert.equal(bookEditTags.error("date_finished"), "book_edit_error_date_finished");
+  assert.equal(bookEditTags.error("status"), "book_edit_error_status");
+});
+
+test("the movie status, warning and status error tags mirror MovieEditTags.kt", () => {
+  assert.equal(movieEditTags.status("finished"), "movie_edit_status_finished");
+  assert.equal(movieEditTags.status("wishlist"), "movie_edit_status_wishlist");
+  assert.equal(movieEditTags.statusWarning, "movie_edit_status_warning");
+  assert.equal(movieEditTags.error("status"), "movie_edit_error_status");
+});
+
 test("the statistics icons mirror BookListTags.kt and MovieListTags.kt", () => {
   assert.equal(bookListTags.statsButton, "book_list_stats_button");
   assert.equal(movieListTags.statsButton, "movie_list_stats_button");

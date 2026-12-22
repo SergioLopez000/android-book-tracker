@@ -22,6 +22,22 @@ export const velvetLighthouse: BookFixture = {
   review: "Entirely fictional search note.",
 };
 
+/** The first want-to-read book of the wishlist flow (no rating and no comment: the wishlist has neither). */
+export const paperLanternBook: BookFixture = {
+  title: "The Paper Lantern",
+  author: "E. Placeholder",
+  rating: null,
+  review: "",
+};
+
+/** The second want-to-read book: its title sorts before the first one, but it is added later. */
+export const quietHarborBook: BookFixture = {
+  title: "A Quiet Harbor",
+  author: "F. Invented",
+  rating: null,
+  review: "",
+};
+
 export const clockworkTeapotRevised: BookFixture = {
   title: "The Clockwork Teapot Revised",
   author: "A. N. Example",

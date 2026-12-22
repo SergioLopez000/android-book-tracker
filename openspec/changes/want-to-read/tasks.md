@@ -204,11 +204,11 @@ Files: `e2e/src/pages/{tags.ts,tags.test.ts,bookList.page.ts,bookEdit.page.ts,mo
 
 Risk: none.
 
-- [ ] 10.1 RED: `tags.test.ts` pins `book_list_tab_*`, `movie_list_tab_*`, `*_mark_finished_button_<id>`, `*_edit_status_*`, `*_edit_status_warning`, `*_edit_error_status`, `book_edit_date_*` against the Kotlin values. GREEN: mirror in `tags.ts`. Spec: E2E "Want-to-Read Tags and Page Objects".
-- [ ] 10.2 Page Objects: `selectTab(status)`, `rowTitles()`, `markFinished(title)` in the list pages; `selectStatus(status)`, `readDate()`, `pickDate()` (books) in the edit pages; today computed at run time.
-- [ ] 10.3 `wantToRead.e2e.ts`, one behavior per test, each under 60 s: (a) add to Want to read, not in Read; (b) a second added book is listed after the first one, although its title sorts first (oldest added first); (c) mark as read: today prefilled, rate 8, shown in Read with "Rating 8 of 10"; (d) back to Want to read clears the rating ("Not rated" on marking again); (e) movie added to Want to watch and marked as watched ("Watched <today>"); (f) Book statistics empty with only a want-to-read book. The in-memory wiring has no server; its repository stamps `addedAt` on save (2b.4), and the order against the real server is covered by the 4b adapter IT. Spec: E2E "Want-to-Read Flow".
-- [ ] 10.4 README: feature bullet (Spanish text stays Spanish) and the note that older app versions do not show wishlist items.
-- [ ] 10.5 Commit `test(e2e): cover want to read and mark as finished`. Rollback boundary: revert this PR.
+- [x] 10.1 RED: `tags.test.ts` pins `book_list_tab_*`, `movie_list_tab_*`, `*_mark_finished_button_<id>`, `*_edit_status_*`, `*_edit_status_warning`, `*_edit_error_status`, `book_edit_date_*` against the Kotlin values. GREEN: mirror in `tags.ts`. Spec: E2E "Want-to-Read Tags and Page Objects".
+- [x] 10.2 Page Objects: `selectTab(status)`, `rowTitles()`, `markFinished(title)` in the list pages; `selectStatus(status)`, `readDate()`, `pickDate()` (books) in the edit pages; today computed at run time.
+- [x] 10.3 `wantToRead.e2e.ts`, one behavior per test, each under 60 s: (a) add to Want to read, not in Read; (b) a second added book is listed after the first one, although its title sorts first (oldest added first); (c) mark as read: today prefilled, rate 8, shown in Read with "Rating 8 of 10"; (d) back to Want to read clears the rating ("Not rated" on marking again); (e) movie added to Want to watch and marked as watched ("Watched <today>"); (f) Book statistics empty with only a want-to-read book. The in-memory wiring has no server; its repository stamps `addedAt` on save (2b.4), and the order against the real server is covered by the 4b adapter IT. Spec: E2E "Want-to-Read Flow".
+- [x] 10.4 README: feature bullet (Spanish text stays Spanish) and the note that older app versions do not show wishlist items.
+- [x] 10.5 Commit `test(e2e): cover want to read and mark as finished`. Rollback boundary: revert this PR.
 
 ## [USER] steps and closing
 

@@ -26,7 +26,7 @@ private val MovieSearchLabels = SearchLabels(
  * (movies-section design D12, D14). Registers the "My movies" title and the
  * movie search in the activity's top bar through [searchHost], closes the
  * search on system Back while open, and closes it before [onMovieClicked]
- * navigates. Not yet reachable: the Movies section destination is slice 9.
+ * navigates. Reached from the Movies item of the bottom bar.
  *
  * want-to-read D10: the tabs report to `MovieListViewModel.onTabSelected`, so
  * the selected tab survives opening a movie and Back. [onAddRequested]

@@ -1,9 +1,12 @@
 import { $, browser } from "@wdio/globals";
 import type { MovieFixture } from "../data/movies.ts";
 import { BasePage, type Element } from "./base.page.ts";
-import { movieEditTags } from "./tags.ts";
+import { type EntryStatusOption, movieEditTags } from "./tags.ts";
 
 const LOOKUP_TIMEOUT_MS = 20_000;
+
+/** The `yyyy-MM-dd` shape of the date field (`LocalDate.toString()`). */
+const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
 
 /** Escapes a value for use inside a double-quoted UiSelector string. */
 function quote(value: string): string {
@@ -54,6 +57,58 @@ class MovieEditPage extends BasePage {
 
   private get ratingClearButton(): Element {
     return this.byTag(movieEditTags.ratingClearButton);
+  }
+
+  private get dateField(): Element {
+    return this.byTag(movieEditTags.dateField);
+  }
+
+  private status(status: EntryStatusOption): Element {
+    return this.byTag(movieEditTags.status(status));
+  }
+
+  /**
+   * Selects "Watched" (`finished`) or "Want to watch" (`wishlist`) in the "Status" control and waits until that
+   * option announces itself selected. Only personal movies show the control.
+   */
+  async selectStatus(status: EntryStatusOption): Promise<void> {
+    await this.hideKeyboard();
+    await this.tap(this.status(status));
+    await this.assertStatusSelected(status);
+  }
+
+  async assertStatusSelected(status: EntryStatusOption): Promise<void> {
+    await this.reveal(() => this.status(status));
+    await browser.waitUntil(async () => this.isChosen(this.status(status)), {
+      timeout: LOOKUP_TIMEOUT_MS,
+      timeoutMsg: `The ${status} movie status is not selected`,
+    });
+  }
+
+  /** The "Date watched" value, `yyyy-MM-dd` (shown only while "Watched" is selected). */
+  async readDate(): Promise<string> {
+    await this.hideKeyboard();
+    await this.reveal(() => this.dateField);
+    await this.waitForVisible(this.dateField, LOOKUP_TIMEOUT_MS);
+    let date = "";
+    await browser.waitUntil(
+      async () => {
+        date = (await this.dateField.getText()).trim();
+        return ISO_DAY.test(date);
+      },
+      { timeout: LOOKUP_TIMEOUT_MS, timeoutMsg: "The date watched field shows no yyyy-MM-dd date" },
+    );
+    return date;
+  }
+
+  /**
+   * Fills title, director and year of a want-to-watch movie (the form hides date, rating and comment) and saves.
+   */
+  async fillWishlistAndSave(movie: Pick<MovieFixture, "title" | "director" | "year">): Promise<void> {
+    await this.typeTitle(movie.title);
+    await this.typeDirector(movie.director);
+    await this.typeYear(movie.year);
+    await this.save();
   }
 
   /** Types `query` in "Search by title" (add screen only) and taps "Search". */
