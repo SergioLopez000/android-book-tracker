@@ -11,6 +11,9 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -18,9 +21,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.librosleidos.domain.model.BookMetadata
+import com.librosleidos.domain.model.EntryStatus
 import com.librosleidos.ui.components.BookCoverImage
+import com.librosleidos.ui.components.EntryDateField
+import com.librosleidos.ui.components.EntryDateFieldTags
 import com.librosleidos.ui.components.RatingSlider
 import com.librosleidos.ui.components.RatingSliderTestTags
+import java.time.LocalDate
 
 /**
  * Task 6.3 (design: container/presentational split). Stateless — the
@@ -29,7 +36,14 @@ import com.librosleidos.ui.components.RatingSliderTestTags
  * "Optional Rating", rating-scale "Stepped Slider Input" and "Empty Rating and
  * Clear" (the rating is set with [RatingSlider], design D7, D10), "Edit
  * Existing Book", "Autofill Editable Fields".
+ *
+ * want-to-read (design D11, D12, D13; spec book-entry "Book Status", "Choose
+ * Date Finished", "Move a Book Back to Want to Read", "Book Status Tags"): the
+ * "Status" control shows only when [BookEditUiState.statusEditable]; "Want to
+ * read" hides the date finished, rating and comment. [today] bounds the date
+ * picker.
  */
+@Suppress("LongParameterList")
 @Composable
 fun BookEditScreen(
     state: BookEditUiState,
@@ -42,7 +56,10 @@ fun BookEditScreen(
     onResultSelected: (BookMetadata) -> Unit,
     onSaveRequested: () -> Unit,
     onCancelRequested: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onDateFinishedChanged: (LocalDate) -> Unit = {},
+    onStatusChanged: (EntryStatus) -> Unit = {},
+    today: LocalDate = LocalDate.now()
 ) {
     if (state.notFound) {
         NotFoundContent(onBackRequested = onCancelRequested, modifier = modifier)
@@ -88,20 +105,18 @@ fun BookEditScreen(
             label = { Text("Author") }
         )
 
-        RatingSlider(
-            value = state.rating,
-            onValueChange = onRatingChanged,
-            modifier = Modifier.fillMaxWidth(),
-            testTags = EditRatingTags
-        )
-        state.fieldErrors[BookEditField.RATING]?.let { ErrorText(BookEditField.RATING, it) }
+        if (state.statusEditable) StatusChoice(state.status, onStatusChanged)
+        state.fieldErrors[BookEditField.STATUS]?.let { ErrorText(BookEditField.STATUS, it) }
+        if (state.statusWarningShown) {
+            Text(
+                "Saving as want to read removes the date finished, the rating and the comment.",
+                modifier = Modifier.testTag(BookEditTags.STATUS_WARNING)
+            )
+        }
 
-        OutlinedTextField(
-            value = state.review,
-            onValueChange = onReviewChanged,
-            modifier = Modifier.testTag(BookEditTags.REVIEW_FIELD),
-            label = { Text("Comment") }
-        )
+        if (state.status == EntryStatus.FINISHED) {
+            FinishedFields(state, today, onDateFinishedChanged, onRatingChanged, onReviewChanged)
+        }
 
         state.fieldErrors[BookEditField.DATE_FINISHED]?.let {
             ErrorText(BookEditField.DATE_FINISHED, it)
@@ -120,6 +135,74 @@ fun BookEditScreen(
         }
     }
 }
+
+/** The "Status" single choice: "Read" / "Want to read", each announcing its selected state. */
+@Composable
+private fun StatusChoice(status: EntryStatus, onStatusChanged: (EntryStatus) -> Unit) {
+    Column(modifier = Modifier.padding(top = 8.dp)) {
+        Text("Status")
+        SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+            StatusOptions.forEachIndexed { index, option ->
+                SegmentedButton(
+                    selected = status == option.status,
+                    onClick = { onStatusChanged(option.status) },
+                    shape = SegmentedButtonDefaults.itemShape(index, StatusOptions.size),
+                    modifier = Modifier.testTag(option.tag),
+                    label = { Text(option.label) }
+                )
+            }
+        }
+    }
+}
+
+private class StatusOption(val status: EntryStatus, val label: String, val tag: String)
+
+private val StatusOptions = listOf(
+    StatusOption(EntryStatus.FINISHED, "Read", BookEditTags.STATUS_FINISHED),
+    StatusOption(EntryStatus.WISHLIST, "Want to read", BookEditTags.STATUS_WISHLIST)
+)
+
+/** Date finished, rating and comment: shown only while "Read" is selected (spec S4, S13). */
+@Composable
+private fun FinishedFields(
+    state: BookEditUiState,
+    today: LocalDate,
+    onDateFinishedChanged: (LocalDate) -> Unit,
+    onRatingChanged: (Int?) -> Unit,
+    onReviewChanged: (String) -> Unit
+) {
+    Column {
+        EntryDateField(
+            date = state.dateFinished ?: today,
+            today = today,
+            label = "Date finished",
+            actionLabel = "Choose date finished",
+            tags = DateFinishedTags,
+            onDateChanged = onDateFinishedChanged
+        )
+
+        RatingSlider(
+            value = state.rating,
+            onValueChange = onRatingChanged,
+            modifier = Modifier.fillMaxWidth(),
+            testTags = EditRatingTags
+        )
+        state.fieldErrors[BookEditField.RATING]?.let { ErrorText(BookEditField.RATING, it) }
+
+        OutlinedTextField(
+            value = state.review,
+            onValueChange = onReviewChanged,
+            modifier = Modifier.testTag(BookEditTags.REVIEW_FIELD),
+            label = { Text("Comment") }
+        )
+    }
+}
+
+private val DateFinishedTags = EntryDateFieldTags(
+    field = BookEditTags.DATE_FIELD,
+    dialog = BookEditTags.DATE_DIALOG,
+    confirm = BookEditTags.DATE_CONFIRM_BUTTON
+)
 
 private val EditRatingTags = RatingSliderTestTags(
     slider = BookEditTags.RATING_SLIDER,

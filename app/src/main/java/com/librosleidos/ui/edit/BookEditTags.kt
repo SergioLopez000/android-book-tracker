@@ -19,6 +19,12 @@ object BookEditTags {
     const val SAVE_BUTTON = "book_edit_save_button"
     const val NOT_FOUND = "book_edit_not_found"
     const val NOT_FOUND_BACK_BUTTON = "book_edit_not_found_back_button"
+    const val STATUS_FINISHED = "book_edit_status_finished"
+    const val STATUS_WISHLIST = "book_edit_status_wishlist"
+    const val STATUS_WARNING = "book_edit_status_warning"
+    const val DATE_FIELD = "book_edit_date_field"
+    const val DATE_DIALOG = "book_edit_date_dialog"
+    const val DATE_CONFIRM_BUTTON = "book_edit_date_confirm_button"
 
     fun searchResult(index: Int): String = "book_edit_search_result_$index"
 

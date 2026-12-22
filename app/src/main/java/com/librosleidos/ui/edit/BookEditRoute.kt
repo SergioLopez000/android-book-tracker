@@ -46,6 +46,8 @@ fun BookEditRoute(
         onResultSelected = viewModel::onResultSelected,
         onSaveRequested = viewModel::onSaveRequested,
         onCancelRequested = onCancelRequested,
-        modifier = modifier
+        modifier = modifier,
+        onDateFinishedChanged = viewModel::onDateFinishedChanged,
+        onStatusChanged = viewModel::onStatusChanged
     )
 }
