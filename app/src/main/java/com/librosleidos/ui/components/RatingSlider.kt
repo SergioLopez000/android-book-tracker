@@ -190,10 +190,12 @@ private class EmissionTracker {
  * Material3 slider reports nothing for a tap at stop 1 (the value does not
  * change). After the slider handled the gesture (final pass), if nothing was
  * sent yet and the rating is still empty, send the stop under the release
- * point. A vertical scroll is not a tap: a gesture whose first pointer moved
- * vertically past the touch slop (for example a scroll of the form that
- * started on the slider) sends nothing, while a horizontal drag that stays on
- * stop 1 still rates it. Only the first pointer (the down id) is tracked.
+ * point. A scroll is not a tap: a gesture whose first pointer moved
+ * vertically past the touch slop sends nothing, whatever its horizontal
+ * travel, because that is when the form's vertical scroll takes over (for
+ * example a straight or diagonal scroll that started on the slider). A
+ * horizontal drag that stays on stop 1 still rates it. Only the first pointer
+ * (the down id) is tracked.
  * Observes only, consumes nothing.
  */
 private suspend fun PointerInputScope.setTappedValueWhenEmpty(
@@ -208,7 +210,7 @@ private suspend fun PointerInputScope.setTappedValueWhenEmpty(
         do {
             val event = awaitPointerEvent(PointerEventPass.Final)
             event.changes.firstOrNull { it.id == down.id }?.let { position = it.position }
-            if (isVerticalPastSlop(position - down.position, viewConfiguration.touchSlop)) {
+            if (abs((position - down.position).y) > viewConfiguration.touchSlop) {
                 scrolled = true
             }
         } while (event.changes.any { it.pressed })
@@ -216,10 +218,6 @@ private suspend fun PointerInputScope.setTappedValueWhenEmpty(
         if (stillEmpty && !scrolled) emit(stopAt(position.x, size.width.toFloat()))
     }
 }
-
-/** True when [delta] is a vertical move past [slop]: a scroll, not a tap or a horizontal drag. */
-private fun isVerticalPastSlop(delta: Offset, slop: Float): Boolean =
-    abs(delta.y) > slop && abs(delta.y) > abs(delta.x)
 
 private fun PointerInputScope.stopAt(x: Float, width: Float): Int {
     val inset = RatingSliderThumbSize.toPx() / 2

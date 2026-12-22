@@ -1,5 +1,6 @@
 package com.librosleidos.ui.components
 
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
@@ -296,6 +297,58 @@ class RatingSliderTest {
             swipe(start, start - Offset(0f, 300f))
         }
 
+        assertTrue("emitted $emitted", emitted.isEmpty())
+        assertSliderState(RatingText.NOT_RATED)
+    }
+
+    /** A 45° form scroll that starts on the empty slider is still a scroll: no rating. */
+    @Test
+    fun diagonalScrollStartingOnTheEmptySlider_setsNoRating() {
+        assertScrollSetsNoRating(step = Offset(3f, -3f), steps = 40)
+    }
+
+    /** A flatter (about 34° from horizontal) form scroll from the empty slider sets no rating. */
+    @Test
+    fun flatDiagonalScrollStartingOnTheEmptySlider_setsNoRating() {
+        assertScrollSetsNoRating(step = Offset(4.5f, -3f), steps = 40)
+    }
+
+    /** A fast 45° flick of the form from the empty slider sets no rating. */
+    @Test
+    fun diagonalFlickStartingOnTheEmptySlider_setsNoRating() {
+        assertScrollSetsNoRating(step = Offset(30f, -30f), steps = 5)
+    }
+
+    private fun assertScrollSetsNoRating(step: Offset, steps: Int) {
+        val scroll = ScrollState(0)
+        composeTestRule.setContent {
+            RinconDeLecturaTheme {
+                var value by remember { mutableStateOf<Int?>(null) }
+                Column(modifier = Modifier.testTag(SCROLL_HOST).verticalScroll(scroll)) {
+                    RatingSlider(
+                        value = value,
+                        modifier = Modifier.testTag(HOST),
+                        onValueChange = {
+                            emitted += it
+                            value = it
+                        }
+                    )
+                    Spacer(modifier = Modifier.height(2000.dp))
+                }
+            }
+        }
+        val sliderBounds = slider().getUnclippedBoundsInRoot()
+        val scrollHost = composeTestRule.onNodeWithTag(SCROLL_HOST)
+        val y =
+            (sliderBounds.top + sliderBounds.bottom) / 2 - scrollHost.getUnclippedBoundsInRoot().top
+
+        scrollHost.performTouchInput {
+            down(Offset(width / 2f, y.toPx()))
+            repeat(steps) { moveBy(step) }
+            up()
+        }
+
+        assertTrue("form scrolled", scroll.value > 0)
         assertTrue("emitted $emitted", emitted.isEmpty())
         assertSliderState(RatingText.NOT_RATED)
     }
