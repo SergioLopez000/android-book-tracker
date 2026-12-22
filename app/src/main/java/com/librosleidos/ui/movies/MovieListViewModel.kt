@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.librosleidos.domain.model.BookSort
 import com.librosleidos.domain.model.DateRangeFilter
+import com.librosleidos.domain.model.EntryStatus
 import com.librosleidos.domain.model.MinRatingFilter
 import com.librosleidos.domain.model.Movie
 import com.librosleidos.domain.model.searchEntries
@@ -39,6 +40,10 @@ private fun MovieListUiState.withSearch(query: String): MovieListUiState {
  * confirmation. Spec: movie-library "Sort Movies", "Filter Movies by Date
  * Range", "Filter Movies by Minimum Rating", "Search Movies", "Delete Movie
  * Entry".
+ *
+ * want-to-read D10: the selected tab is [LibraryQuery.status] (default
+ * FINISHED, so a new ViewModel starts on "Watched"); the search applies to
+ * the page of the selected tab and is kept across a tab switch (S9).
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class MovieListViewModel(
@@ -53,7 +58,7 @@ class MovieListViewModel(
     val searchState: StateFlow<SearchUiState> = search.asStateFlow()
 
     val uiState: StateFlow<MovieListUiState> = query
-        .flatMapLatest(::observeList)
+        .flatMapLatest { current -> observeList(getMovies, current) }
         .combine(search) { state, current -> state.withSearch(current.query) }
         .combine(pendingDeleteId) { state, pendingId -> state.copy(pendingDeleteId = pendingId) }
         .stateIn(
@@ -72,6 +77,10 @@ class MovieListViewModel(
 
     fun onDateRangeSelected(dateRange: DateRangeFilter) {
         query.value = query.value.copy(dateRange = dateRange)
+    }
+
+    fun onTabSelected(status: EntryStatus) {
+        query.value = query.value.copy(status = status)
     }
 
     fun onSearchOpened() {
@@ -102,20 +111,26 @@ class MovieListViewModel(
             deleteMovie(id)
         }
     }
+}
 
-    private fun observeList(current: LibraryQuery): Flow<MovieListUiState> =
-        observeLibrary(current) { sort, minRating, range, status ->
-            getMovies(sort, minRating, range, status)
-        }
-            .map { page ->
-                MovieListUiState(
-                    movies = page.items,
-                    sort = current.sort,
-                    minRating = current.minRating,
-                    totalCount = page.totalCount,
-                    dateRange = current.dateRange,
-                    isLoading = false,
-                    isEmpty = page.items.isEmpty()
-                )
-            }
+/** The [MovieListUiState] of [current] read through the shared library pipeline. */
+private fun observeList(
+    getMovies: GetEntriesUseCase<Movie>,
+    current: LibraryQuery
+): Flow<MovieListUiState> {
+    val pages = observeLibrary(current) { sort, minRating, range, status ->
+        getMovies(sort, minRating, range, status)
+    }
+    return pages.map { page ->
+        MovieListUiState(
+            movies = page.items,
+            sort = current.sort,
+            minRating = current.minRating,
+            totalCount = page.totalCount,
+            dateRange = current.dateRange,
+            isLoading = false,
+            isEmpty = page.items.isEmpty(),
+            status = current.status
+        )
+    }
 }

@@ -149,13 +149,13 @@ Risk: none (UI over the slice-2b query; no data or contract change).
 
 ## Slice 6 (PR6): Movie library tabs (~300 lines)
 
-Files: `A/ui/movies/{MovieListViewModel,MovieListScreen,MovieListUiState,MovieListTags}.kt`. Tests `T/ui/movies/{MovieListViewModelTest,MovieListScreenTest}.kt`.
+Files: `A/ui/movies/{MovieListViewModel,MovieListScreen,MovieListUiState,MovieListTags,MovieListRoute}.kt`. Tests `T/ui/movies/{MovieListTabsViewModelTest,MovieListTabsScreenTest,MovieListTabsRouteTest}.kt`, `T/ui/library/LibraryScrollTest.kt`, `T/{SmallScreenMovieListTest,MainActivitySmokeTest}.kt`.
 
 Risk: none.
 
-- [ ] 6.1 RED: as 5.1/5.3 for movies: tabs "Watched" / "Want to watch" (`movie_list_tab_*`), wishlist row with poster or placeholder (poster rules unchanged), title, "director · year", "Mark as watched" (`movie_list_mark_finished_button_<id>`), "Remove", no badge/date/review; order oldest added first ("Tár", "aftersun", "Monster" when added in that order); count line and search per tab ("1 of 2 movies matching the search"); empty text "Nothing in Want to watch yet. Add a movie you plan to watch."; Watched tab unchanged (PRESERVE). Spec: ML "Movie Library Tabs", "Want to Watch Tab", "Search Movies Within the Current Tab", "Movie Tab Tags", "List Movies".
-- [ ] 6.2 GREEN: reuse `LibraryTabs` and the slice-5 pipeline. TRIANGULATE: tab kept after switching to Books and back (ViewModel scoped to the section entry).
-- [ ] 6.3 Commit `feat(movies): add Watched and Want to watch tabs`. Rollback boundary: revert this PR.
+- [x] 6.1 RED: as 5.1/5.3 for movies: tabs "Watched" / "Want to watch" (`movie_list_tab_*`), wishlist row with poster or placeholder (poster rules unchanged), title, "director · year", "Mark as watched" (`movie_list_mark_finished_button_<id>`), "Remove", no badge/date/review; order oldest added first ("Tár", "aftersun", "Monster" when added in that order); count line and search per tab ("1 of 2 movies matching the search"); empty text "Nothing in Want to watch yet. Add a movie you plan to watch."; Watched tab unchanged (PRESERVE). Spec: ML "Movie Library Tabs", "Want to Watch Tab", "Search Movies Within the Current Tab", "Movie Tab Tags", "List Movies".
+- [x] 6.2 GREEN: reuse `LibraryTabs` and the slice-5 pipeline. TRIANGULATE: tab kept after switching to Books and back (ViewModel scoped to the section entry). Also the PR #246 small-screen layout: "Add movie" on the count line's row; 320x640 app test `SmallScreenMovieListTest`.
+- [x] 6.3 Commit `feat(movies): add Watched and Want to watch tabs`. Rollback boundary: revert this PR.
 
 ## Slice 7a (PR7a): Shared date field (~150 lines)
 
