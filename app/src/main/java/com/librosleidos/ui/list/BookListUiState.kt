@@ -3,6 +3,7 @@ package com.librosleidos.ui.list
 import com.librosleidos.domain.model.Book
 import com.librosleidos.domain.model.BookSort
 import com.librosleidos.domain.model.DateRangeFilter
+import com.librosleidos.domain.model.EntryStatus
 import com.librosleidos.domain.model.MinRatingFilter
 
 /**
@@ -20,6 +21,10 @@ import com.librosleidos.domain.model.MinRatingFilter
  * [isSearchActive] is true while the search query is not blank (design D8,
  * spec: "Search the Library"): [books] then holds only the matches and
  * [totalCount] keeps the in-range "M".
+ *
+ * want-to-read D10: [status] is the selected tab (FINISHED = "Read",
+ * WISHLIST = "Want to read"); [sort], [minRating] and [dateRange] keep the
+ * Read tab's selections while the wishlist tab is shown.
  */
 data class BookListUiState(
     val books: List<Book> = emptyList(),
@@ -30,7 +35,8 @@ data class BookListUiState(
     val isLoading: Boolean = true,
     val isEmpty: Boolean = false,
     val pendingDeleteId: String? = null,
-    val isSearchActive: Boolean = false
+    val isSearchActive: Boolean = false,
+    val status: EntryStatus = EntryStatus.FINISHED
 )
 
 /** The top-bar search of a screen (design D8): open or not, and the typed query. */

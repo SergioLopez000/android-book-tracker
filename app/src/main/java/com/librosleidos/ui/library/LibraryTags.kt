@@ -2,6 +2,7 @@ package com.librosleidos.ui.library
 
 import com.librosleidos.domain.model.BookSort
 import com.librosleidos.domain.model.DateRangeFilter
+import com.librosleidos.domain.model.EntryStatus
 import com.librosleidos.domain.model.MinRatingFilter
 import com.librosleidos.ui.components.SearchTags
 
@@ -18,6 +19,9 @@ data class LibraryCopy(
     val searchEmpty: String,
     val dateGroupLabel: String? = null
 )
+
+/** The visible labels of the two library tabs (want-to-read D13, S14). */
+data class LibraryTabLabels(val finished: String, val wishlist: String)
 
 /**
  * The `<screen>_<element>[_<id>]` tags of a library screen built from its
@@ -56,4 +60,10 @@ data class LibraryTags(val prefix: String) {
     fun removeButton(id: String): String = "${prefix}_remove_button_$id"
 
     fun ratingBadge(id: String): String = "${prefix}_rating_badge_$id"
+
+    /** The tab of [status] (want-to-read D13: lowercase enum name). */
+    fun tab(status: EntryStatus): String = "${prefix}_tab_${status.name.lowercase()}"
+
+    /** The "Mark as read" / "Mark as watched" action of a wishlist row. */
+    fun markFinishedButton(id: String): String = "${prefix}_mark_finished_button_$id"
 }

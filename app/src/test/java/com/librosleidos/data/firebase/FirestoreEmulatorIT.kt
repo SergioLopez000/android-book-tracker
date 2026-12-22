@@ -484,7 +484,7 @@ class FirestoreEmulatorIT {
         assertEquals(2023L, final.get("year"))
         assertEquals("wishlist", final.getString("status"))
         assertNotNull(final.getTimestamp("addedAt"))
-        report("movie", final, versions)
+        assertReStamped(final, versions)
     }
 
     @Test
@@ -515,11 +515,12 @@ class FirestoreEmulatorIT {
         assertEquals("Octavia E. Butler", final.getString("author"))
         assertEquals("wishlist", final.getString("status"))
         assertNotNull(final.getTimestamp("addedAt"))
-        report("book", final, versions)
+        assertReStamped(final, versions)
     }
 
     /**
-     * Runs [writes] with the network disabled (both writes queued, nothing on the server), then
+     * Runs [writes] with the network disabled (both writes queued: the watcher saw nothing and a
+     * direct server read finds no document, slice 4b review R3-002), then
      * reconnects and returns the final server document and every version a second, always-online
      * client signed in as the same user saw (`addedAt` to `updatedAt`).
      */
@@ -528,7 +529,8 @@ class FirestoreEmulatorIT {
         writes: suspend () -> Unit
     ): Pair<DocumentSnapshot, List<Pair<Timestamp?, Timestamp?>>> {
         val versions = mutableListOf<Pair<Timestamp?, Timestamp?>>()
-        val watcher = watcherFirestore().document(path).addSnapshotListener { snapshot, _ ->
+        val watcherDb = watcherFirestore()
+        val watcher = watcherDb.document(path).addSnapshotListener { snapshot, _ ->
             val version = snapshot?.takeIf { it.exists() }
                 ?.let { it.getTimestamp("addedAt") to it.getTimestamp("updatedAt") }
             if (version != null && version != versions.lastOrNull()) versions += version
@@ -536,6 +538,10 @@ class FirestoreEmulatorIT {
         await { db.disableNetwork().await() }
 
         await { writes() }
+        shadowOf(Looper.getMainLooper()).idle()
+        val onServer = await { watcherDb.document(path).get(Source.SERVER).await() }
+        assertFalse("nothing reached the server while offline", onServer.exists())
+        shadowOf(Looper.getMainLooper()).idle()
         assertEquals("both writes are queued", emptyList<Any>(), versions)
 
         await { db.enableNetwork().await() }
@@ -573,29 +579,18 @@ class FirestoreEmulatorIT {
         }
     }
 
-    /** Records (slice 4a review R3-001) where the edit left `addedAt` relative to the first write. */
-    private fun report(
-        kind: String,
+    /**
+     * The edit re-stamped the date added: the final `addedAt` is later than the first write's.
+     */
+    private fun assertReStamped(
         final: DocumentSnapshot,
         versions: List<Pair<Timestamp?, Timestamp?>>
     ) {
-        val finalAddedAt = final.getTimestamp("addedAt")
-        val firstAddedAt = versions.first().first
-        val relation = when {
-            versions.size < 2 -> "first version not observed (coalesced)"
-
-            firstAddedAt == finalAddedAt -> "EQUAL to the first write's addedAt"
-
-            firstAddedAt != null && finalAddedAt != null && finalAddedAt > firstAddedAt ->
-                "LATER than the first write's addedAt (re-stamped)"
-
-            else -> "OTHER"
-        }
-        println(
-            "R3-001 $kind offline create+edit: versions=$versions finalAddedAt=$finalAddedAt " +
-                "finalUpdatedAt=${final.getTimestamp("updatedAt")} -> $relation; " +
-                "finalAddedAt == finalUpdatedAt: ${finalAddedAt == final.getTimestamp("updatedAt")}"
-        )
+        // Accepted decision (slice 4a R3-001, user L13): an offline create-then-edit re-stamps it.
+        assertTrue("the watcher saw the first write: $versions", versions.size >= 2)
+        val firstAddedAt = checkNotNull(versions.first().first) { "first addedAt: $versions" }
+        val finalAddedAt = checkNotNull(final.getTimestamp("addedAt"))
+        assertTrue("$finalAddedAt is later than $firstAddedAt", finalAddedAt > firstAddedAt)
     }
 
     private companion object {

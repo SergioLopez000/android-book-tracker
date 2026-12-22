@@ -250,7 +250,9 @@ class MainActivitySmokeTest {
     /** Spec "Filters kept across a switch", "Sections are independent", "Search kept across a switch". */
     @Test
     fun eachSectionKeepsItsOwnFiltersAndSearch() {
+        // The fixed book tabs (want-to-read D10) push the chip below the default screen's fold.
         composeTestRule.onNodeWithTag(BookListTags.minRating(MinRatingFilter.EIGHT_PLUS))
+            .performScrollTo()
             .performClick()
         open(Section.MOVIES)
         composeTestRule.onNodeWithTag(MovieListTags.LIBRARY.minRating(MinRatingFilter.ALL))

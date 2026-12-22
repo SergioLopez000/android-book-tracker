@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.librosleidos.domain.model.BookSort
 import com.librosleidos.domain.model.DateRangeFilter
+import com.librosleidos.domain.model.EntryStatus
 import com.librosleidos.domain.model.MinRatingFilter
 import com.librosleidos.domain.model.searchBooks
 import com.librosleidos.domain.usecase.DeleteBookUseCase
@@ -48,6 +49,10 @@ private fun BookListUiState.withSearch(query: String): BookListUiState {
  * List search (design D3, D8): [searchState] is a plain `MutableStateFlow`
  * the top-bar field reads directly; its query is applied with `searchBooks`
  * after the repository's filter and sort, so typing never re-queries.
+ *
+ * want-to-read D10: the selected tab is [LibraryQuery.status] (default
+ * FINISHED, so a new ViewModel starts on "Read"); the search applies to the
+ * page of the selected tab and is kept across a tab switch (S9).
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class BookListViewModel(
@@ -62,7 +67,7 @@ class BookListViewModel(
     val searchState: StateFlow<SearchUiState> = search.asStateFlow()
 
     val uiState: StateFlow<BookListUiState> = query
-        .flatMapLatest(::observeList)
+        .flatMapLatest { current -> observeList(getBooks, current) }
         .combine(search) { state, current -> state.withSearch(current.query) }
         .combine(pendingDeleteId) { state, pendingId -> state.copy(pendingDeleteId = pendingId) }
         .stateIn(
@@ -81,6 +86,10 @@ class BookListViewModel(
 
     fun onDateRangeSelected(dateRange: DateRangeFilter) {
         query.value = query.value.copy(dateRange = dateRange)
+    }
+
+    fun onTabSelected(status: EntryStatus) {
+        query.value = query.value.copy(status = status)
     }
 
     fun onSearchOpened() {
@@ -111,18 +120,22 @@ class BookListViewModel(
             deleteBook(id)
         }
     }
-
-    private fun observeList(current: LibraryQuery): Flow<BookListUiState> =
-        observeLibrary(current) { sort, minRating, range -> getBooks(sort, minRating, range) }
-            .map { page ->
-                BookListUiState(
-                    books = page.items,
-                    sort = current.sort,
-                    minRating = current.minRating,
-                    totalCount = page.totalCount,
-                    dateRange = current.dateRange,
-                    isLoading = false,
-                    isEmpty = page.items.isEmpty()
-                )
-            }
 }
+
+/** The [BookListUiState] of [current] read through the shared library pipeline. */
+private fun observeList(getBooks: GetBooksUseCase, current: LibraryQuery): Flow<BookListUiState> =
+    observeLibrary(current) { sort, minRating, range, status ->
+        getBooks(sort, minRating, range, status)
+    }
+        .map { page ->
+            BookListUiState(
+                books = page.items,
+                sort = current.sort,
+                minRating = current.minRating,
+                totalCount = page.totalCount,
+                dateRange = current.dateRange,
+                isLoading = false,
+                isEmpty = page.items.isEmpty(),
+                status = current.status
+            )
+        }
