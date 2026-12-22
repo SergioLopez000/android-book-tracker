@@ -41,6 +41,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.librosleidos.ui.theme.LocalRatingColors
 import com.librosleidos.ui.theme.RatingColors
+import kotlin.math.abs
 import kotlin.math.roundToInt
 
 /** Thumb slot size; half of it is the track inset at each end. */
@@ -189,8 +190,12 @@ private class EmissionTracker {
  * Material3 slider reports nothing for a tap at stop 1 (the value does not
  * change). After the slider handled the gesture (final pass), if nothing was
  * sent yet and the rating is still empty, send the stop under the release
- * point. Only a tap counts: a gesture that moved past the touch slop (for
- * example a scroll of the form that started on the slider) sends nothing.
+ * point. A scroll is not a tap: a gesture whose first pointer moved
+ * vertically past the touch slop sends nothing, whatever its horizontal
+ * travel, because that is when the form's vertical scroll takes over (for
+ * example a straight or diagonal scroll that started on the slider). A
+ * horizontal drag that stays on stop 1 still rates it. Only the first pointer
+ * (the down id) is tracked.
  * Observes only, consumes nothing.
  */
 private suspend fun PointerInputScope.setTappedValueWhenEmpty(
@@ -200,16 +205,17 @@ private suspend fun PointerInputScope.setTappedValueWhenEmpty(
     awaitEachGesture {
         val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
         tracker.sinceDown = false
-        var moved = false
-        var release: Offset? = null
-        while (release == null) {
+        var scrolled = false
+        var position = down.position
+        do {
             val event = awaitPointerEvent(PointerEventPass.Final)
-            val position = event.changes.first().position
-            if ((position - down.position).getDistance() > viewConfiguration.touchSlop) moved = true
-            if (event.changes.all { !it.pressed }) release = position
-        }
+            event.changes.firstOrNull { it.id == down.id }?.let { position = it.position }
+            if (abs((position - down.position).y) > viewConfiguration.touchSlop) {
+                scrolled = true
+            }
+        } while (event.changes.any { it.pressed })
         val stillEmpty = !tracker.sinceDown && tracker.lastSent == null
-        if (stillEmpty && !moved) emit(stopAt(release.x, size.width.toFloat()))
+        if (stillEmpty && !scrolled) emit(stopAt(position.x, size.width.toFloat()))
     }
 }
 
