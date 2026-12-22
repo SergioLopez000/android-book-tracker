@@ -183,9 +183,9 @@ Files: `A/ui/movieedit/{MovieEditScreen,MovieEditViewModel,MovieEditUiState,Movi
 
 Risk: none (status control hidden until slice 9).
 
-- [ ] 8.1 RED: as 7b.2 for movies: wishlist hides date watched, rating and comment and keeps title, director, year, poster and the lookup (add screen); warning "Saving as want to watch removes the date watched, the rating and the comment."; back-to-wishlist save keeps year and poster and sends `addedAt` null; a wishlist edit sends its loaded `addedAt`; `markFinished` prefill (today from the clock, year kept, `addedAt` dropped); `statusEditable = false` renders as today (PRESERVE: lookup tests unchanged). Spec: ME "Movie Status", "Mark a Movie as Watched", "Move a Movie Back to Want to Watch", "Movie Status Tags".
-- [ ] 8.2 GREEN: state, control (`movie_edit_status_*`), request mapping, error mapping.
-- [ ] 8.3 Commit `feat(movies): add the status choice to the movie form`. Rollback boundary: revert this PR.
+- [x] 8.1 RED: as 7b.2 for movies: wishlist hides date watched, rating and comment and keeps title, director, year, poster and the lookup (add screen); warning "Saving as want to watch removes the date watched, the rating and the comment."; back-to-wishlist save keeps year and poster and sends `addedAt` null; a wishlist edit sends its loaded `addedAt`; `markFinished` prefill (today from the clock, year kept, `addedAt` dropped); `statusEditable = false` renders as today (PRESERVE: lookup tests unchanged). Spec: ME "Movie Status", "Mark a Movie as Watched", "Move a Movie Back to Want to Watch", "Movie Status Tags".
+- [x] 8.2 GREEN: state, control (`movie_edit_status_*`), request mapping, error mapping.
+- [x] 8.3 Commit `feat(movies): add the status choice to the movie form`. Rollback boundary: revert this PR.
 
 ## Slice 9 (PR9): Wiring (~350 lines) — merge only after [USER] U1
 
