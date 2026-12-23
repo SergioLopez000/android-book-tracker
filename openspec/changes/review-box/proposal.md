@@ -97,7 +97,7 @@ None new. Material3 `OutlinedTextField` (`minLines`, `maxLines`, `supportingText
 ## Success Criteria
 
 - [ ] Both forms show one shared multi-line "Review" field (3 to 8 lines, then scroll, full width) with "N / 5000" always visible below it.
-- [ ] Typing or pasting past the limit keeps the first 5000 characters (code points); the counter shows "5000 / 5000"; no surrogate pair is split.
+- [ ] At 5000 characters (code points), typing anywhere leaves the review unchanged; typing or pasting text that does not fit keeps all existing text and inserts only the part of the new text that fits, at the insertion point (design D3, never a cut of the whole text to its first 5000); the counter shows "5000 / 5000"; no surrogate pair is split.
 - [ ] The save use cases reject a longer review with `REVIEW_TOO_LONG`, nothing persisted, on personal and shared-list forms; the form shows "Review must be at most 5000 characters.".
 - [ ] Rules tests prove the rules accept 5000 and deny 5001 code points including emoji on all four paths, with no rules change.
 - [ ] No user-facing "Comment"/"comment" remains in the forms, warnings, error messages or specs; the `*_review_field` tags are unchanged.

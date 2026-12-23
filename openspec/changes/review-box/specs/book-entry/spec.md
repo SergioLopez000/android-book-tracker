@@ -1,6 +1,6 @@
 # Delta for Book Entry
 
-Issue #13. S1: "As a user, I want a short review box per book or movie so that I remember what I thought."; S2 (multi-line, labeled "Review", with a character limit and counter); S3 ("input stops and the counter shows the limit"); S4 (the existing field, label "Comment", is improved and reused for movies); S8 ("5000, el que ya tienen las reglas"); S9 (domain rejection); S10 ("Por caracteres reales, un emoji = 1"); S11 ("Siempre visible, "123 / 5000" debajo del campo"); S12 ("Se corta en el límite"); S13 ("En la etiqueta, los avisos, los mensajes de error y las specs; los tags de test quedan igual"); S14 ("Mínimo 3 líneas, crece hasta 8 y después scrollea, ancho completo en los dos formularios"). Existing requirements are copied whole with their changes; the only change in the MODIFIED blocks is the word "comment" → "review" (S13).
+Issue #13. S1: "As a user, I want a short review box per book or movie so that I remember what I thought."; S2 (multi-line, labeled "Review", with a character limit and counter); S3 ("input stops and the counter shows the limit"); S4 (the existing field, label "Comment", is improved and reused for movies); S8 ("5000, el que ya tienen las reglas"); S9 (domain rejection); S10 ("Por caracteres reales, un emoji = 1"); S11 ("Siempre visible, "123 / 5000" debajo del campo"); S12 ("Se corta en el límite"); S13 ("En la etiqueta, los avisos, los mensajes de error y las specs; los tags de test quedan igual"); S14 ("Mínimo 3 líneas, crece hasta 8 y después scrollea, ancho completo en los dos formularios"). Existing requirements are copied whole with their changes; the only changes in the MODIFIED blocks are the word "comment" → "review" (S13) and the qualification of the labels they inherited from the want-to-read change (issue #19): those blocks write "want-to-read S4" or "want-to-read D5" for that change's specs and design decisions, so that bare S1–S15 and D1–D11 always mean issue #13's.
 
 ## ADDED Requirements
 
@@ -76,8 +76,8 @@ A book save request whose review has more than 5000 characters, counted as in "R
 
 ### Requirement: Add Book Manually
 
-The system MUST allow saving a new book with only manually entered fields, without any lookup and without network connectivity. The save MUST complete without waiting for server acknowledgement and MUST assign the book a String (UUID) id. A new book MUST start with the status of the library tab the form was opened from: "Read" from the Read tab, with today as the date finished, or "Want to read" from the Want to read tab, without a date, a rating or a review (S4, S7).
-(Previously: the wishlist start state said "without a date, a rating or a comment".)
+The system MUST allow saving a new book with only manually entered fields, without any lookup and without network connectivity. The save MUST complete without waiting for server acknowledgement and MUST assign the book a String (UUID) id. A new book MUST start with the status of the library tab the form was opened from: "Read" from the Read tab, with today as the date finished, or "Want to read" from the Want to read tab, without a date, a rating or a review (want-to-read S4, S7).
+(Previously: the wishlist start state said "without a date, a rating or a comment"; the want-to-read labels were unqualified.)
 
 #### Scenario: Manual entry, no network
 - GIVEN the device has no network connectivity
@@ -117,8 +117,8 @@ The system MUST allow updating rating, review and other details of a book identi
 
 ### Requirement: Book Status
 
-Every book MUST have exactly one of two statuses: "Read" (finished) or "Want to read" (wishlist) (S3). The personal add and edit forms MUST show a single-choice "Status" control with the options "Read" and "Want to read", each announcing its selected state. While "Want to read" is selected the form MUST NOT show the date finished, the rating or the review; the title, the author, the cover and the metadata lookup MUST stay. A save MUST accept only these two statuses: any other status MUST be rejected before anything is stored (S2). A "Want to read" book MUST be saved without a date finished, without a rating and with an empty review; a save request for a "Want to read" book that carries a date, a rating or a non-blank review MUST be rejected (a whitespace-only review is cleared to "", D5) with "Want to read items cannot have a date, rating or review." and nothing persisted (S4). A "Read" book MUST have a date finished; a request without one MUST be rejected with "Date finished is required." and nothing persisted. Saving a book as "Want to read" MUST record when it was added to Want to read (S15): a new want-to-read book, or a read book moved back, gets the time of that save as set by the server, never a time chosen by the device; editing a want-to-read book MUST keep its date added; saving a book as "Read" MUST remove its date added. The date added is not a form field.
-(Previously: "comment" instead of "review", and the message "Want to read items cannot have a date, rating or comment.")
+Every book MUST have exactly one of two statuses: "Read" (finished) or "Want to read" (wishlist) (want-to-read S3). The personal add and edit forms MUST show a single-choice "Status" control with the options "Read" and "Want to read", each announcing its selected state. While "Want to read" is selected the form MUST NOT show the date finished, the rating or the review; the title, the author, the cover and the metadata lookup MUST stay. A save MUST accept only these two statuses: any other status MUST be rejected before anything is stored (want-to-read S2). A "Want to read" book MUST be saved without a date finished, without a rating and with an empty review; a save request for a "Want to read" book that carries a date, a rating or a non-blank review MUST be rejected (a whitespace-only review is cleared to "", want-to-read D5) with "Want to read items cannot have a date, rating or review." and nothing persisted (want-to-read S4). A "Read" book MUST have a date finished; a request without one MUST be rejected with "Date finished is required." and nothing persisted. Saving a book as "Want to read" MUST record when it was added to Want to read (want-to-read S15): a new want-to-read book, or a read book moved back, gets the time of that save as set by the server, never a time chosen by the device; editing a want-to-read book MUST keep its date added; saving a book as "Read" MUST remove its date added. The date added is not a form field.
+(Previously: "comment" instead of "review", and the message "Want to read items cannot have a date, rating or comment."; the want-to-read labels were unqualified.)
 
 #### Scenario: Wishlist form hides finished fields
 - GIVEN the add book form with "Want to read" selected
@@ -157,8 +157,8 @@ Every book MUST have exactly one of two statuses: "Read" (finished) or "Want to 
 
 ### Requirement: Mark a Book as Read
 
-Each book in the Want to read tab MUST offer "Mark as read". It MUST open the book's edit form with "Read" selected, today's date prefilled in the date finished (changeable with the picker), and the rating and review empty and editable (S5). Saving MUST store the book as read with the chosen date, rating and review under the same id, and the book MUST then be shown in the Read tab and no longer in the Want to read tab. "Cancel" MUST leave the book unchanged in the Want to read tab. Selecting "Read" on a "Want to read" book in its edit form MUST behave the same way.
-(Previously: "comment" instead of "review".)
+Each book in the Want to read tab MUST offer "Mark as read". It MUST open the book's edit form with "Read" selected, today's date prefilled in the date finished (changeable with the picker), and the rating and review empty and editable (want-to-read S5). Saving MUST store the book as read with the chosen date, rating and review under the same id, and the book MUST then be shown in the Read tab and no longer in the Want to read tab. "Cancel" MUST leave the book unchanged in the Want to read tab. Selecting "Read" on a "Want to read" book in its edit form MUST behave the same way.
+(Previously: "comment" instead of "review"; the want-to-read labels were unqualified.)
 
 #### Scenario: Mark as read with today
 - GIVEN "Kindred" in the Want to read tab and today is 2026-03-10
@@ -177,8 +177,8 @@ Each book in the Want to read tab MUST offer "Mark as read". It MUST open the bo
 
 ### Requirement: Move a Book Back to Want to Read
 
-Selecting "Want to read" on a read book MUST hide the date finished, the rating and the review and MUST show the warning "Saving as want to read removes the date finished, the rating and the review." Saving MUST store the book as "Want to read" under the same id with no date finished, no rating and no review (S6), and the book MUST then be shown in the Want to read tab. Until the user saves, selecting "Read" again MUST show the previous date, rating and review unchanged; "Cancel" MUST keep the book as it was.
-(Previously: "comment" instead of "review", and the warning "Saving as want to read removes the date finished, the rating and the comment.")
+Selecting "Want to read" on a read book MUST hide the date finished, the rating and the review and MUST show the warning "Saving as want to read removes the date finished, the rating and the review." Saving MUST store the book as "Want to read" under the same id with no date finished, no rating and no review (want-to-read S6), and the book MUST then be shown in the Want to read tab. Until the user saves, selecting "Read" again MUST show the previous date, rating and review unchanged; "Cancel" MUST keep the book as it was.
+(Previously: "comment" instead of "review", and the warning "Saving as want to read removes the date finished, the rating and the comment."; the want-to-read labels were unqualified.)
 
 #### Scenario: Back to the wishlist
 - GIVEN a read book "Dune" finished on 2025-01-10, rated 8, with a review
