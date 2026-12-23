@@ -42,6 +42,9 @@ updates:
         update-types: ["version-update:semver-major"]
       - dependency-name: "@wdio/*"
         update-types: ["version-update:semver-major"]
+      # The e2e suite runs on Node 24 (.nvmrc, engines); @types/node follows that major.
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
     groups:
       wdio:
         patterns: ["webdriverio", "@wdio/*", "expect-webdriverio"]
