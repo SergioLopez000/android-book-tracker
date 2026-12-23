@@ -12,6 +12,9 @@ import com.librosleidos.e2e.InMemoryInviteRepository
 import com.librosleidos.e2e.InMemoryLocalCache
 import com.librosleidos.e2e.InMemoryMovieMetadataSource
 import com.librosleidos.e2e.InMemorySharedListRepository
+import java.time.Clock
+import java.time.Instant
+import java.time.ZoneId
 
 /**
  * Application for Robolectric tests that launch [MainActivity] (design D9),
@@ -28,6 +31,14 @@ class SmokeTestApp : LibrosLeidosApp() {
     /** The personal movie store and the shared lists, exposed so a smoke test can inspect where a save landed. */
     val movies = InMemoryEntryRepository<Movie>()
     val lists = InMemorySharedListRepository()
+
+    /**
+     * Frozen when the app is created, so a smoke test that reads today from it sees the same
+     * date the edit screens prefill, even when the test runs across midnight.
+     */
+    val fixedClock: Clock = Clock.fixed(Instant.now(), ZoneId.systemDefault())
+
+    override fun clock(): Clock = fixedClock
 
     override fun cloudServices(): CloudServices = CloudServices(
         auth = authGateway,

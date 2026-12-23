@@ -382,6 +382,29 @@ class RatingSliderTest {
         assertSliderState("1 of 10")
     }
 
+    /**
+     * Review advisory (review-f8515c010df33f24): only the first pointer is tracked, so a second
+     * finger that lands elsewhere and moves vertically past the slop neither blocks the tap of
+     * the first finger nor moves the stop it rates.
+     */
+    @Test
+    fun secondFingerScrolling_doesNotChangeTheFirstFingerTapFromEmpty() {
+        showSlider(null)
+        val y = sliderCenterY()
+
+        composeTestRule.onNodeWithTag(HOST).performTouchInput {
+            val slop = viewConfiguration.touchSlop
+            down(0, Offset(0f, y))
+            down(1, Offset(width - 1f, y))
+            moveTo(1, Offset(width - 1f, y + slop * 3))
+            up(1)
+            up(0)
+        }
+
+        assertEquals(listOf<Int?>(1), emitted)
+        assertSliderState("1 of 10")
+    }
+
     /** Review R3-002: a tap with sub-slop jitter at stop 1 still rates the empty slider 1. */
     @Test
     fun jitterTapFromEmpty_atFirstStop_sets1() {
