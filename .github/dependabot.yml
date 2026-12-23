@@ -13,6 +13,12 @@ updates:
     commit-message:
       prefix: build
       include: scope
+    ignore:
+      # CodeQL supports Kotlin below 2.4.30 only; drop these once it supports 2.5 (see #155).
+      - dependency-name: "org.jetbrains.kotlin:*"
+        versions: [">=2.5.0"]
+      - dependency-name: "org.jetbrains.kotlin.*"
+        versions: [">=2.5.0"]
     groups:
       test-tooling:
         patterns: ["junit:*", "org.robolectric*", "app.cash.turbine*", "androidx.test*"]
