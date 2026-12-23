@@ -84,19 +84,19 @@ class BookEditPage extends BasePage {
   }
 
   /**
-   * Opens the date finished picker with "Choose date finished" and confirms it with "OK", keeping the preset
-   * day; returns the field's date afterwards. The picker is a dialog window without `e2eRoot`, so its tags are
-   * not resource ids there: it is driven by the icon's description and the "OK" text.
+   * Opens the date finished picker with "Choose date finished" and confirms it with its OK button, keeping the
+   * preset day; returns the field's date afterwards. The picker dialog carries its own `e2eRoot`, so the dialog
+   * and its OK button are found by tag; the field's icon has no tag and is found by its description.
    */
   async pickDate(): Promise<string> {
     await this.hideKeyboard();
     const open = (): Element => $('android=new UiSelector().description("Choose date finished")');
     await this.reveal(open);
     await this.tap(open());
-    const confirm = $('android=new UiSelector().text("OK").clickable(true)');
-    await this.waitForVisible(confirm, FORM_TIMEOUT_MS);
-    await confirm.click();
-    await confirm.waitForExist({ timeout: FORM_TIMEOUT_MS, reverse: true });
+    const dialog = this.byTag(bookEditTags.dateDialog);
+    await this.waitForVisible(dialog, FORM_TIMEOUT_MS);
+    await this.byTag(bookEditTags.dateConfirmButton).click();
+    await dialog.waitForExist({ timeout: FORM_TIMEOUT_MS, reverse: true });
     return this.readDate();
   }
 

@@ -7,12 +7,17 @@ import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.librosleidos.MainActivity
 import com.librosleidos.SmokeTestApp
 import com.librosleidos.domain.model.Book
 import com.librosleidos.domain.model.Rating
+import com.librosleidos.ui.components.EntryDateField
+import com.librosleidos.ui.components.EntryDateFieldTags
+import com.librosleidos.ui.edit.BookEditTags
 import com.librosleidos.ui.list.BookListScreen
 import com.librosleidos.ui.list.BookListTags
 import com.librosleidos.ui.list.BookListUiState
@@ -114,6 +119,35 @@ class E2eRootDebugDialogTest {
 
         composeTestRule
             .onNodeWithTag(BookListTags.DELETE_DIALOG, useUnmergedTree = true)
+            .assert(exposesTagsAsResourceId)
+    }
+
+    /**
+     * want-to-read follow-up: the date picker dialog is its own window too, so e2e can find
+     * its OK button by tag instead of by its text.
+     */
+    @Test
+    fun datePickerDialog_exposesTagsAsResourceId() {
+        val day = LocalDate.of(2026, 1, 15)
+        composeTestRule.setContent {
+            EntryDateField(
+                date = day,
+                today = day,
+                label = "Date finished",
+                actionLabel = "Choose date finished",
+                tags = EntryDateFieldTags(
+                    field = BookEditTags.DATE_FIELD,
+                    dialog = BookEditTags.DATE_DIALOG,
+                    confirm = BookEditTags.DATE_CONFIRM_BUTTON
+                ),
+                onDateChanged = {}
+            )
+        }
+
+        composeTestRule.onNodeWithContentDescription("Choose date finished").performClick()
+
+        composeTestRule
+            .onNodeWithTag(BookEditTags.DATE_DIALOG, useUnmergedTree = true)
             .assert(exposesTagsAsResourceId)
     }
 }

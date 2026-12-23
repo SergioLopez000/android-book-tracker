@@ -24,6 +24,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import com.librosleidos.ui.e2eRoot
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
@@ -105,7 +106,7 @@ private fun DatePickerContent(
     )
     DatePickerDialog(
         onDismissRequest = onDismiss,
-        modifier = Modifier.testTag(tags.dialog),
+        modifier = Modifier.e2eRoot().testTag(tags.dialog),
         confirmButton = {
             TextButton(
                 onClick = { onConfirm(pickerState.selectedDateMillis?.toUtcDate() ?: date) },
