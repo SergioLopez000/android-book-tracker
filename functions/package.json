@@ -17,7 +17,7 @@
     "google-auth-library": "11.4.1"
   },
   "devDependencies": {
-    "firebase-tools": "16.0.1"
+    "firebase-tools": "15.37.0"
   },
   "overrides": {
     "firebase-tools": {
