@@ -69,6 +69,10 @@ updates:
     commit-message:
       prefix: build
       include: scope
+    ignore:
+      # firebase-tools 16 needs Java 25 for the Firestore emulator; CI runs Java 21.
+      - dependency-name: "firebase-tools"
+        update-types: ["version-update:semver-major"]
     groups:
       firebase:
         patterns: ["firebase", "firebase-tools", "@firebase/*"]
