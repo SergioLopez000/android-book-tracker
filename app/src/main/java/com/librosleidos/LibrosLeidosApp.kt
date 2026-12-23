@@ -37,6 +37,7 @@ import com.librosleidos.di.ActivityHolder
 import com.librosleidos.di.AppContainer
 import com.librosleidos.di.CloudServices
 import com.librosleidos.ui.account.ReauthPasswordPrompt
+import java.time.Clock
 
 /**
  * Application entry point (task 7.1/7.2). Owns the single [AppContainer]
@@ -71,7 +72,10 @@ open class LibrosLeidosApp :
     /** The password dialog that reauthentication shows before an email account is deleted. */
     val reauthPrompt = ReauthPasswordPrompt()
 
-    val container: AppContainer by lazy { AppContainer(cloudServices()) }
+    val container: AppContainer by lazy { AppContainer(cloudServices(), clock()) }
+
+    /** The clock that dates saves and prefills today; overridden by test applications. */
+    open fun clock(): Clock = Clock.systemDefaultZone()
 
     /** The real Firebase-backed services; overridden by test applications. */
     open fun cloudServices(): CloudServices {

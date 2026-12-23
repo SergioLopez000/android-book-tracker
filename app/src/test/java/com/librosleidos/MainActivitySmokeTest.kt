@@ -460,7 +460,7 @@ class MainActivitySmokeTest {
     @Test
     @Config(sdk = [34], application = SmokeTestApp::class, qualifiers = "w411dp-h2000dp")
     fun markAsRead_opensTheFormAsReadWithToday_andMovesTheBookToRead() {
-        val today = LocalDate.now()
+        val today = LocalDate.now(app.fixedClock)
         runBlocking {
             app.books.save(
                 Book(
@@ -508,7 +508,7 @@ class MainActivitySmokeTest {
     @Test
     @Config(sdk = [34], application = SmokeTestApp::class, qualifiers = "w411dp-h2000dp")
     fun wantToWatchAdd_andMarkAsWatched_moveTheMovieToWatched() {
-        val today = LocalDate.now()
+        val today = LocalDate.now(app.fixedClock)
         open(Section.MOVIES)
         waitForTag(MovieListTags.TAB_WISHLIST)
         composeTestRule.onNodeWithTag(MovieListTags.TAB_WISHLIST).performClick()
