@@ -1,6 +1,7 @@
 package com.librosleidos.domain.usecase
 
 import com.librosleidos.domain.model.BookMetadata
+import com.librosleidos.domain.model.MetadataQueryBounds
 import com.librosleidos.domain.port.BookMetadataSource
 
 /**
@@ -17,11 +18,7 @@ class SearchBookMetadataUseCase(private val source: BookMetadataSource) {
 
     suspend operator fun invoke(query: String): List<BookMetadata> {
         val trimmed = query.trim()
-        if (trimmed.length < MIN_QUERY_LENGTH) return emptyList()
+        if (trimmed.length < MetadataQueryBounds.MIN_LENGTH) return emptyList()
         return source.search(trimmed).getOrElse { emptyList() }
-    }
-
-    private companion object {
-        const val MIN_QUERY_LENGTH = 2
     }
 }

@@ -1,6 +1,7 @@
 package com.librosleidos.domain.usecase
 
 import com.librosleidos.domain.model.BookSort
+import com.librosleidos.domain.model.EntryStatus
 import com.librosleidos.domain.model.Movie
 import com.librosleidos.domain.model.filterAndSort
 import com.librosleidos.domain.port.MovieRepository
@@ -22,8 +23,28 @@ class FakeMovieRepository(seed: List<Movie> = emptyList()) : MovieRepository {
     var saveCount: Int = 0
         private set
 
-    override fun observe(sort: BookSort, minRating: Int?, fromEpochDay: Long?): Flow<List<Movie>> =
-        movies.map { current -> filterAndSort(current, sort, minRating, fromEpochDay) }
+    var lastRequestedMinRating: Int? = null
+        private set
+
+    var lastRequestedFromEpochDay: Long? = null
+        private set
+
+    var lastRequestedStatus: EntryStatus? = null
+        private set
+
+    override fun observe(
+        sort: BookSort,
+        minRating: Int?,
+        fromEpochDay: Long?,
+        status: EntryStatus
+    ): Flow<List<Movie>> {
+        lastRequestedMinRating = minRating
+        lastRequestedFromEpochDay = fromEpochDay
+        lastRequestedStatus = status
+        return movies.map { current ->
+            filterAndSort(current, sort, minRating, fromEpochDay, status)
+        }
+    }
 
     override suspend fun findById(id: String): Movie? = movies.value.find { it.id == id }
 

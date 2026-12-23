@@ -3,8 +3,10 @@ package com.librosleidos.data.firebase
 import app.cash.turbine.test
 import com.librosleidos.domain.model.AuthState
 import com.librosleidos.domain.model.BookSort
+import com.librosleidos.domain.model.EntryStatus
 import com.librosleidos.domain.model.Rating
 import com.librosleidos.domain.model.TestEntry
+import com.librosleidos.domain.usecase.FakeBookRepository
 import java.time.LocalDate
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.runTest
@@ -27,7 +29,7 @@ class UidScopedEntryRepositoryTest {
         FirestoreEntryRepository(
             remote = remote,
             collection = "users/$uid/entries",
-            toDto = { TestDto(it.title, it.rating?.value, it.loggedOn.toEpochDay()) },
+            toDto = { TestDto(it.title, it.rating?.value, checkNotNull(it.loggedOn).toEpochDay()) },
             toDomain = { dto, id ->
                 TestEntry(
                     id,
@@ -84,6 +86,25 @@ class UidScopedEntryRepositoryTest {
         assertEquals("Title x", remote.stored("users/a/entries", "x")?.title)
         assertNull(remote.stored("users/b/entries", "x"))
         assertEquals(null, repository.findById("x"))
+    }
+
+    @Test
+    fun `observe forwards the status, finished by default`() = runTest {
+        val inner = FakeBookRepository()
+        val scoped = UidScopedEntryRepository(auth) { inner }
+        auth.value = AuthState.SignedIn("a")
+
+        scoped.observe(everything, null, null, EntryStatus.WISHLIST).test {
+            awaitItem()
+            cancelAndIgnoreRemainingEvents()
+        }
+        assertEquals(EntryStatus.WISHLIST, inner.lastRequestedStatus)
+
+        scoped.observe(everything, null, null).test {
+            awaitItem()
+            cancelAndIgnoreRemainingEvents()
+        }
+        assertEquals(EntryStatus.FINISHED, inner.lastRequestedStatus)
     }
 
     @Test

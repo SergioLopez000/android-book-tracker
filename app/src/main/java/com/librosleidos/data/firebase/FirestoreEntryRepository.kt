@@ -2,6 +2,7 @@ package com.librosleidos.data.firebase
 
 import android.util.Log
 import com.librosleidos.domain.model.BookSort
+import com.librosleidos.domain.model.EntryStatus
 import com.librosleidos.domain.model.LoggedEntry
 import com.librosleidos.domain.model.filterAndSort
 import com.librosleidos.domain.port.EntryRepository
@@ -28,8 +29,14 @@ class FirestoreEntryRepository<T : LoggedEntry, D>(
     private val onWriteFailed: (id: String, error: Throwable) -> Unit = ::logEntryWriteFailure
 ) : EntryRepository<T> {
 
-    override fun observe(sort: BookSort, minRating: Int?, fromEpochDay: Long?): Flow<List<T>> =
-        observeAll().map { filterAndSort(it, sort, minRating, fromEpochDay) }
+    override fun observe(
+        sort: BookSort,
+        minRating: Int?,
+        fromEpochDay: Long?,
+        status: EntryStatus
+    ): Flow<List<T>> = observeAll().map { all ->
+        filterAndSort(all, sort, minRating, fromEpochDay, status)
+    }
 
     override suspend fun findById(id: String): T? = observeAll().first().find { it.id == id }
 

@@ -8,7 +8,7 @@ End-to-end coverage of the real Android app, driven through Appium on an emulato
 
 ### Requirement: Test Tag Naming
 
-Interactive and asserted elements of the book list screen, the book edit screen, the movie list screen, the movie edit screen, the bottom navigation bar and their dialogs MUST carry a Compose test tag following `<screen>_<element>[_<id>]`. The rating elements MUST be tagged as a single slider, a readout and a clear action on each edit screen, a badge per list item, and one tag per minimum-rating option on each list screen. The search elements MUST be tagged on the book list screen and on the shared-list detail screen: the magnifier action, the search field, the close action and the no-matches message (`book_list_search_button`, `book_list_search_field`, `book_list_search_close_button`, `book_list_search_empty`; `list_detail_search_button`, `list_detail_search_field`, `list_detail_search_close_button`, `list_detail_search_empty`), and on the movie list screen (`movie_list_search_*`). The bottom bar items MUST be tagged `section_nav_books`, `section_nav_movies` and `section_nav_lists`; the movie list and movie edit tags are those of `movie-library` "Movie Library Tags" and `movie-entry` "Movie Entry Accessibility and Tags". These tags, with the count line tags `book_list_count` and `movie_list_count`, MUST be mirrored in `e2e/src/pages/tags.ts`. The `_<id>` suffix MUST be present only for elements repeated per item, and the id MUST be the book's or movie's String id.
+Interactive and asserted elements of the book list screen, the book edit screen, the movie list screen, the movie edit screen, the book and movie statistics screens, the bottom navigation bar and their dialogs MUST carry a Compose test tag following `<screen>_<element>[_<id>]`. The rating elements MUST be tagged as a single slider, a readout and a clear action on each edit screen, a badge per list item, and one tag per minimum-rating option on each list screen. The search elements MUST be tagged on the book list screen and on the shared-list detail screen: the magnifier action, the search field, the close action and the no-matches message (`book_list_search_button`, `book_list_search_field`, `book_list_search_close_button`, `book_list_search_empty`; `list_detail_search_button`, `list_detail_search_field`, `list_detail_search_close_button`, `list_detail_search_empty`), and on the movie list screen (`movie_list_search_*`). The bottom bar items MUST be tagged `section_nav_books`, `section_nav_movies` and `section_nav_lists`; the movie list and movie edit tags are those of `movie-library` "Movie Library Tags" and `movie-entry` "Movie Entry Accessibility and Tags"; the statistics tags and the statistics icons (`book_list_stats_button`, `movie_list_stats_button`) are those of `library-statistics` "Statistics Tags". These tags, with the count line tags `book_list_count` and `movie_list_count`, MUST be mirrored in `e2e/src/pages/tags.ts`. The `_<id>` suffix MUST be present only for elements repeated per item, and the id MUST be the book's or movie's String id (for a statistics row, the four-digit year).
 
 #### Scenario: List screen tagged
 - GIVEN the e2e build type showing the book list with one book
@@ -55,6 +55,16 @@ Interactive and asserted elements of the book list screen, the book edit screen,
 - WHEN its unit tests run
 - THEN each `section_nav_*`, `movie_list_*` and `movie_edit_*` tag equals the Kotlin value
 
+#### Scenario: Statistics elements tagged
+- GIVEN the e2e build type showing the book list with one book
+- WHEN the semantics tree is inspected on the book list and on the Book statistics
+- THEN `book_list_stats_button` is exposed on the list, and `book_stats`, `book_stats_row_<year>` (with its content description) and `book_stats_back_button` on the statistics, as resource ids
+
+#### Scenario: Statistics tags mirrored
+- GIVEN `e2e/src/pages/tags.ts`
+- WHEN its unit tests run
+- THEN each `book_stats_*`, `movie_stats_*`, `book_list_stats_button` and `movie_list_stats_button` tag equals the Kotlin value
+
 ### Requirement: Debug-Only Resource-Id Exposure
 Test tags MUST be exposed as Android resource ids (`testTagsAsResourceId`) only in debug builds, at the activity root and inside the delete dialog content. Release builds MUST NOT reference `testTagsAsResourceId` in source or in compiled bytecode.
 
@@ -75,11 +85,11 @@ Test tags MUST be exposed as Android resource ids (`testTagsAsResourceId`) only 
 
 ### Requirement: Page Objects
 
-The suite MUST access screen elements only through Page Objects: one for the book list screen, one for the book edit screen, one for the movie list screen, one for the movie edit screen and one for the bottom navigation bar (each delete dialog belongs to its list Page Object). Test files MUST NOT contain raw selectors; the structure test MUST treat `movie_list_`, `movie_edit_` and `section_nav_` as selector markers.
+The suite MUST access screen elements only through Page Objects: one for the book list screen, one for the book edit screen, one for the movie list screen, one for the movie edit screen, one for the statistics screens and one for the bottom navigation bar (each delete dialog belongs to its list Page Object; the statistics icons belong to the list Page Objects). Test files MUST NOT contain raw selectors; the structure test MUST treat `movie_list_`, `movie_edit_`, `section_nav_`, `book_stats` and `movie_stats` as selector markers.
 
 #### Scenario: Selectors encapsulated
 - GIVEN the e2e test sources
-- WHEN they are searched for selector strings, including `movie_list_`, `movie_edit_` and `section_nav_`
+- WHEN they are searched for selector strings, including `movie_list_`, `movie_edit_`, `section_nav_`, `book_stats` and `movie_stats`
 - THEN selectors appear only inside Page Object files
 
 #### Scenario: Both screens covered
@@ -91,6 +101,11 @@ The suite MUST access screen elements only through Page Objects: one for the boo
 - GIVEN the Page Object folder
 - WHEN its contents are listed
 - THEN `movieList.page.ts`, `movieEdit.page.ts` and `sectionNav.page.ts` exist
+
+#### Scenario: Statistics Page Object exists
+- GIVEN the Page Object folder
+- WHEN its contents are listed
+- THEN `stats.page.ts` exists
 
 ### Requirement: Happy-Path Flow
 
@@ -215,3 +230,80 @@ The suite MUST include one test that, starting signed in through the in-memory w
 - GIVEN the movie flow test file
 - WHEN the structure test scans it
 - THEN it contains no selector marker
+
+### Requirement: Statistics Flow
+
+The suite MUST include tests, each covering one behavior and finishing within the 60 s test timeout, that cover: the empty Book statistics message reached from the statistics icon, with Back returning to the book library; one book added by manual entry (finished today) shown in the Book statistics as the row "<current year>: 1 book" and Back returning to the list; one movie added by manual entry (watched today) shown in the Movie statistics as "<current year>: 1 movie"; and that the movie does not appear in the Book statistics. The flow runs as four tests. The current year MUST be computed when the test runs. Selectors MUST stay inside the Page Objects.
+
+#### Scenario: Empty statistics
+- GIVEN a freshly reset app signed in as the synthetic user with no books
+- WHEN the test taps the statistics icon on the book library
+- THEN it sees "No books to count yet. Add one to see your statistics." and Back shows the book empty state
+
+#### Scenario: Book counted
+- GIVEN a freshly reset app
+- WHEN the test adds one book and opens the Book statistics
+- THEN it sees the row for the current year described "<current year>: 1 book"
+
+#### Scenario: Movie counted
+- GIVEN a freshly reset app
+- WHEN the test adds one movie and opens the Movie statistics
+- THEN it sees the row for the current year described "<current year>: 1 movie"
+
+#### Scenario: Movie not counted as a book
+- GIVEN a freshly reset app
+- WHEN the test adds one movie, selects "Books" and opens the Book statistics
+- THEN the Book statistics show the empty message
+
+#### Scenario: Selectors encapsulated in the flow
+- GIVEN the statistics flow test file
+- WHEN the structure test scans it
+- THEN it contains no selector marker
+
+### Requirement: Want-to-Read Tags and Page Objects
+
+The tags of `book-library` "Book Tab Tags", `movie-library` "Movie Tab Tags", `book-entry` "Book Status Tags" and `movie-entry` "Movie Status Tags" MUST be mirrored in `e2e/src/pages/tags.ts` and checked against the Kotlin values by its unit tests. The tabs and the "Mark as read/watched" actions MUST be reached through the list Page Objects (`bookList.page.ts`, `movieList.page.ts`), and the status control and the book date picker through the edit Page Objects (`bookEdit.page.ts`, `movieEdit.page.ts`). The structure test MUST keep treating `book_list_`, `book_edit_`, `movie_list_` and `movie_edit_` as selector markers, so no test file contains them.
+
+#### Scenario: Tags mirrored
+- GIVEN `e2e/src/pages/tags.ts`
+- WHEN its unit tests run
+- THEN each `*_tab_*`, `*_mark_finished_button_*`, `*_edit_status_*` and `book_edit_date_*` tag equals the Kotlin value
+
+#### Scenario: Selectors encapsulated
+- GIVEN the want-to-read flow test file
+- WHEN the structure test scans it
+- THEN it contains no selector marker
+
+### Requirement: Want-to-Read Flow
+
+The suite MUST include tests, each covering one behavior, starting from a freshly reset app signed in through the in-memory wiring and finishing within the 60 s test timeout, that cover: adding a book from the Want to read tab and seeing it there and not in the Read tab; adding a second book and seeing it listed after the first one (oldest added first, a queue); marking it as read, seeing today's date (computed when the test runs) prefilled, saving with a rating and seeing it in the Read tab with that rating; moving a read book back to Want to read and, on marking it as read again, seeing "Not rated"; adding a movie to Want to watch and marking it as watched; and that the Book statistics do not count want-to-read books. Data MUST be synthetic.
+
+#### Scenario: Add to the wishlist
+- GIVEN a freshly reset app
+- WHEN the test selects "Want to read", adds "The Paper Lantern" and selects "Read"
+- THEN the book was shown on the Want to read tab and is not shown on the Read tab
+
+#### Scenario: Oldest added first
+- GIVEN a want-to-read book "The Paper Lantern"
+- WHEN the test adds "A Quiet Harbor" to Want to read
+- THEN "The Paper Lantern" is the first row and "A Quiet Harbor" the second (the later addition goes last although its title sorts first)
+
+#### Scenario: Mark as read
+- GIVEN a want-to-read book
+- WHEN the test taps "Mark as read", reads the date finished, sets rating 8 and saves
+- THEN the date finished was today's date, and the Read tab shows the book with "Rating 8 of 10"
+
+#### Scenario: Back to the wishlist clears the rating
+- GIVEN a read book rated 7
+- WHEN the test opens it, selects "Want to read", saves, then taps "Mark as read"
+- THEN the form shows "Not rated" and an empty comment
+
+#### Scenario: Movie marked as watched
+- GIVEN a freshly reset app
+- WHEN the test adds a movie on the Want to watch tab, taps "Mark as watched" and saves
+- THEN the Watched tab shows the movie with "Watched <today>"
+
+#### Scenario: Statistics ignore the wishlist
+- GIVEN a freshly reset app with one want-to-read book
+- WHEN the test opens the Book statistics
+- THEN it sees "No books to count yet. Add one to see your statistics."

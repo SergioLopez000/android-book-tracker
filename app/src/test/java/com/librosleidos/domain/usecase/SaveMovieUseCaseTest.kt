@@ -1,8 +1,10 @@
 package com.librosleidos.domain.usecase
 
+import com.librosleidos.domain.model.EntryStatus
 import com.librosleidos.domain.model.Movie
 import com.librosleidos.domain.model.Rating
 import java.time.Clock
+import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
 import java.util.UUID
@@ -45,6 +47,18 @@ class SaveMovieUseCaseTest {
     private fun assertNothingSaved() {
         assertEquals(0, repository.saveCount)
         assertEquals(emptyList<Movie>(), repository.stored)
+    }
+
+    @Test
+    fun `carries the poster url to the repository and saves none by default`() = runTest {
+        val url = "https://image.tmdb.org/t/p/w185/a.jpg"
+        val withPoster =
+            SaveMovieRequest(title = "Past Lives", dateWatched = today, posterUrl = url)
+
+        useCase(withPoster)
+        useCase(withPoster.copy(posterUrl = null))
+
+        assertEquals(listOf(url, null), repository.stored.map { it.posterUrl })
     }
 
     @Test
@@ -179,6 +193,137 @@ class SaveMovieUseCaseTest {
         assertEquals(
             rejected(SaveMovieRejection.INVALID_RATING),
             useCase(request(rating = 0, dateWatched = tomorrow))
+        )
+        assertNothingSaved()
+    }
+
+    // want-to-read slice 3 (design D5; spec movie-entry "Movie Status", shared-book-lists "Only
+    // Finished Entries in Lists").
+
+    private val listUseCase = SaveMovieUseCase(
+        repository,
+        newId = { "generated-${++counter}" },
+        clock = clock,
+        allowWishlist = false
+    )
+    private val added = Instant.parse("2026-03-01T10:00:00.123456Z")
+    private val poster = "https://image.tmdb.org/t/p/w185/a.jpg"
+
+    private fun wishlistRequest(
+        title: String = "Past Lives",
+        year: Int? = 2023,
+        rating: Int? = null,
+        review: String = "",
+        dateWatched: LocalDate? = null,
+        addedAt: Instant? = null
+    ) = SaveMovieRequest(
+        title = title,
+        director = "Celine Song",
+        year = year,
+        rating = rating,
+        review = review,
+        dateWatched = dateWatched,
+        posterUrl = poster,
+        status = EntryStatus.WISHLIST,
+        addedAt = addedAt
+    )
+
+    private fun pastLives(addedAt: Instant? = null) = Movie(
+        id = "generated-1",
+        title = "Past Lives",
+        director = "Celine Song",
+        year = 2023,
+        rating = null,
+        review = "",
+        dateWatched = null,
+        posterUrl = poster,
+        status = EntryStatus.WISHLIST,
+        addedAt = addedAt
+    )
+
+    @Test
+    fun `a wishlist request with a rating, a date or a comment is rejected and saves nothing`() =
+        runTest {
+            val hasFields = rejected(SaveMovieRejection.WISHLIST_HAS_FINISHED_FIELDS)
+
+            assertEquals(hasFields, useCase(wishlistRequest(rating = 6)))
+            assertEquals(hasFields, useCase(wishlistRequest(dateWatched = today)))
+            assertEquals(hasFields, useCase(wishlistRequest(review = "Loved it")))
+            assertNothingSaved()
+        }
+
+    @Test
+    fun `a wishlist movie keeps its year, poster and date added`() = runTest {
+        assertEquals(SaveMovieOutcome.Saved("generated-1"), useCase(wishlistRequest()))
+        assertEquals(listOf(pastLives()), repository.stored)
+
+        val edit = wishlistRequest(addedAt = added).copy(id = "generated-1")
+        assertEquals(SaveMovieOutcome.Saved("generated-1"), useCase(edit))
+        assertEquals(listOf(pastLives(addedAt = added)), repository.stored)
+    }
+
+    /** Carry-over A1: a whitespace-only comment is no comment (D5 rejects only non-blank). */
+    @Test
+    fun `a whitespace-only comment on a wishlist movie is saved as no comment`() = runTest {
+        val blank = useCase(wishlistRequest(review = " "))
+        assertEquals(SaveMovieOutcome.Saved("generated-1"), blank)
+        val tab = wishlistRequest(review = "\t").copy(id = "generated-1")
+        assertEquals(SaveMovieOutcome.Saved("generated-1"), useCase(tab))
+
+        assertEquals(listOf(pastLives()), repository.stored)
+    }
+
+    @Test
+    fun `the year is still validated on a wishlist movie`() = runTest {
+        val nextYear = useCase(wishlistRequest(year = 2027))
+        assertEquals(rejected(SaveMovieRejection.INVALID_YEAR), nextYear)
+        assertNothingSaved()
+    }
+
+    @Test
+    fun `a watched request drops the date added it carries`() = runTest {
+        useCase(request().copy(addedAt = added))
+
+        val stored = repository.stored.single()
+        assertEquals(EntryStatus.FINISHED, stored.status)
+        assertEquals(null, stored.addedAt)
+        assertEquals(today, stored.dateWatched)
+    }
+
+    @Test
+    fun `a watched request without a date is rejected and saves nothing`() = runTest {
+        val outcome = useCase(request().copy(dateWatched = null))
+
+        assertEquals(rejected(SaveMovieRejection.MISSING_DATE_WATCHED), outcome)
+        assertNothingSaved()
+    }
+
+    @Test
+    fun `a list use case rejects the wishlist and still saves watched movies`() = runTest {
+        val wishlist = listUseCase(wishlistRequest())
+        assertEquals(rejected(SaveMovieRejection.WISHLIST_NOT_ALLOWED), wishlist)
+        assertNothingSaved()
+
+        assertEquals(SaveMovieOutcome.Saved("generated-1"), listUseCase(request()))
+        assertEquals(EntryStatus.FINISHED, repository.stored.single().status)
+    }
+
+    @Test
+    fun `status rules run after title and year and before rating and date`() = runTest {
+        val everything =
+            wishlistRequest(title = " ", year = 1887, rating = 0, review = "Loved it")
+
+        assertEquals(rejected(SaveMovieRejection.BLANK_TITLE), listUseCase(everything))
+        val titled = everything.copy(title = "Past Lives")
+        assertEquals(rejected(SaveMovieRejection.INVALID_YEAR), listUseCase(titled))
+        val dated = titled.copy(year = 2023)
+        assertEquals(rejected(SaveMovieRejection.WISHLIST_NOT_ALLOWED), listUseCase(dated))
+        assertEquals(rejected(SaveMovieRejection.WISHLIST_HAS_FINISHED_FIELDS), useCase(dated))
+        val watchedNoDate = request(rating = 11).copy(dateWatched = null)
+        assertEquals(rejected(SaveMovieRejection.INVALID_RATING), useCase(watchedNoDate))
+        assertEquals(
+            rejected(SaveMovieRejection.MISSING_DATE_WATCHED),
+            useCase(watchedNoDate.copy(rating = 7))
         )
         assertNothingSaved()
     }

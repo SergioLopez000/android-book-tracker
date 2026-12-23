@@ -1,11 +1,16 @@
 package com.librosleidos
 
 import android.app.Application
+import coil3.ImageLoader
+import coil3.PlatformContext
+import coil3.SingletonImageLoader
+import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 import com.google.firebase.appcheck.FirebaseAppCheck
 import com.librosleidos.data.firebase.CredentialManagerGoogleProvider
 import com.librosleidos.data.firebase.FirebaseAccountDeletion
 import com.librosleidos.data.firebase.FirebaseAuthGateway
 import com.librosleidos.data.firebase.FirebaseAuthRemote
+import com.librosleidos.data.firebase.FirebaseMetadataCallable
 import com.librosleidos.data.firebase.FirebaseReauthRemote
 import com.librosleidos.data.firebase.FirestoreAccountRemote
 import com.librosleidos.data.firebase.FirestoreBookRepository
@@ -25,10 +30,14 @@ import com.librosleidos.data.firebase.UidScopedEntryRepository
 import com.librosleidos.data.firebase.UidScopedInviteRepository
 import com.librosleidos.data.firebase.UidScopedSharedListRepository
 import com.librosleidos.data.firebase.appCheckProviderFactory
+import com.librosleidos.data.remote.CallableMetadataSource
+import com.librosleidos.data.remote.CallableMovieMetadataSource
+import com.librosleidos.data.remote.imageHttpClient
 import com.librosleidos.di.ActivityHolder
 import com.librosleidos.di.AppContainer
 import com.librosleidos.di.CloudServices
 import com.librosleidos.ui.account.ReauthPasswordPrompt
+import java.time.Clock
 
 /**
  * Application entry point (task 7.1/7.2). Owns the single [AppContainer]
@@ -41,7 +50,21 @@ import com.librosleidos.ui.account.ReauthPasswordPrompt
  * (`android:name="${appClass}"`) and the Robolectric smoke tests through
  * `@Config(application = ...)`, both returning in-memory services.
  */
-open class LibrosLeidosApp : Application() {
+open class LibrosLeidosApp :
+    Application(),
+    SingletonImageLoader.Factory {
+
+    /** Coil's process-wide loader: no cross-host redirect for TMDB posters ([imageHttpClient]). */
+    override fun newImageLoader(context: PlatformContext): ImageLoader =
+        ImageLoader.Builder(context)
+            .components {
+                add(
+                    OkHttpNetworkFetcherFactory(callFactory = {
+                        imageHttpClient("image.tmdb.org")
+                    })
+                )
+            }
+            .build()
 
     /** The foreground activity, needed by the Google account chooser. */
     val activityHolder = ActivityHolder()
@@ -49,7 +72,10 @@ open class LibrosLeidosApp : Application() {
     /** The password dialog that reauthentication shows before an email account is deleted. */
     val reauthPrompt = ReauthPasswordPrompt()
 
-    val container: AppContainer by lazy { AppContainer(cloudServices()) }
+    val container: AppContainer by lazy { AppContainer(cloudServices(), clock()) }
+
+    /** The clock that dates saves and prefills today; overridden by test applications. */
+    open fun clock(): Clock = Clock.systemDefaultZone()
 
     /** The real Firebase-backed services; overridden by test applications. */
     open fun cloudServices(): CloudServices {
@@ -96,7 +122,15 @@ open class LibrosLeidosApp : Application() {
                 UidScopedEntryRepository(auth.authState) { uid ->
                     listsFor(uid).movieRepositoryFor(listId)
                 }
-            }
+            },
+            metadataFallback = CallableMetadataSource(
+                FirebaseMetadataCallable(FirebaseMetadataCallable.BOOK_CALLABLE),
+                auth
+            ),
+            movieMetadata = CallableMovieMetadataSource(
+                FirebaseMetadataCallable(FirebaseMetadataCallable.MOVIE_CALLABLE),
+                auth
+            )
         )
     }
 }

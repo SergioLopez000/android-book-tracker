@@ -1,45 +1,35 @@
 package com.librosleidos.ui.movieedit
 
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
-import androidx.compose.material3.DatePicker
-import androidx.compose.material3.DatePickerDialog
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.SelectableDates
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import com.librosleidos.domain.model.EntryStatus
+import com.librosleidos.domain.model.MovieMetadata
+import com.librosleidos.ui.components.EntryDateField
+import com.librosleidos.ui.components.EntryDateFieldTags
+import com.librosleidos.ui.components.MoviePosterImage
 import com.librosleidos.ui.components.RatingSlider
 import com.librosleidos.ui.components.RatingSliderTestTags
-import java.time.Instant
 import java.time.LocalDate
-import java.time.ZoneOffset
 
 /** The year field takes digits only (spec movie-entry "Movie Entry Accessibility and Tags"). */
 internal val YearKeyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
@@ -48,7 +38,13 @@ internal val YearKeyboardOptions = KeyboardOptions(keyboardType = KeyboardType.N
  * Stateless movie form (movies-section design D13); [MovieEditRoute] binds
  * [MovieEditViewModel] to it. Spec: movie-entry "Add Movie Manually",
  * "Choose Date Watched", "Edit Existing Movie", "Movie Entry Accessibility and
- * Tags". There is no metadata search (S3). [today] bounds the date picker.
+ * Tags", "Movie Metadata Lookup" (add screen only). [today] bounds the date picker.
+ *
+ * want-to-read (design D12, D13; spec movie-entry "Movie Status", "Move a
+ * Movie Back to Want to Watch", "Movie Status Tags"): the "Status" control
+ * shows only when [MovieEditUiState.statusEditable]; "Want to watch" hides the
+ * date watched, rating and comment and keeps title, director, year, poster and
+ * the lookup.
  */
 @Suppress("LongParameterList")
 @Composable
@@ -63,6 +59,11 @@ fun MovieEditScreen(
     onSaveRequested: () -> Unit,
     onCancelRequested: () -> Unit,
     modifier: Modifier = Modifier,
+    onPosterCleared: () -> Unit = {},
+    onSearchQueryChanged: (String) -> Unit = {},
+    onSearchRequested: () -> Unit = {},
+    onResultSelected: (MovieMetadata) -> Unit = {},
+    onStatusChanged: (EntryStatus) -> Unit = {},
     today: LocalDate = LocalDate.now()
 ) {
     if (state.notFound) {
@@ -75,6 +76,10 @@ fun MovieEditScreen(
             .verticalScroll(rememberScrollState())
             .padding(16.dp)
     ) {
+        if (state.searchEnabled) {
+            MovieSearchSection(state, onSearchQueryChanged, onSearchRequested, onResultSelected)
+        }
+
         OutlinedTextField(
             value = state.title,
             onValueChange = onTitleChanged,
@@ -100,7 +105,79 @@ fun MovieEditScreen(
         )
         ErrorText(state, MovieEditField.YEAR)
 
-        DateWatchedField(state.dateWatched, today, onDateWatchedChanged)
+        if (state.statusEditable) StatusChoice(state.status, onStatusChanged)
+        ErrorText(state, MovieEditField.STATUS)
+        if (state.statusWarningShown) {
+            Text(
+                "Saving as want to watch removes the date watched, the rating and the comment.",
+                modifier = Modifier.testTag(MovieEditTags.STATUS_WARNING)
+            )
+        }
+
+        if (state.status == EntryStatus.FINISHED) {
+            WatchedFields(state, today, onDateWatchedChanged, onRatingChanged, onReviewChanged)
+        }
+
+        state.posterUrl?.let { PosterPreview(state.title, it, onPosterCleared) }
+
+        Row {
+            TextButton(
+                onClick = onCancelRequested,
+                modifier = Modifier.padding(end = 8.dp).testTag(MovieEditTags.CANCEL_BUTTON)
+            ) { Text("Cancel") }
+            Button(
+                onClick = onSaveRequested,
+                enabled = !state.isSaving,
+                modifier = Modifier.testTag(MovieEditTags.SAVE_BUTTON)
+            ) { Text("Save") }
+        }
+    }
+}
+
+/** The "Status" single choice: "Watched" / "Want to watch", each announcing its selected state. */
+@Composable
+private fun StatusChoice(status: EntryStatus, onStatusChanged: (EntryStatus) -> Unit) {
+    Column(modifier = Modifier.padding(top = 8.dp)) {
+        Text("Status")
+        SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+            StatusOptions.forEachIndexed { index, option ->
+                SegmentedButton(
+                    selected = status == option.status,
+                    onClick = { onStatusChanged(option.status) },
+                    shape = SegmentedButtonDefaults.itemShape(index, StatusOptions.size),
+                    modifier = Modifier.testTag(option.tag),
+                    label = { Text(option.label) }
+                )
+            }
+        }
+    }
+}
+
+private class StatusOption(val status: EntryStatus, val label: String, val tag: String)
+
+private val StatusOptions = listOf(
+    StatusOption(EntryStatus.FINISHED, "Watched", MovieEditTags.STATUS_FINISHED),
+    StatusOption(EntryStatus.WISHLIST, "Want to watch", MovieEditTags.STATUS_WISHLIST)
+)
+
+/** Date watched, rating and comment: shown only while "Watched" is selected (spec S4). */
+@Composable
+private fun WatchedFields(
+    state: MovieEditUiState,
+    today: LocalDate,
+    onDateWatchedChanged: (LocalDate) -> Unit,
+    onRatingChanged: (Int?) -> Unit,
+    onReviewChanged: (String) -> Unit
+) {
+    Column {
+        EntryDateField(
+            date = state.dateWatched ?: today,
+            today = today,
+            label = "Date watched",
+            actionLabel = "Choose date watched",
+            tags = DateWatchedTags,
+            onDateChanged = onDateWatchedChanged
+        )
         ErrorText(state, MovieEditField.DATE_WATCHED)
 
         RatingSlider(
@@ -117,20 +194,28 @@ fun MovieEditScreen(
             modifier = Modifier.fillMaxWidth().testTag(MovieEditTags.REVIEW_FIELD),
             label = { Text("Comment") }
         )
-
-        Row {
-            TextButton(
-                onClick = onCancelRequested,
-                modifier = Modifier.padding(end = 8.dp).testTag(MovieEditTags.CANCEL_BUTTON)
-            ) { Text("Cancel") }
-            Button(
-                onClick = onSaveRequested,
-                enabled = !state.isSaving,
-                modifier = Modifier.testTag(MovieEditTags.SAVE_BUTTON)
-            ) { Text("Save") }
-        }
     }
 }
+
+/** The stored poster, announced "<title> poster", with its "Remove poster" action. */
+@Composable
+private fun PosterPreview(title: String, posterUrl: String, onCleared: () -> Unit) {
+    Column {
+        MoviePosterImage(
+            posterUrl = posterUrl,
+            contentDescription = "${title.ifBlank { "Movie" }} poster",
+            modifier = Modifier.padding(top = 8.dp).size(PosterWidth, PosterHeight)
+                .testTag(MovieEditTags.POSTER)
+        )
+        TextButton(
+            onClick = onCleared,
+            modifier = Modifier.testTag(MovieEditTags.POSTER_CLEAR_BUTTON)
+        ) { Text("Remove poster") }
+    }
+}
+
+private val PosterWidth = 92.dp
+private val PosterHeight = 138.dp
 
 private val EditRatingTags = RatingSliderTestTags(
     slider = MovieEditTags.RATING_SLIDER,
@@ -138,82 +223,11 @@ private val EditRatingTags = RatingSliderTestTags(
     clear = MovieEditTags.RATING_CLEAR_BUTTON
 )
 
-/** Days after [today] cannot be picked; the picker works in UTC midnights. */
-@OptIn(ExperimentalMaterial3Api::class)
-internal fun notAfter(today: LocalDate): SelectableDates = object : SelectableDates {
-    override fun isSelectableDate(utcTimeMillis: Long): Boolean = utcTimeMillis.toUtcDate() <= today
-
-    override fun isSelectableYear(year: Int): Boolean = year <= today.year
-}
-
-private fun Long.toUtcDate(): LocalDate =
-    Instant.ofEpochMilli(this).atZone(ZoneOffset.UTC).toLocalDate()
-
-private fun LocalDate.toUtcMillis(): Long = atStartOfDay().toInstant(ZoneOffset.UTC).toEpochMilli()
-
-/** Read-only date field; tapping it or its icon opens the picker (spec "Choose Date Watched"). */
-@Composable
-private fun DateWatchedField(
-    date: LocalDate,
-    today: LocalDate,
-    onDateWatchedChanged: (LocalDate) -> Unit
-) {
-    var picking by rememberSaveable { mutableStateOf(false) }
-    val interactions = remember { MutableInteractionSource() }
-    LaunchedEffect(interactions) {
-        interactions.interactions.collect { if (it is PressInteraction.Release) picking = true }
-    }
-    OutlinedTextField(
-        value = date.toString(),
-        onValueChange = {},
-        readOnly = true,
-        interactionSource = interactions,
-        modifier = Modifier.fillMaxWidth().testTag(MovieEditTags.DATE_FIELD),
-        label = { Text("Date watched") },
-        trailingIcon = {
-            IconButton(
-                onClick = { picking = true },
-                modifier = Modifier.semantics { contentDescription = "Choose date watched" }
-            ) { Text("\uD83D\uDCC5", modifier = Modifier.clearAndSetSemantics {}) }
-        }
-    )
-    if (picking) {
-        DatePickerContent(
-            date = date,
-            today = today,
-            onConfirm = {
-                picking = false
-                onDateWatchedChanged(it)
-            },
-            onDismiss = { picking = false }
-        )
-    }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun DatePickerContent(
-    date: LocalDate,
-    today: LocalDate,
-    onConfirm: (LocalDate) -> Unit,
-    onDismiss: () -> Unit
-) {
-    val pickerState = rememberDatePickerState(
-        initialSelectedDateMillis = date.toUtcMillis(),
-        selectableDates = notAfter(today)
-    )
-    DatePickerDialog(
-        onDismissRequest = onDismiss,
-        modifier = Modifier.testTag(MovieEditTags.DATE_DIALOG),
-        confirmButton = {
-            TextButton(
-                onClick = { onConfirm(pickerState.selectedDateMillis?.toUtcDate() ?: date) },
-                modifier = Modifier.testTag(MovieEditTags.DATE_CONFIRM_BUTTON)
-            ) { Text("OK") }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Close") } }
-    ) { DatePicker(state = pickerState) }
-}
+private val DateWatchedTags = EntryDateFieldTags(
+    field = MovieEditTags.DATE_FIELD,
+    dialog = MovieEditTags.DATE_DIALOG,
+    confirm = MovieEditTags.DATE_CONFIRM_BUTTON
+)
 
 @Composable
 private fun NotFoundContent(onBackRequested: () -> Unit, modifier: Modifier = Modifier) {

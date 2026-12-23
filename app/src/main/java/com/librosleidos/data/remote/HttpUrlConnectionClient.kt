@@ -11,8 +11,7 @@ import kotlinx.coroutines.withContext
  * keep `data/remote` minimal). Not unit-tested directly: it is a thin,
  * side-effecting transport wrapper exercised only through real network
  * calls, which the test harness must never make (see PR4 apply-progress —
- * exempt). [OpenLibraryMetadataSource]
- * and [GoogleBooksMetadataSource] are the units under test, driven through
+ * exempt). [OpenLibraryMetadataSource] is the unit under test, driven through
  * the [HttpClient] port with a fake.
  */
 class HttpUrlConnectionClient(

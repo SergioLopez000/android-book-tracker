@@ -8,6 +8,10 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.librosleidos.domain.model.Book
+import com.librosleidos.domain.model.BookSort
+import com.librosleidos.domain.model.DateRangeFilter
+import com.librosleidos.domain.model.EntryStatus
+import com.librosleidos.domain.model.MinRatingFilter
 import com.librosleidos.domain.model.Movie
 import com.librosleidos.ui.list.BookListScreen
 import com.librosleidos.ui.list.BookListTags
@@ -77,6 +81,140 @@ class LibraryScrollTest {
         composeTestRule.onNodeWithTag(MovieListTags.LIST).performScrollToIndex(20)
         composeTestRule.onNodeWithTag(MovieListTags.ADD_BUTTON).assertIsNotDisplayed()
         composeTestRule.onNodeWithTag(MovieListTags.COUNT).assertIsNotDisplayed()
+    }
+
+    /** want-to-read D10: the tabs are fixed above the scrolling list. */
+    @Test
+    fun books_readTab_tabsControlsAndFirstRowVisible_andTheTabsStayWhileScrolling() {
+        composeTestRule.setContent {
+            BookListScreen(
+                state = BookListUiState(books = books, totalCount = 30, isLoading = false),
+                onSortSelected = {},
+                onMinRatingSelected = {},
+                onDeleteRequested = {},
+                onDeleteConfirmed = {},
+                onDeleteCancelled = {}
+            )
+        }
+
+        composeTestRule.onNodeWithTag(BookListTags.TAB_FINISHED).assertIsDisplayed()
+        composeTestRule.onNodeWithTag(BookListTags.TAB_WISHLIST).assertIsDisplayed()
+        composeTestRule.onNodeWithTag(BookListTags.ADD_BUTTON).assertIsDisplayed()
+        composeTestRule.onNodeWithTag(BookListTags.filter(DateRangeFilter.ALL_TIME))
+            .assertIsDisplayed()
+        composeTestRule.onNodeWithTag(BookListTags.sort(BookSort.RATING_DESC)).assertIsDisplayed()
+        composeTestRule.onNodeWithTag(BookListTags.minRating(MinRatingFilter.EIGHT_PLUS))
+            .assertIsDisplayed()
+        composeTestRule.onNodeWithTag(BookListTags.COUNT).assertIsDisplayed()
+        composeTestRule.onNodeWithText("Book 1").assertIsDisplayed()
+
+        composeTestRule.onNodeWithTag(BookListTags.LIST).performScrollToIndex(20)
+        composeTestRule.onNodeWithTag(BookListTags.TAB_FINISHED).assertIsDisplayed()
+        composeTestRule.onNodeWithTag(BookListTags.TAB_WISHLIST).assertIsDisplayed()
+        composeTestRule.onNodeWithTag(BookListTags.ADD_BUTTON).assertIsNotDisplayed()
+    }
+
+    @Test
+    fun books_wishlistTab_tabsAddCountAndFirstRowVisible() {
+        val wishlist = (1..30).map {
+            Book(
+                id = "w$it",
+                title = "Wish $it",
+                author = "Author",
+                coverUrl = null,
+                rating = null,
+                review = "",
+                dateFinished = null,
+                status = EntryStatus.WISHLIST
+            )
+        }
+        composeTestRule.setContent {
+            BookListScreen(
+                state = BookListUiState(
+                    books = wishlist,
+                    totalCount = 30,
+                    isLoading = false,
+                    status = EntryStatus.WISHLIST
+                ),
+                onSortSelected = {},
+                onMinRatingSelected = {},
+                onDeleteRequested = {},
+                onDeleteConfirmed = {},
+                onDeleteCancelled = {}
+            )
+        }
+
+        composeTestRule.onNodeWithTag(BookListTags.TAB_WISHLIST).assertIsDisplayed()
+        composeTestRule.onNodeWithTag(BookListTags.ADD_BUTTON).assertIsDisplayed()
+        composeTestRule.onNodeWithTag(BookListTags.COUNT).assertIsDisplayed()
+        composeTestRule.onNodeWithTag(BookListTags.markFinishedButton("w1")).assertIsDisplayed()
+    }
+
+    /** want-to-read D10, task 6.1: the movie tabs are fixed above the scrolling list. */
+    @Test
+    fun movies_watchedTab_tabsControlsAndFirstRowVisible_andTheTabsStayWhileScrolling() {
+        composeTestRule.setContent {
+            MovieListScreen(
+                state = MovieListUiState(movies = movies, totalCount = 30, isLoading = false),
+                onSortSelected = {},
+                onMinRatingSelected = {},
+                onDeleteRequested = {},
+                onDeleteConfirmed = {},
+                onDeleteCancelled = {}
+            )
+        }
+
+        composeTestRule.onNodeWithTag(MovieListTags.TAB_FINISHED).assertIsDisplayed()
+        composeTestRule.onNodeWithTag(MovieListTags.TAB_WISHLIST).assertIsDisplayed()
+        composeTestRule.onNodeWithTag(MovieListTags.ADD_BUTTON).assertIsDisplayed()
+        composeTestRule.onNodeWithTag(MovieListTags.filter(DateRangeFilter.ALL_TIME))
+            .assertIsDisplayed()
+        composeTestRule.onNodeWithTag(MovieListTags.sort(BookSort.RATING_DESC)).assertIsDisplayed()
+        composeTestRule.onNodeWithTag(MovieListTags.minRating(MinRatingFilter.EIGHT_PLUS))
+            .assertIsDisplayed()
+        composeTestRule.onNodeWithTag(MovieListTags.COUNT).assertIsDisplayed()
+        composeTestRule.onNodeWithText("Movie 1").assertIsDisplayed()
+
+        composeTestRule.onNodeWithTag(MovieListTags.LIST).performScrollToIndex(20)
+        composeTestRule.onNodeWithTag(MovieListTags.TAB_FINISHED).assertIsDisplayed()
+        composeTestRule.onNodeWithTag(MovieListTags.TAB_WISHLIST).assertIsDisplayed()
+        composeTestRule.onNodeWithTag(MovieListTags.ADD_BUTTON).assertIsNotDisplayed()
+    }
+
+    @Test
+    fun movies_wishlistTab_tabsAddCountAndFirstRowVisible() {
+        val wishlist = (1..30).map {
+            Movie(
+                id = "w$it",
+                title = "Wish $it",
+                director = "",
+                year = null,
+                rating = null,
+                review = "",
+                dateWatched = null,
+                status = EntryStatus.WISHLIST
+            )
+        }
+        composeTestRule.setContent {
+            MovieListScreen(
+                state = MovieListUiState(
+                    movies = wishlist,
+                    totalCount = 30,
+                    isLoading = false,
+                    status = EntryStatus.WISHLIST
+                ),
+                onSortSelected = {},
+                onMinRatingSelected = {},
+                onDeleteRequested = {},
+                onDeleteConfirmed = {},
+                onDeleteCancelled = {}
+            )
+        }
+
+        composeTestRule.onNodeWithTag(MovieListTags.TAB_WISHLIST).assertIsDisplayed()
+        composeTestRule.onNodeWithTag(MovieListTags.ADD_BUTTON).assertIsDisplayed()
+        composeTestRule.onNodeWithTag(MovieListTags.COUNT).assertIsDisplayed()
+        composeTestRule.onNodeWithTag(MovieListTags.markFinishedButton("w1")).assertIsDisplayed()
     }
 
     @Test

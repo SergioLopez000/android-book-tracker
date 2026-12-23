@@ -6,6 +6,7 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertHeightIsAtLeast
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -20,6 +21,7 @@ import com.librosleidos.domain.model.DateRangeFilter
 import com.librosleidos.domain.model.MinRatingFilter
 import com.librosleidos.domain.model.Movie
 import com.librosleidos.domain.model.Rating
+import com.librosleidos.ui.CoilTestRule
 import java.time.LocalDate
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -38,6 +40,9 @@ class MovieListScreenTest {
 
     @get:Rule
     val composeTestRule = createComposeRule()
+
+    @get:Rule
+    val coilTestRule = CoilTestRule()
 
     private val pastLives = Movie(
         id = "m1",
@@ -251,5 +256,52 @@ class MovieListScreenTest {
             MovieListTags.SEARCH.closeButton to "movie_list_search_close_button"
         )
         expected.forEach { (actual, want) -> assertEquals(want, actual) }
+    }
+
+    private val posterUrl = "https://image.tmdb.org/t/p/w185/abc.jpg"
+
+    @Test
+    fun row_withAnAllowedPoster_exposesItDecorativeUnderItsTag() {
+        show(loaded(pastLives.copy(posterUrl = posterUrl)))
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithTag(MovieListTags.poster("m1"), useUnmergedTree = true)
+            .assertExists()
+        composeTestRule.onNodeWithContentDescription("Past Lives poster", useUnmergedTree = true)
+            .assertDoesNotExist()
+        assertEquals(1, coilTestRule.requestCount)
+    }
+
+    @Test
+    fun row_withoutAPosterOrWithADisallowedOne_showsThePlaceholderAndMakesNoRequest() {
+        show(
+            loaded(
+                pastLives,
+                pastLives.copy(id = "m2", posterUrl = "https://evil.example/x.jpg"),
+                pastLives.copy(id = "m3", posterUrl = "http://image.tmdb.org/x.jpg")
+            )
+        )
+        composeTestRule.waitForIdle()
+
+        listOf("m1", "m2", "m3").forEach {
+            composeTestRule.onNodeWithTag(MovieListTags.poster(it), useUnmergedTree = true)
+                .assertExists()
+        }
+        assertEquals(0, coilTestRule.requestCount)
+    }
+
+    @Test
+    @Config(sdk = [34], qualifiers = "w320dp-h640dp")
+    fun row_withAPosterStillFitsOn320dp() {
+        show(loaded(pastLives.copy(posterUrl = posterUrl)))
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithTag(MovieListTags.removeButton("m1")).assertIsDisplayed()
+        composeTestRule.onNodeWithText("Quiet and precise.").assertIsDisplayed()
+    }
+
+    @Test
+    fun posterTag_matchesTheSpec() {
+        assertEquals("movie_list_poster_m1", MovieListTags.poster("m1"))
     }
 }

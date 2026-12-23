@@ -2,6 +2,7 @@ package com.librosleidos.ui.lists
 
 import com.librosleidos.domain.model.Book
 import com.librosleidos.domain.model.BookSort
+import com.librosleidos.domain.model.EntryStatus
 import com.librosleidos.domain.model.Member
 import com.librosleidos.domain.model.Rating
 import com.librosleidos.domain.model.SharedList
@@ -30,6 +31,9 @@ class ListDetailViewModelTest {
     private val ana = Member("u2", "Ana")
     private val dune =
         Book("b1", "Dune", "Frank Herbert", null, Rating(9), "Great.", LocalDate.of(2026, 1, 15))
+
+    private val kindred =
+        Book("w1", "Kindred", "Octavia E. Butler", null, null, "", null, EntryStatus.WISHLIST)
 
     private val repository =
         FakeLists(lists = listOf(SharedList("l1", "Club")), members = listOf(me, ana))
@@ -90,6 +94,50 @@ class ListDetailViewModelTest {
         assertEquals(dune, listBooks.findById("b1"))
         assertFalse(vm.uiState.value.showCopyPicker)
         assertEquals(dune, personalBooks.findById("b1"))
+    }
+
+    /** want-to-read task 2b.3 (design D3, D15, S10): the copy picker holds finished books only. */
+    @Test
+    fun `the copy picker offers finished books and not the wishlist`() = runTest {
+        personalBooks.save(kindred)
+        val vm = viewModel()
+
+        vm.onCopyRequested()
+
+        assertEquals(listOf(dune), vm.uiState.value.personalEntries)
+    }
+
+    /**
+     * The empty [ListDetailUiState.personalEntries] is the state that makes the picker show
+     * "You have no books to copy."; the message itself is asserted on screen in
+     * [ListDetailRouteTest] (2b review R2-001/R3-001).
+     */
+    @Test
+    fun `only wishlist books leave the copy picker empty`() = runTest {
+        personalBooks.delete("b1")
+        personalBooks.save(kindred)
+        val vm = viewModel()
+
+        vm.onCopyRequested()
+
+        assertTrue(vm.uiState.value.showCopyPicker)
+        assertEquals(emptyList<Book>(), vm.uiState.value.personalEntries)
+    }
+
+    /** want-to-read task 3.4 (design D15, S10): a stale or forged wishlist id copies nothing. */
+    @Test
+    fun `copying the id of a wishlist book copies nothing`() = runTest {
+        personalBooks.save(kindred)
+        val vm = viewModel()
+        vm.onCopyRequested()
+
+        vm.onCopyEntry("w1")
+
+        assertEquals(0, listBooks.saveCount)
+        assertEquals(null, listBooks.findById("w1"))
+        assertFalse(vm.uiState.value.showCopyPicker)
+        assertEquals(null, vm.uiState.value.message)
+        assertEquals(kindred, personalBooks.findById("w1"))
     }
 
     @Test
@@ -310,7 +358,8 @@ class ListDetailViewModelTest {
         override fun observe(
             sort: BookSort,
             minRating: Int?,
-            fromEpochDay: Long?
+            fromEpochDay: Long?,
+            status: EntryStatus
         ): Flow<List<Book>> = flow { error("stream") }
 
         override suspend fun findById(id: String): Book? = null

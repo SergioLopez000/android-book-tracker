@@ -1,5 +1,6 @@
 package com.librosleidos.domain.model
 
+import java.time.Instant
 import java.time.LocalDate
 
 /**
@@ -13,6 +14,12 @@ import java.time.LocalDate
  * As a [LoggedEntry] (movies-section design D1), [loggedOn] is
  * [dateFinished] and [searchFields] are the title and the author. Both are
  * body properties, so `equals`, `copy` and the constructor are unchanged.
+ *
+ * want-to-read design D2: [status] and [addedAt] come last with defaults, so
+ * existing constructors still build a finished book. A finished book has a
+ * [dateFinished] and no [addedAt]; a wishlist book has no date, no rating and
+ * an empty review, and its [addedAt] may be `null` until the server stamps it.
+ * A violation throws [IllegalArgumentException].
  */
 data class Book(
     override val id: String,
@@ -21,8 +28,14 @@ data class Book(
     val coverUrl: String?,
     override val rating: Rating?,
     val review: String,
-    val dateFinished: LocalDate
+    val dateFinished: LocalDate?,
+    override val status: EntryStatus = EntryStatus.FINISHED,
+    override val addedAt: Instant? = null
 ) : LoggedEntry {
-    override val loggedOn: LocalDate get() = dateFinished
+    init {
+        requireStatusInvariants(dateFinished, rating, review, status, addedAt)
+    }
+
+    override val loggedOn: LocalDate? get() = dateFinished
     override val searchFields: List<String> get() = listOf(title, author)
 }

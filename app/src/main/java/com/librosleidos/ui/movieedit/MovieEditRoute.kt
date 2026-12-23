@@ -50,6 +50,11 @@ fun MovieEditRoute(
         onDateWatchedChanged = viewModel::onDateWatchedChanged,
         onRatingChanged = viewModel::onRatingChanged,
         onReviewChanged = viewModel::onReviewChanged,
+        onPosterCleared = viewModel::onPosterCleared,
+        onSearchQueryChanged = viewModel::onSearchQueryChanged,
+        onSearchRequested = viewModel::onSearchRequested,
+        onResultSelected = viewModel::onResultSelected,
+        onStatusChanged = viewModel::onStatusChanged,
         onSaveRequested = viewModel::onSaveRequested,
         onCancelRequested = onCancelRequested,
         modifier = modifier

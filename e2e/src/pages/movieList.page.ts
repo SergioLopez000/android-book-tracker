@@ -1,7 +1,8 @@
-import { $ } from "@wdio/globals";
+import { $, browser } from "@wdio/globals";
 import { BasePage, type Element } from "./base.page.ts";
 import {
   type DateRangeOption,
+  type EntryStatusOption,
   type MinRatingOption,
   MOVIE_LIST_ITEM_PATTERN,
   MOVIE_LIST_ITEM_SELECTOR_REGEX,
@@ -72,6 +73,15 @@ class MovieListPage extends BasePage {
     throw new Error(`No list item with an id shows the title "${title}"`);
   }
 
+  private get statsButton(): Element {
+    return this.byTag(movieListTags.statsButton);
+  }
+
+  /** Taps the top-bar statistics icon ("Show movie statistics"). */
+  async openStatistics(): Promise<void> {
+    await this.tap(this.statsButton);
+  }
+
   async tapAdd(): Promise<void> {
     await this.tap(this.addButton);
   }
@@ -120,6 +130,17 @@ class MovieListPage extends BasePage {
     await expect(badge).toExist();
   }
 
+  /**
+   * The row of `title` shows its poster slot `movie_list_poster_<id>`. The slot is tagged with or without a
+   * stored poster (a placeholder otherwise), so the stored URL is proved by reopening the movie.
+   */
+  async assertMoviePoster(title: string): Promise<void> {
+    const id = await this.itemIdByTitle(title);
+    const poster = this.byTag(movieListTags.poster(id));
+    await this.reveal(() => poster);
+    await this.waitForVisible(poster, ITEM_TIMEOUT_MS);
+  }
+
   /** A locator of a text line of the row of `title`, a child of the tagged item. `selector` is a UiSelector text matcher call. */
   private async rowLine(title: string, selector: string): Promise<() => Element> {
     const id = await this.itemIdByTitle(title);
@@ -142,6 +163,45 @@ class MovieListPage extends BasePage {
     const element = await this.rowLine(title, String.raw`textMatches("^Watched \d{4}-\d{2}-\d{2}$")`);
     await this.reveal(element);
     await this.waitForVisible(element(), ITEM_TIMEOUT_MS);
+  }
+
+  /** The row shows "Watched <day>" for one of `days` (`yyyy-MM-dd`; two days when the test straddles midnight). */
+  async assertMovieWatchedOn(title: string, days: readonly string[]): Promise<void> {
+    const pattern = `^Watched (${days.join("|")})$`;
+    const element = await this.rowLine(title, `textMatches("${quote(pattern)}")`);
+    await this.reveal(element);
+    await this.waitForVisible(element(), ITEM_TIMEOUT_MS);
+  }
+
+  /**
+   * Selects the "Watched" (`finished`) or "Want to watch" (`wishlist`) tab and waits until it announces itself
+   * selected. The tabs are fixed above the list, so they never need revealing.
+   */
+  async selectTab(status: EntryStatusOption): Promise<void> {
+    const tab = (): Element => this.byTag(movieListTags.tab(status));
+    await this.tap(tab());
+    await browser.waitUntil(async () => this.isChosen(tab()), {
+      timeout: ITEM_TIMEOUT_MS,
+      timeoutMsg: `The ${status} movie tab did not become selected`,
+    });
+  }
+
+  /** The titles of the rows on screen, top to bottom: the first text of each row (the poster has none). */
+  async rowTitles(): Promise<string[]> {
+    const titles: string[] = [];
+    for (const item of await this.byTagPattern(MOVIE_LIST_ITEM_SELECTOR_REGEX)) {
+      // A row has several texts (title, author or director, actions); the first one is the title.
+      const texts = await item.$$('android=new UiSelector().className("android.widget.TextView")');
+      const first = texts[0];
+      if (first) titles.push(await first.getText());
+    }
+    return titles;
+  }
+
+  /** Taps "Mark as watched" on the Want to watch row of `title`; the form opens with "Watched" and today's date. */
+  async markFinished(title: string): Promise<void> {
+    const id = await this.itemIdByTitle(title);
+    await this.tap(this.byTag(movieListTags.markFinishedButton(id)));
   }
 
   /** The date-range, sort and minimum-rating controls are chips at the top of the list (S8). */

@@ -3,12 +3,11 @@ package com.librosleidos.di
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewmodel.CreationExtras
-import com.librosleidos.BuildConfig
 import com.librosleidos.data.remote.ChainedMetadataSource
-import com.librosleidos.data.remote.GoogleBooksMetadataSource
 import com.librosleidos.data.remote.HttpUrlConnectionClient
 import com.librosleidos.data.remote.OpenLibraryMetadataSource
 import com.librosleidos.domain.model.AuthState
+import com.librosleidos.domain.model.EntryStatus
 import com.librosleidos.domain.model.ListKind
 import com.librosleidos.domain.model.Member
 import com.librosleidos.domain.port.AuthGateway
@@ -24,11 +23,13 @@ import com.librosleidos.domain.usecase.GetBookByIdUseCase
 import com.librosleidos.domain.usecase.GetBooksUseCase
 import com.librosleidos.domain.usecase.GetEntriesUseCase
 import com.librosleidos.domain.usecase.GetEntryByIdUseCase
+import com.librosleidos.domain.usecase.GetEntryStatsUseCase
 import com.librosleidos.domain.usecase.JoinListUseCase
 import com.librosleidos.domain.usecase.LeaveOrRemoveMemberUseCase
 import com.librosleidos.domain.usecase.SaveBookUseCase
 import com.librosleidos.domain.usecase.SaveMovieUseCase
 import com.librosleidos.domain.usecase.SearchBookMetadataUseCase
+import com.librosleidos.domain.usecase.SearchMovieMetadataUseCase
 import com.librosleidos.domain.usecase.SignOutUseCase
 import com.librosleidos.ui.account.DeleteAccountViewModel
 import com.librosleidos.ui.account.SignOutViewModel
@@ -43,30 +44,14 @@ import com.librosleidos.ui.lists.ListKindViewModel
 import com.librosleidos.ui.lists.ListsViewModel
 import com.librosleidos.ui.movieedit.MovieEditViewModel
 import com.librosleidos.ui.movies.MovieListViewModel
+import com.librosleidos.ui.stats.StatsViewModel
 import java.time.Clock
 import kotlinx.coroutines.flow.first
 
 /**
- * Task 7.1 (design D1: manual `AppContainer` on `Application` +
- * `viewModelFactory`; design D2/D3: `ChainedMetadataSource(OpenLibrary,
- * GoogleBooks)` gated by `BuildConfig.GOOGLE_BOOKS_API_KEY`).
- *
- * Assembles the full dependency graph — [CloudServices] (auth, book
- * repository and local cache); [HttpUrlConnectionClient]
- * -> [OpenLibraryMetadataSource] + [GoogleBooksMetadataSource] ->
- * [ChainedMetadataSource]; all 5 use cases — and exposes two
- * `ViewModelProvider.Factory` instances that `MainActivity`'s NavHost uses
- * to construct [BookListViewModel] / [BookEditViewModel], matching the
- * manual-DI approach already used by Phase 5/6's Route files (`viewModel`
- * is constructor-injected there, not looked up).
- *
- * Pure wiring — every dependency is passed straight to a constructor with no
- * conditional branch of its own (the only gate, "is the Google Books key
- * blank", already lives and is tested inside
- * [GoogleBooksMetadataSource.search], Phase 4) — so this class is
- * TDD-exempt scaffold per the tasks doc's own rule, same as Phase 1. The
- * runtime-harness smoke test (task 7.3) proves the whole graph assembles
- * without crashing.
+ * Manual `AppContainer` on `Application` + `viewModelFactory`; metadata lookup chains
+ * [OpenLibraryMetadataSource] (direct) with [CloudServices.metadataFallback] (the authenticated
+ * metadata-proxy callable in production, offline fake in e2e/smoke).
  */
 @Suppress("TooManyFunctions")
 class AppContainer(
@@ -98,18 +83,17 @@ class AppContainer(
 
     private val httpClient = HttpUrlConnectionClient()
     private val openLibrarySource = OpenLibraryMetadataSource(httpClient)
-    private val googleBooksSource = GoogleBooksMetadataSource(
-        httpClient = httpClient,
-        apiKey = BuildConfig.GOOGLE_BOOKS_API_KEY
-    )
-    private val metadataSource = ChainedMetadataSource(
+    internal val metadataSource = ChainedMetadataSource(
         primary = openLibrarySource,
-        fallback = googleBooksSource
+        fallback = cloudServices.metadataFallback
     )
 
     private val getBooksUseCase = GetBooksUseCase(bookRepository)
     private val deleteBookUseCase = DeleteBookUseCase(bookRepository)
     private val searchBookMetadataUseCase = SearchBookMetadataUseCase(metadataSource)
+
+    /** Movie lookup over the proxy callable; the screen arrives in a later slice. */
+    val searchMovieMetadataUseCase = SearchMovieMetadataUseCase(cloudServices.movieMetadata)
     private val signOutUseCase = SignOutUseCase(authGateway, localCache)
 
     fun signInViewModelFactory(): ViewModelProvider.Factory = viewModelFactory {
@@ -133,18 +117,64 @@ class AppContainer(
         BookListViewModel(getBooksUseCase, deleteBookUseCase)
     }
 
-    /** A null [listId] edits the personal library; otherwise the books of that list (design D12). */
+    /**
+     * A null [listId] edits the personal library; otherwise the books of that list (design D12).
+     * Only the personal form offers the status choice (want-to-read D12, D15): [wishlist] starts a new
+     * book as want to read and [finish] opens a loaded want-to-read book as read with today from the
+     * container [clock]. A list form ignores both and saves read books only.
+     */
     fun bookEditViewModelFactory(
         bookId: String?,
-        listId: String? = null
+        listId: String? = null,
+        wishlist: Boolean = false,
+        finish: Boolean = false
     ): ViewModelProvider.Factory = viewModelFactory {
+        val personal = listId == null
         val books = if (listId == null) bookRepository else listBooks(listId)
         BookEditViewModel(
-            SaveBookUseCase(books),
+            saveBookUseCaseFor(listId, books),
             searchBookMetadataUseCase,
             GetBookByIdUseCase(books),
-            bookId
+            bookId,
+            statusEditable = personal,
+            initialStatus = initialStatus(personal && wishlist),
+            markFinished = personal && finish,
+            clock = clock
         )
+    }
+
+    private fun initialStatus(wishlist: Boolean): EntryStatus =
+        if (wishlist) EntryStatus.WISHLIST else EntryStatus.FINISHED
+
+    /**
+     * The save use case of the book form: the personal one for a null [listId]; otherwise that
+     * list's, which saves read books only (want-to-read design D15, S10). [books] is the store of
+     * [listId], passed by a caller that already resolved it; the use case judges a future date by the
+     * container [clock], like the movie one.
+     */
+    internal fun saveBookUseCaseFor(
+        listId: String?,
+        books: BookRepository = if (listId == null) bookRepository else listBooks(listId)
+    ): SaveBookUseCase = SaveBookUseCase(books, clock = clock, allowWishlist = listId == null)
+
+    /**
+     * The save use case of the movie form: the personal one for a null [listId]; otherwise that
+     * list's, which saves watched movies only (want-to-read design D15, S10).
+     */
+    internal fun saveMovieUseCaseFor(listId: String?): SaveMovieUseCase = if (listId == null) {
+        saveMovieUseCase
+    } else {
+        SaveMovieUseCase(listMovies(listId), clock = clock, allowWishlist = false)
+    }
+
+    /** Statistics of the personal books (reading-stats D7); no filter applies. */
+    fun bookStatsViewModelFactory(): ViewModelProvider.Factory = viewModelFactory {
+        StatsViewModel(GetEntryStatsUseCase(bookRepository))
+    }
+
+    /** Statistics of the personal movies, apart from the books. */
+    fun movieStatsViewModelFactory(): ViewModelProvider.Factory = viewModelFactory {
+        StatsViewModel(GetEntryStatsUseCase(movieRepository))
     }
 
     fun movieListViewModelFactory(): ViewModelProvider.Factory = viewModelFactory {
@@ -153,21 +183,35 @@ class AppContainer(
 
     /**
      * A null [movieId] adds a movie; the view model and the save use case share one [clock]. A non-null
-     * [listId] edits the movies of that list (design D6, D15) instead of the personal ones.
+     * [listId] edits the movies of that list (design D6, D15) instead of the personal ones. Only the
+     * personal form offers the status choice: [wishlist] starts a new movie as want to watch and
+     * [finish] opens a loaded want-to-watch movie as watched (want-to-read D12); a list form ignores both.
      */
     fun movieEditViewModelFactory(
         movieId: String?,
-        listId: String? = null
+        listId: String? = null,
+        wishlist: Boolean = false,
+        finish: Boolean = false
     ): ViewModelProvider.Factory = viewModelFactory {
         if (listId == null) {
-            MovieEditViewModel(saveMovieUseCase, getMovieByIdUseCase, clock, movieId)
+            MovieEditViewModel(
+                saveMovieUseCase,
+                getMovieByIdUseCase,
+                clock,
+                movieId,
+                searchMovieMetadataUseCase,
+                statusEditable = true,
+                initialStatus = initialStatus(wishlist),
+                markFinished = finish
+            )
         } else {
             val movies = listMovies(listId)
             MovieEditViewModel(
-                SaveMovieUseCase(movies, clock = clock),
+                saveMovieUseCaseFor(listId),
                 GetEntryByIdUseCase(movies),
                 clock,
-                movieId
+                movieId,
+                searchMovieMetadataUseCase
             )
         }
     }

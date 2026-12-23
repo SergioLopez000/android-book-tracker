@@ -12,9 +12,8 @@ import org.robolectric.annotation.Config
 /**
  * Task 3.4 (design D11, D13). Spec: "Missing or failed cover image" (list),
  * "Cover shown while editing", "Missing cover in edit form" (edit form) —
- * plus the MVP's carried-forward https-only threat-matrix rule
- * ([com.librosleidos.data.remote.GoogleBooksMetadataSource]'s
- * `toSecureCoverUrl`).
+ * plus the carried-forward https-only threat-matrix rule
+ * ([com.librosleidos.data.remote.CallableMetadataSource]).
  *
  * [CoilTestRule] installs a fake engine that resolves every request
  * successfully, so a distinguishing content description proves which

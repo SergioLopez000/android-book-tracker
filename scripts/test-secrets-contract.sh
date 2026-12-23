@@ -26,13 +26,20 @@ DEFAULT_INV='# Secrets
 | `GATEKEEPER_PRIVATE_KEY` | app-key | `SergioLopez000` | repo | repository secret | promote | 365 days | active |
 | `GITHUB_TOKEN` | automatic | `SergioLopez000` | job | runner | ci | automatic | active |
 | `SPRING_DATASOURCE_URL` | db | `SergioLopez000` | dev | host | backend | 180 days | planned: created by #8 |
-| `GOOGLE_BOOKS_API_KEY` | key | `SergioLopez000` | app | none | app | none | not provisioned; superseded by `GOOGLE_BOOKS_SERVER_API_KEY` (#29) |
+| `GOOGLE_BOOKS_API_KEY` | key | `SergioLopez000` | none | none (removed) | none | n/a | retired: client key and BuildConfig plumbing removed by #29 |
+| `GOOGLE_BOOKS_SERVER_API_KEY` | key | `SergioLopez000` | Books API | Secret Manager (defineSecret) | `searchBookMetadata` | 365 days | active: created by #29 |
+| `TMDB_READ_ACCESS_TOKEN` | token | `SergioLopez000` | TMDB | Secret Manager (defineSecret) | `searchMovieMetadata` | 365 days | active: created by #29 |
 ## Environments
 text
 ## Rotation cadence
 text
 ## Runbook
-An Android-app restriction would reject every request.'
+### Server Books key
+Blaze plus a budget alert. Restrict the key to the Books API. Run firebase functions:secrets:set GOOGLE_BOOKS_SERVER_API_KEY. Rotate with a new secret version, then disable the old version.
+### TMDB token
+Use the TMDB read access token. Run firebase functions:secrets:set TMDB_READ_ACCESS_TOKEN. Show the TMDB attribution.
+### Spending cap
+Budget US$1, topic billing-budget-alerts, service account billing-killswitch@PROJECT with Project Billing Manager and Billing Account Administrator. What stops: functions. Lag caveat: budget data is late. Re-enable: link billing again. Arming: set KILLSWITCH_ARMED to true.'
 
 # Creates a fixture root and prints its path. Overridable pieces (portable, no sed -i):
 #   TOP      top-level permissions block   UNIT_PERMS  permissions block of unit-tests
@@ -198,14 +205,60 @@ done
 d="$(INVENTORY="${DEFAULT_INV//\`SergioLopez000\` | project/other | project}" new_root)"
 expect_fail "active row without owner SergioLopez000 fails" "$d" 'inventory.*PROJECT_TOKEN.*owner'
 
-d="$(INVENTORY="${DEFAULT_INV//not provisioned; superseded by \`GOOGLE_BOOKS_SERVER_API_KEY\` (#29)/active / manual restriction}" new_root)"
-expect_fail "Google Books row with the old wording fails naming the check" "$d" 'inventory.*GOOGLE_BOOKS_API_KEY.*not provisioned'
+# Replaces every occurrence of $2 in $1 (fixture helper, no sed -i).
+swap() { printf '%s' "${1//"$2"/$3}"; }
 
-d="$(INVENTORY="$(grep -v 'GOOGLE_BOOKS_API_KEY' <<<"$DEFAULT_INV")" new_root)"
+d="$(INVENTORY="$(swap "$DEFAULT_INV" 'retired: client key and BuildConfig plumbing removed by #29' 'not provisioned; superseded by `GOOGLE_BOOKS_SERVER_API_KEY` (#29)')" new_root)"
+expect_fail "Google Books row with the old wording fails" "$d" 'inventory.*GOOGLE_BOOKS_API_KEY.*(not provisioned|superseded)'
+
+d="$(INVENTORY="$(swap "$DEFAULT_INV" 'retired: client key and BuildConfig plumbing removed by #29' 'active')" new_root)"
+expect_fail "Google Books row without the retired status fails" "$d" 'inventory.*GOOGLE_BOOKS_API_KEY.*retired'
+
+d="$(INVENTORY="$(grep -v 'GOOGLE_BOOKS_API_KEY`' <<<"$DEFAULT_INV")" new_root)"
 expect_fail "missing Google Books row fails" "$d" 'inventory.*GOOGLE_BOOKS_API_KEY row is missing'
 
-d="$(INVENTORY="${DEFAULT_INV//Android-app restriction would reject/restriction note}" new_root)"
-expect_fail "runbook without the Android-app warning fails" "$d" 'inventory.*Android-app restriction'
+d="$(INVENTORY="$(grep -v 'GOOGLE_BOOKS_SERVER_API_KEY` |' <<<"$DEFAULT_INV")" new_root)"
+expect_fail "missing server key row fails" "$d" 'inventory.*GOOGLE_BOOKS_SERVER_API_KEY row'
+
+d="$(INVENTORY="$(swap "$DEFAULT_INV" 'searchBookMetadata' 'Backend')" new_root)"
+expect_fail "server key row with the wrong consumer fails" "$d" 'inventory.*GOOGLE_BOOKS_SERVER_API_KEY row'
+
+d="$(INVENTORY="$(swap "$DEFAULT_INV" 'active: created by #29' 'retired; the backend was removed')" new_root)"
+expect_fail "server key row without the active status fails" "$d" 'inventory.*GOOGLE_BOOKS_SERVER_API_KEY row.*active: created by #29'
+
+# The credentials exist (#29 deployed): the stale planned status must be rejected on both rows.
+d="$(INVENTORY="$(swap "$DEFAULT_INV" '`searchBookMetadata` | 365 days | active: created by #29' '`searchBookMetadata` | 365 days | planned: created by #29')" new_root)"
+expect_fail "server key row with the stale planned status fails" "$d" 'inventory.*GOOGLE_BOOKS_SERVER_API_KEY row.*active: created by #29'
+
+d="$(INVENTORY="$(swap "$DEFAULT_INV" '`searchMovieMetadata` | 365 days | active: created by #29' '`searchMovieMetadata` | 365 days | planned: created by #29')" new_root)"
+expect_fail "TMDB row with the stale planned status fails" "$d" 'inventory.*TMDB_READ_ACCESS_TOKEN row.*active: created by #29'
+# A decommissioned status must not pass as active (the match is anchored to the status cell).
+d="$(INVENTORY="$(swap "$DEFAULT_INV" '`searchBookMetadata` | 365 days | active: created by #29' '`searchBookMetadata` | 365 days | inactive: created by #29')" new_root)"
+expect_fail "server key row with an inactive status fails" "$d" 'inventory.*GOOGLE_BOOKS_SERVER_API_KEY row.*active: created by #29'
+
+d="$(INVENTORY="$(grep -v 'TMDB_READ_ACCESS_TOKEN` |' <<<"$DEFAULT_INV")" new_root)"
+expect_fail "missing TMDB token row fails" "$d" 'inventory.*TMDB_READ_ACCESS_TOKEN row'
+
+d="$(INVENTORY="$(swap "$DEFAULT_INV" 'searchMovieMetadata' 'Backend')" new_root)"
+expect_fail "TMDB row with the wrong consumer fails" "$d" 'inventory.*TMDB_READ_ACCESS_TOKEN row'
+
+d="$(INVENTORY="$DEFAULT_INV
+An Android-app restriction would reject every request." new_root)"
+expect_fail "retained Android-app warning fails" "$d" 'inventory.*Android-app restriction'
+
+d="$(INVENTORY="$DEFAULT_INV
+GoogleBooksMetadataSource returns nothing." new_root)"
+expect_fail "runbook naming GoogleBooksMetadataSource fails" "$d" 'inventory.*GoogleBooksMetadataSource'
+
+# Each required runbook phrase (server key, TMDB token, spending cap) must be present.
+for phrase in 'Blaze' 'budget alert' 'Books API' 'firebase functions:secrets:set GOOGLE_BOOKS_SERVER_API_KEY' \
+  'new secret version' 'disable the old version' 'firebase functions:secrets:set TMDB_READ_ACCESS_TOKEN' \
+  'TMDB read access token' 'attribution' 'US$1' 'billing-budget-alerts' 'billing-killswitch@' \
+  'Project Billing Manager' 'Billing Account Administrator' 'What stops' 'Lag caveat' 'Re-enable' \
+  'Arming' 'KILLSWITCH_ARMED'; do
+  d="$(INVENTORY="$(swap "$DEFAULT_INV" "$phrase" 'xx')" new_root)"
+  expect_fail "runbook without '$phrase' fails" "$d" "inventory.*runbook.*${phrase//\$/[\$]}"
+done
 
 d="$(INVENTORY="$DEFAULT_INV
 | \`EXTRA_NAME\` | x | \`SergioLopez000\` | x | x | x | x | planned: created by #8 |" new_root)"

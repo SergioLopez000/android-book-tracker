@@ -13,6 +13,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.librosleidos.domain.model.Book
+import com.librosleidos.domain.model.EntryStatus
 import com.librosleidos.domain.model.Member
 import com.librosleidos.domain.model.SharedList
 import com.librosleidos.domain.usecase.FakeBookRepository
@@ -57,13 +58,19 @@ class ListDetailRouteTest {
     private val rayuela =
         Book("r", "Rayuela", "Julio Cortázar", null, null, "", LocalDate.of(2025, 2, 1))
 
-    private fun show(onBookClicked: (String) -> Unit = {}): ListDetailViewModel<Book> {
+    private val kindred =
+        Book("w1", "Kindred", "Octavia E. Butler", null, null, "", null, EntryStatus.WISHLIST)
+
+    private fun show(
+        onBookClicked: (String) -> Unit = {},
+        personal: List<Book> = emptyList()
+    ): ListDetailViewModel<Book> {
         val lists = FakeLists(lists = listOf(SharedList("l1", "Club")), members = listOf(me, ana))
         val viewModel = ListDetailViewModel(
             listId = "l1",
             repository = lists,
             listEntries = FakeBookRepository(seed = listOf(cien, rayuela)),
-            personalEntries = FakeBookRepository(),
+            personalEntries = FakeBookRepository(seed = personal),
             leaveOrRemove = LeaveOrRemoveMemberUseCase(lists),
             currentMember = { me }
         )
@@ -151,6 +158,30 @@ class ListDetailRouteTest {
         assertEquals(SearchUiState(), viewModel.searchState.value)
         assertFalse(composeTestRule.activity.isFinishing)
         assertFalse(dispatcher.hasEnabledCallbacks())
+    }
+
+    /** want-to-read S10 ("Only wishlist entries to copy"; 2b review R2-001/R3-001). */
+    @Test
+    fun copyPicker_withOnlyWishlistBooks_saysThereAreNoBooksToCopy() {
+        show(personal = listOf(kindred))
+
+        composeTestRule.onNodeWithTag(ListsTags.COPY_BUTTON).performClick()
+
+        composeTestRule.onNodeWithTag(ListsTags.COPY_DIALOG).assertExists()
+        composeTestRule.onNodeWithText("You have no books to copy.").assertExists()
+        composeTestRule.onNodeWithTag(ListsTags.copyItem("w1")).assertDoesNotExist()
+        composeTestRule.onNodeWithText("Kindred", substring = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun copyPicker_offersTheReadBookAndNotTheWishlistOne() {
+        show(personal = listOf(cien, kindred))
+
+        composeTestRule.onNodeWithTag(ListsTags.COPY_BUTTON).performClick()
+
+        composeTestRule.onNodeWithTag(ListsTags.copyItem("c")).assertExists()
+        composeTestRule.onNodeWithTag(ListsTags.copyItem("w1")).assertDoesNotExist()
+        composeTestRule.onNodeWithText("You have no books to copy.").assertDoesNotExist()
     }
 
     @Test

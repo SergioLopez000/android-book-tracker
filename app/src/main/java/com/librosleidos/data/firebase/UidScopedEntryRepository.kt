@@ -2,6 +2,7 @@ package com.librosleidos.data.firebase
 
 import com.librosleidos.domain.model.AuthState
 import com.librosleidos.domain.model.BookSort
+import com.librosleidos.domain.model.EntryStatus
 import com.librosleidos.domain.model.LoggedEntry
 import com.librosleidos.domain.port.EntryRepository
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -23,17 +24,21 @@ class UidScopedEntryRepository<T : LoggedEntry>(
     private val repositoryFor: (uid: String) -> EntryRepository<T>
 ) : EntryRepository<T> {
 
-    override fun observe(sort: BookSort, minRating: Int?, fromEpochDay: Long?): Flow<List<T>> =
-        authState.flatMapLatest { state ->
-            when (state) {
-                is AuthState.SignedIn -> {
-                    val entries = repositoryFor(state.uid)
-                    entries.observe(sort, minRating, fromEpochDay)
-                }
-
-                AuthState.SignedOut -> flowOf(emptyList())
+    override fun observe(
+        sort: BookSort,
+        minRating: Int?,
+        fromEpochDay: Long?,
+        status: EntryStatus
+    ): Flow<List<T>> = authState.flatMapLatest { state ->
+        when (state) {
+            is AuthState.SignedIn -> {
+                val entries = repositoryFor(state.uid)
+                entries.observe(sort, minRating, fromEpochDay, status)
             }
+
+            AuthState.SignedOut -> flowOf(emptyList())
         }
+    }
 
     override suspend fun findById(id: String): T? = when (val state = authState.first()) {
         is AuthState.SignedIn -> repositoryFor(state.uid).findById(id)

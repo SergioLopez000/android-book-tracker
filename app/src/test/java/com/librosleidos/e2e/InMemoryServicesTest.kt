@@ -5,9 +5,14 @@ import com.librosleidos.domain.model.AuthResult
 import com.librosleidos.domain.model.AuthState
 import com.librosleidos.domain.model.Book
 import com.librosleidos.domain.model.BookSort
+import com.librosleidos.domain.model.EntryStatus
 import com.librosleidos.domain.model.Movie
 import com.librosleidos.domain.model.Rating
+import java.time.Clock
+import java.time.Instant
 import java.time.LocalDate
+import java.time.ZoneId
+import java.time.ZoneOffset
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -145,6 +150,112 @@ class InMemoryServicesTest {
         review = "",
         dateWatched = LocalDate.of(2025, 2, 22)
     )
+
+    @Test
+    fun inMemoryEntries_observeKeepsTheRequestedStatus_finishedByDefault() = runTest {
+        val books = InMemoryBookRepository()
+        val wanted = Book(
+            id = "w1",
+            title = "Kindred",
+            author = "Octavia E. Butler",
+            coverUrl = null,
+            rating = null,
+            review = "",
+            dateFinished = null,
+            status = EntryStatus.WISHLIST,
+            addedAt = Instant.parse("2026-03-01T10:00:00Z")
+        )
+        books.save(book(id = "b1"))
+        books.save(wanted)
+
+        assertEquals(listOf("b1"), books.allBooks().map { it.id })
+        assertEquals(
+            listOf(wanted),
+            books.observe(BookSort.DATE_FINISHED_DESC, null, null, EntryStatus.WISHLIST).first()
+        )
+    }
+
+    /** A clock that moves one minute forward on every read, from [start]. */
+    private class SteppingClock(private var next: Instant) : Clock() {
+        override fun getZone(): ZoneId = ZoneOffset.UTC
+
+        override fun withZone(zone: ZoneId?): Clock = this
+
+        override fun instant(): Instant = next.also { next = next.plusSeconds(60) }
+    }
+
+    private val start = Instant.parse("2026-03-02T10:00:00Z")
+
+    private fun wish(id: String, title: String, addedAt: Instant? = null) = Book(
+        id = id,
+        title = title,
+        author = "Author",
+        coverUrl = null,
+        rating = null,
+        review = "",
+        dateFinished = null,
+        status = EntryStatus.WISHLIST,
+        addedAt = addedAt
+    )
+
+    /** want-to-read task 2b.4 (design D6): the e2e store stands in for the server marker. */
+    @Test
+    fun inMemoryEntries_stampAWishlistEntrySavedWithoutADateAddedWithTheCurrentInstant() = runTest {
+        val books = InMemoryBookRepository(SteppingClock(start))
+
+        books.save(wish("w1", "Kindred"))
+
+        assertEquals(wish("w1", "Kindred", addedAt = start), books.findById("w1"))
+    }
+
+    @Test
+    fun inMemoryEntries_keepAGivenDateAddedAndLeaveFinishedEntriesUnstamped() = runTest {
+        val books = InMemoryBookRepository(SteppingClock(start))
+        val given = Instant.parse("2025-01-01T08:30:00.123456Z")
+
+        books.save(wish("w1", "Kindred", addedAt = given))
+        books.save(book(id = "b1"))
+
+        assertEquals(wish("w1", "Kindred", addedAt = given), books.findById("w1"))
+        assertEquals(book(id = "b1"), books.findById("b1"))
+    }
+
+    @Test
+    fun inMemoryEntries_stampWishlistMoviesAndOrderTheQueueByDateAdded() = runTest {
+        val movies = InMemoryEntryRepository<Movie>(SteppingClock(start))
+        val wanted = Movie(
+            "m1",
+            "Zama",
+            "Lucrecia Martel",
+            2017,
+            null,
+            "",
+            null,
+            "https://p/z.jpg",
+            EntryStatus.WISHLIST
+        )
+        val later = Movie(
+            "m2",
+            "Aftersun",
+            "Charlotte Wells",
+            2022,
+            null,
+            "",
+            null,
+            status = EntryStatus.WISHLIST
+        )
+
+        movies.save(wanted)
+        movies.save(later)
+
+        assertEquals(wanted.copy(addedAt = start), movies.findById("m1"))
+        assertEquals(
+            listOf("m1", "m2"),
+            movies.observe(BookSort.DATE_FINISHED_DESC, null, null, EntryStatus.WISHLIST)
+                .first()
+                .map { it.id }
+        )
+    }
 
     @Test
     fun inMemoryMovies_areStoredApartFromTheBooks() = runTest {

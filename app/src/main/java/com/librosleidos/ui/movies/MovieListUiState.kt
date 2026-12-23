@@ -2,6 +2,7 @@ package com.librosleidos.ui.movies
 
 import com.librosleidos.domain.model.BookSort
 import com.librosleidos.domain.model.DateRangeFilter
+import com.librosleidos.domain.model.EntryStatus
 import com.librosleidos.domain.model.MinRatingFilter
 import com.librosleidos.domain.model.Movie
 
@@ -11,6 +12,10 @@ import com.librosleidos.domain.model.Movie
  * search), [totalCount] the in-range count before the minimum rating (the
  * count line's "M"), [isSearchActive] true while the query is not blank and
  * [pendingDeleteId] drives the delete confirmation.
+ *
+ * want-to-read D10: [status] is the selected tab (FINISHED = "Watched",
+ * WISHLIST = "Want to watch"); [sort], [minRating] and [dateRange] keep the
+ * Watched tab's selections while the wishlist tab is shown.
  */
 data class MovieListUiState(
     val movies: List<Movie> = emptyList(),
@@ -21,5 +26,6 @@ data class MovieListUiState(
     val isLoading: Boolean = true,
     val isEmpty: Boolean = false,
     val pendingDeleteId: String? = null,
-    val isSearchActive: Boolean = false
+    val isSearchActive: Boolean = false,
+    val status: EntryStatus = EntryStatus.FINISHED
 )

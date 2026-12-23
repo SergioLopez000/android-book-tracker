@@ -37,6 +37,12 @@ export abstract class BasePage {
    * Scrolls the screen's scrollable container until `locate()` is on screen. Small screens (the CI emulator is
    * 320x640) leave lower fields off screen, and Compose only exposes on-screen nodes, so waiting alone times out.
    * Tries downwards first, then upwards; does nothing when the element is already shown or nothing scrolls.
+   *
+   * `mobile: scrollGesture` answers `false` after every swipe on the Compose forms, even when the content moved
+   * and more is left below (every call in CI runs 51083912535 and 51088039054). Trusting it alone stopped after one
+   * swipe each way, so a control more than one swipe below the top was never reached: the slice-9 "Status" row
+   * pushed the movie Save that far down (movieLookup, job 157750355189). A direction ends when the gesture reports
+   * no more scrolling and the screen did not change.
    */
   protected async reveal(locate: () => Element): Promise<void> {
     if (await locate().isDisplayed()) return;
@@ -46,6 +52,7 @@ export abstract class BasePage {
     if (await locate().isDisplayed()) return;
     const container = $("android=new UiSelector().scrollable(true)");
     if (!(await container.isExisting())) return;
+    let screen = await browser.getPageSource();
     for (const direction of ["down", "up"] as const) {
       for (let swipe = 0; swipe < REVEAL_SWIPES; swipe++) {
         const canScrollMore = await browser.execute("mobile: scrollGesture", {
@@ -54,7 +61,9 @@ export abstract class BasePage {
           percent: REVEAL_PERCENT,
         });
         if (await locate().isDisplayed()) return;
-        if (!canScrollMore) break;
+        const previous = screen;
+        screen = await browser.getPageSource();
+        if (!canScrollMore && screen === previous) break;
       }
     }
   }
@@ -81,6 +90,16 @@ export abstract class BasePage {
     });
     await this.reveal(clear);
     await this.waitForVisible(clear());
+  }
+
+  /**
+   * Whether a single-choice option is the chosen one. Compose reports `selected` as the Android selected state
+   * only for the tab role (tabs, bottom bar items); other selectable options, such as the radio-button role of a
+   * segmented button, are reported as checkable and checked instead.
+   */
+  protected async isChosen(element: Element): Promise<boolean> {
+    if (!(await element.isExisting())) return false;
+    return (await element.isSelected()) || (await element.getAttribute("checked")) === "true";
   }
 
   protected async hideKeyboard(): Promise<void> {

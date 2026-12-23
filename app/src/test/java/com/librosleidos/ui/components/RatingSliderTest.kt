@@ -1,5 +1,11 @@
 package com.librosleidos.ui.components
 
+import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -255,6 +261,181 @@ class RatingSliderTest {
         assertSliderState("10 of 10")
     }
 
+    /**
+     * A scroll of the form that starts on the empty slider is not a tap: it sets no rating (e2e run
+     * 51043737199: the swipe that scrolled to "Save" began on the just-cleared slider and rated the book).
+     */
+    @Test
+    fun scrollStartingOnTheEmptySlider_setsNoRating() {
+        composeTestRule.setContent {
+            RinconDeLecturaTheme {
+                var value by remember { mutableStateOf<Int?>(null) }
+                Column(
+                    modifier = Modifier
+                        .testTag(SCROLL_HOST)
+                        .verticalScroll(rememberScrollState())
+                ) {
+                    RatingSlider(
+                        value = value,
+                        modifier = Modifier.testTag(HOST),
+                        onValueChange = {
+                            emitted += it
+                            value = it
+                        }
+                    )
+                    Spacer(modifier = Modifier.height(2000.dp))
+                }
+            }
+        }
+        val sliderBounds = slider().getUnclippedBoundsInRoot()
+        val scrollHost = composeTestRule.onNodeWithTag(SCROLL_HOST)
+        val y =
+            (sliderBounds.top + sliderBounds.bottom) / 2 - scrollHost.getUnclippedBoundsInRoot().top
+
+        scrollHost.performTouchInput {
+            val start = Offset(width / 2f, y.toPx())
+            swipe(start, start - Offset(0f, 300f))
+        }
+
+        assertTrue("emitted $emitted", emitted.isEmpty())
+        assertSliderState(RatingText.NOT_RATED)
+    }
+
+    /** A 45° form scroll that starts on the empty slider is still a scroll: no rating. */
+    @Test
+    fun diagonalScrollStartingOnTheEmptySlider_setsNoRating() {
+        assertScrollSetsNoRating(step = Offset(3f, -3f), steps = 40)
+    }
+
+    /** A flatter (about 34° from horizontal) form scroll from the empty slider sets no rating. */
+    @Test
+    fun flatDiagonalScrollStartingOnTheEmptySlider_setsNoRating() {
+        assertScrollSetsNoRating(step = Offset(4.5f, -3f), steps = 40)
+    }
+
+    /** A fast 45° flick of the form from the empty slider sets no rating. */
+    @Test
+    fun diagonalFlickStartingOnTheEmptySlider_setsNoRating() {
+        assertScrollSetsNoRating(step = Offset(30f, -30f), steps = 5)
+    }
+
+    private fun assertScrollSetsNoRating(step: Offset, steps: Int) {
+        val scroll = ScrollState(0)
+        composeTestRule.setContent {
+            RinconDeLecturaTheme {
+                var value by remember { mutableStateOf<Int?>(null) }
+                Column(modifier = Modifier.testTag(SCROLL_HOST).verticalScroll(scroll)) {
+                    RatingSlider(
+                        value = value,
+                        modifier = Modifier.testTag(HOST),
+                        onValueChange = {
+                            emitted += it
+                            value = it
+                        }
+                    )
+                    Spacer(modifier = Modifier.height(2000.dp))
+                }
+            }
+        }
+        val sliderBounds = slider().getUnclippedBoundsInRoot()
+        val scrollHost = composeTestRule.onNodeWithTag(SCROLL_HOST)
+        val y =
+            (sliderBounds.top + sliderBounds.bottom) / 2 - scrollHost.getUnclippedBoundsInRoot().top
+
+        scrollHost.performTouchInput {
+            down(Offset(width / 2f, y.toPx()))
+            repeat(steps) { moveBy(step) }
+            up()
+        }
+
+        assertTrue("form scrolled", scroll.value > 0)
+        assertTrue("emitted $emitted", emitted.isEmpty())
+        assertSliderState(RatingText.NOT_RATED)
+    }
+
+    /** Host-local y of the slider's centre line, in px. */
+    private fun sliderCenterY(): Float {
+        val hostTop = composeTestRule.onNodeWithTag(HOST).getUnclippedBoundsInRoot().top
+        val sliderBounds = slider().getUnclippedBoundsInRoot()
+        val center = (sliderBounds.top + sliderBounds.bottom) / 2 - hostTop
+        return with(composeTestRule.density) { center.toPx() }
+    }
+
+    /**
+     * Review R3-001: a deliberate horizontal drag past the touch slop that stays on stop 1 rates
+     * the empty slider 1 (only a vertical scroll is not a tap).
+     */
+    @Test
+    fun horizontalDragFromEmpty_stayingOnTheFirstStop_sets1() {
+        showSlider(null)
+        val y = sliderCenterY()
+
+        composeTestRule.onNodeWithTag(HOST).performTouchInput {
+            val slop = viewConfiguration.touchSlop
+            down(Offset(0f, y))
+            moveBy(Offset(slop * 3 / 4, 0f))
+            moveBy(Offset(slop * 3 / 4, 0f))
+            up()
+        }
+
+        assertEquals(listOf<Int?>(1), emitted)
+        assertSliderState("1 of 10")
+    }
+
+    /**
+     * Review advisory (review-f8515c010df33f24): only the first pointer is tracked, so a second
+     * finger that lands elsewhere and moves vertically past the slop neither blocks the tap of
+     * the first finger nor moves the stop it rates.
+     */
+    @Test
+    fun secondFingerScrolling_doesNotChangeTheFirstFingerTapFromEmpty() {
+        showSlider(null)
+        val y = sliderCenterY()
+
+        composeTestRule.onNodeWithTag(HOST).performTouchInput {
+            val slop = viewConfiguration.touchSlop
+            down(0, Offset(0f, y))
+            down(1, Offset(width - 1f, y))
+            moveTo(1, Offset(width - 1f, y + slop * 3))
+            up(1)
+            up(0)
+        }
+
+        assertEquals(listOf<Int?>(1), emitted)
+        assertSliderState("1 of 10")
+    }
+
+    /** Review R3-002: a tap with sub-slop jitter at stop 1 still rates the empty slider 1. */
+    @Test
+    fun jitterTapFromEmpty_atFirstStop_sets1() {
+        showSlider(null)
+        val y = sliderCenterY()
+
+        composeTestRule.onNodeWithTag(HOST).performTouchInput {
+            down(Offset(0f, y))
+            moveBy(Offset(2f, 2f))
+            up()
+        }
+
+        assertEquals(listOf<Int?>(1), emitted)
+        assertSliderState("1 of 10")
+    }
+
+    /** A vertical swipe on the empty slider is not a tap, even with no scroll container around it. */
+    @Test
+    fun verticalSwipeOnTheEmptySlider_setsNoRating() {
+        showSlider(null)
+        val y = sliderCenterY()
+
+        composeTestRule.onNodeWithTag(HOST).performTouchInput {
+            val start = Offset(width / 2f, y)
+            swipe(start, start + Offset(0f, 300f))
+        }
+
+        assertTrue("emitted $emitted", emitted.isEmpty())
+        assertSliderState(RatingText.NOT_RATED)
+    }
+
     @Test
     fun clear_emptiesTheRatingAndFocusesTheSlider() {
         showSlider(7)
@@ -286,5 +467,6 @@ class RatingSliderTest {
 
     private companion object {
         const val HOST = "rating_slider_host"
+        const val SCROLL_HOST = "rating_slider_scroll_host"
     }
 }

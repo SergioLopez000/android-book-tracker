@@ -31,6 +31,7 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.librosleidos.di.AppContainer
 import com.librosleidos.domain.model.Book
+import com.librosleidos.domain.model.EntryStatus
 import com.librosleidos.domain.model.ListKind
 import com.librosleidos.domain.model.Movie
 import com.librosleidos.ui.account.DeleteAccountRoute
@@ -61,6 +62,10 @@ import com.librosleidos.ui.movies.MovieListRoute
 import com.librosleidos.ui.movies.MovieListViewModel
 import com.librosleidos.ui.navigation.Section
 import com.librosleidos.ui.navigation.SectionBar
+import com.librosleidos.ui.stats.StatsCopy
+import com.librosleidos.ui.stats.StatsRoute
+import com.librosleidos.ui.stats.StatsTags
+import com.librosleidos.ui.stats.StatsViewModel
 import com.librosleidos.ui.theme.RinconDeLecturaTheme
 
 /**
@@ -94,7 +99,8 @@ class MainActivity : ComponentActivity() {
                     topBar = {
                         SearchTopBar(
                             title = searchHost.title ?: stringResource(R.string.app_name),
-                            spec = searchHost.current
+                            spec = searchHost.current,
+                            action = searchHost.action
                         )
                     }
                 ) { contentPadding ->
@@ -144,6 +150,12 @@ private object ListRoutes {
     const val ARG_MOVIE_ID = "movieId"
 }
 
+// Route names of the statistics destinations (reading-stats D7): not sections, so no bottom bar.
+private object StatsRoutes {
+    const val BOOKS = "stats/books"
+    const val MOVIES = "stats/movies"
+}
+
 private const val ROUTE_LIST = "list"
 private const val ROUTE_EDIT = "edit"
 private const val ARG_BOOK_ID = "bookId"
@@ -154,18 +166,53 @@ private object MovieRoutes {
     const val ARG_MOVIE_ID = "movieId"
 }
 
-// A null movieId is add mode, like editRoute.
-private fun movieEditRoute(movieId: String?): String = if (movieId ==
-    null
-) {
-    MovieRoutes.EDIT
-} else {
-    "${MovieRoutes.EDIT}?${MovieRoutes.ARG_MOVIE_ID}=$movieId"
+// Boolean arguments of the personal edit routes (want-to-read D12): a new entry starts as want to
+// read/watch, or a loaded wishlist entry opens as finished. Booleans only, so no status text is parsed.
+private object StatusArgs {
+    const val WISHLIST = "wishlist"
+    const val FINISH = "finish"
+
+    /** The query placeholders appended to a personal edit route pattern. */
+    const val PATTERN = "&$WISHLIST={$WISHLIST}&$FINISH={$FINISH}"
+
+    val arguments = listOf(
+        navArgument(WISHLIST) {
+            type = NavType.BoolType
+            defaultValue = false
+        },
+        navArgument(FINISH) {
+            type = NavType.BoolType
+            defaultValue = false
+        }
+    )
+
+    /** [base] with the given id and only the arguments that are true (no arguments: "edit"). */
+    fun route(
+        base: String,
+        idArg: String,
+        id: String?,
+        wishlist: Boolean,
+        finish: Boolean
+    ): String {
+        val params = listOfNotNull(
+            id?.let { "$idArg=$it" },
+            "$WISHLIST=true".takeIf { wishlist },
+            "$FINISH=true".takeIf { finish }
+        )
+        return if (params.isEmpty()) base else "$base?" + params.joinToString("&")
+    }
 }
 
+// A null movieId is add mode, like editRoute; wishlist and finish follow StatusArgs.
+private fun movieEditRoute(
+    movieId: String?,
+    wishlist: Boolean = false,
+    finish: Boolean = false
+): String = StatusArgs.route(MovieRoutes.EDIT, MovieRoutes.ARG_MOVIE_ID, movieId, wishlist, finish)
+
 // A null bookId means add mode (design D11: nullable StringType argument).
-private fun editRoute(bookId: String?): String =
-    if (bookId == null) ROUTE_EDIT else "$ROUTE_EDIT?$ARG_BOOK_ID=$bookId"
+private fun editRoute(bookId: String?, wishlist: Boolean = false, finish: Boolean = false): String =
+    StatusArgs.route(ROUTE_EDIT, ARG_BOOK_ID, bookId, wishlist, finish)
 
 // Edit inside a list: lists/{listId}/edit with the same optional bookId argument.
 private fun listEditRoute(listId: String, bookId: String?): String =
@@ -258,9 +305,15 @@ private fun LibrosLeidosDestinations(
                 BookListRoute(
                     viewModel = viewModel,
                     searchHost = searchHost,
-                    onAddRequested = { navController.navigate(editRoute(null)) },
+                    onAddRequested = { tab ->
+                        navController.navigate(
+                            editRoute(null, wishlist = tab == EntryStatus.WISHLIST)
+                        )
+                    },
                     onBookClicked = { id -> navController.navigate(editRoute(id)) },
-                    modifier = Modifier.weight(1f)
+                    onStatsRequested = { navController.navigate(StatsRoutes.BOOKS) },
+                    modifier = Modifier.weight(1f),
+                    onMarkFinished = { id -> navController.navigate(editRoute(id, finish = true)) }
                 )
             }
         }
@@ -272,24 +325,65 @@ private fun LibrosLeidosDestinations(
                 MovieListRoute(
                     viewModel = viewModel,
                     searchHost = searchHost,
-                    onAddRequested = { navController.navigate(movieEditRoute(null)) },
+                    onAddRequested = { tab ->
+                        navController.navigate(
+                            movieEditRoute(null, wishlist = tab == EntryStatus.WISHLIST)
+                        )
+                    },
                     onMovieClicked = { id -> navController.navigate(movieEditRoute(id)) },
-                    modifier = Modifier.weight(1f)
+                    onStatsRequested = { navController.navigate(StatsRoutes.MOVIES) },
+                    modifier = Modifier.weight(1f),
+                    onMarkFinished = { id ->
+                        navController.navigate(movieEditRoute(id, finish = true))
+                    }
                 )
             }
         }
+        composable(StatsRoutes.BOOKS) {
+            val copy = StatsCopy.BOOKS
+            SectionTitle(searchHost, copy.title)
+            StatsRoute(
+                viewModel = viewModel<StatsViewModel<Book>>(
+                    factory = appContainer.bookStatsViewModelFactory()
+                ),
+                copy = copy,
+                tags = StatsTags.BOOKS,
+                onBack = { navController.popBackStack() }
+            )
+        }
+        composable(StatsRoutes.MOVIES) {
+            val copy = StatsCopy.MOVIES
+            SectionTitle(searchHost, copy.title)
+            StatsRoute(
+                viewModel = viewModel<StatsViewModel<Movie>>(
+                    factory = appContainer.movieStatsViewModelFactory()
+                ),
+                copy = copy,
+                tags = StatsTags.MOVIES,
+                onBack = { navController.popBackStack() }
+            )
+        }
         composable(
-            route = "${MovieRoutes.EDIT}?${MovieRoutes.ARG_MOVIE_ID}={${MovieRoutes.ARG_MOVIE_ID}}",
+            route =
+                "${MovieRoutes.EDIT}?${MovieRoutes.ARG_MOVIE_ID}={${MovieRoutes.ARG_MOVIE_ID}}" +
+                    StatusArgs.PATTERN,
             arguments = listOf(
                 navArgument(MovieRoutes.ARG_MOVIE_ID) {
                     type = NavType.StringType
                     nullable = true
                 }
-            )
+            ) + StatusArgs.arguments
         ) { backStackEntry ->
-            val movieId = backStackEntry.arguments?.getString(MovieRoutes.ARG_MOVIE_ID)
+            val args = backStackEntry.arguments
+            val movieId = args?.getString(MovieRoutes.ARG_MOVIE_ID)
             MovieEditRoute(
-                viewModel = viewModel(factory = appContainer.movieEditViewModelFactory(movieId)),
+                viewModel = viewModel(
+                    factory = appContainer.movieEditViewModelFactory(
+                        movieId,
+                        wishlist = args?.getBoolean(StatusArgs.WISHLIST) == true,
+                        finish = args?.getBoolean(StatusArgs.FINISH) == true
+                    )
+                ),
                 onSaveCompleted = { navController.popBackStack() },
                 onCancelRequested = { navController.popBackStack() },
                 searchHost = searchHost,
@@ -426,18 +520,23 @@ private fun LibrosLeidosDestinations(
             )
         }
         composable(
-            route = "$ROUTE_EDIT?$ARG_BOOK_ID={$ARG_BOOK_ID}",
+            route = "$ROUTE_EDIT?$ARG_BOOK_ID={$ARG_BOOK_ID}" + StatusArgs.PATTERN,
             arguments = listOf(
                 navArgument(ARG_BOOK_ID) {
                     type = NavType.StringType
                     nullable = true
                 }
-            )
+            ) + StatusArgs.arguments
         ) { backStackEntry ->
-            val bookId = backStackEntry.arguments?.getString(ARG_BOOK_ID)
+            val args = backStackEntry.arguments
+            val bookId = args?.getString(ARG_BOOK_ID)
             BookEditRoute(
                 viewModel = viewModel<BookEditViewModel>(
-                    factory = appContainer.bookEditViewModelFactory(bookId)
+                    factory = appContainer.bookEditViewModelFactory(
+                        bookId,
+                        wishlist = args?.getBoolean(StatusArgs.WISHLIST) == true,
+                        finish = args?.getBoolean(StatusArgs.FINISH) == true
+                    )
                 ),
                 onSaveCompleted = { navController.popBackStack() },
                 onCancelRequested = { navController.popBackStack() }

@@ -1,10 +1,15 @@
 package com.librosleidos.data.firebase
 
+import com.google.firebase.Timestamp
 import com.librosleidos.domain.model.Book
+import com.librosleidos.domain.model.EntryStatus
 import com.librosleidos.domain.model.Rating
+import java.time.Instant
 import java.time.LocalDate
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertThrows
 import org.junit.Test
 
@@ -67,7 +72,7 @@ class BookMapperTest {
         )
         assertEquals(marker, fields["updatedAt"])
         assertEquals("Frank Herbert", fields["author"])
-        assertEquals(dune.dateFinished.toEpochDay(), fields["dateFinishedEpochDay"])
+        assertEquals(dune.dateFinished?.toEpochDay(), fields["dateFinishedEpochDay"])
     }
 
     @Test
@@ -172,5 +177,180 @@ class BookMapperTest {
         val wrongType = dune.toDto().toFields(updatedAt = Any()) + ("rating" to "five")
 
         assertNull(wrongType.toBookDto())
+    }
+
+    // want-to-read slice 4a (design D6, D7, D8; cloud-book-sync "Stored Entry Status",
+    // "Stored Date Added", "Reading the Entry Status", "No Status Migration"; S11, S12, S15).
+
+    private val kindred = Book(
+        id = "id-3",
+        title = "Kindred",
+        author = "Octavia E. Butler",
+        coverUrl = null,
+        rating = null,
+        review = "",
+        dateFinished = null,
+        status = EntryStatus.WISHLIST
+    )
+    private val addedAt = Instant.parse("2026-03-01T10:00:00.123456Z")
+    private val wishlistDocument = mapOf<String, Any?>(
+        "title" to "Kindred",
+        "author" to "Octavia E. Butler",
+        "coverUrl" to null,
+        "status" to "wishlist",
+        "addedAt" to Timestamp(addedAt.epochSecond, addedAt.nano),
+        "updatedAt" to "server-time"
+    )
+
+    @Test
+    fun `an unstamped wishlist book is written with the marker as its date added`() {
+        val marker = Any()
+
+        val fields = kindred.toDto().toFields(updatedAt = marker)
+
+        assertEquals(
+            setOf("title", "author", "coverUrl", "status", "addedAt", "updatedAt"),
+            fields.keys
+        )
+        assertEquals("Kindred", fields["title"])
+        assertEquals("Octavia E. Butler", fields["author"])
+        assertNull(fields["coverUrl"])
+        assertEquals("wishlist", fields["status"])
+        assertSame(marker, fields["addedAt"])
+        assertSame(marker, fields["updatedAt"])
+    }
+
+    @Test
+    fun `a stamped wishlist book writes back its date added as a timestamp`() {
+        val marker = Any()
+
+        val fields = kindred.copy(addedAt = addedAt).toDto().toFields(updatedAt = marker)
+
+        assertEquals(
+            setOf("title", "author", "coverUrl", "status", "addedAt", "updatedAt"),
+            fields.keys
+        )
+        assertEquals(Timestamp(addedAt.epochSecond, addedAt.nano), fields["addedAt"])
+        assertEquals(addedAt, (fields["addedAt"] as Timestamp).toInstant())
+        assertSame(marker, fields["updatedAt"])
+    }
+
+    @Test
+    fun `a finished book is written without status or date added`() {
+        val fields = dune.toDto().toFields(updatedAt = Any())
+
+        assertFalse(fields.containsKey("status"))
+        assertFalse(fields.containsKey("addedAt"))
+    }
+
+    @Test
+    fun `a stored wishlist timestamp reads as the instant the book was added`() {
+        val book = wishlistDocument.toBookDto()!!.toDomain("id-3")
+
+        assertEquals(kindred.copy(addedAt = addedAt), book)
+    }
+
+    @Test
+    fun `a stored wishlist book without a valid date added is kept as not yet stamped`() {
+        val stored = listOf(
+            wishlistDocument - "addedAt",
+            wishlistDocument + ("addedAt" to null),
+            wishlistDocument + ("addedAt" to "2026-03-01"),
+            wishlistDocument + ("addedAt" to 1L)
+        )
+
+        stored.forEach { document ->
+            assertEquals("$document", kindred, document.toBookDto()?.toDomain("id-3"))
+        }
+    }
+
+    @Test
+    fun `a stored finished status reads as finished and ignores a date added`() {
+        val stored = dune.toDto().toFields(updatedAt = "server-time")
+        val withAddedAt = stored + ("addedAt" to Timestamp(addedAt.epochSecond, addedAt.nano))
+
+        assertEquals(dune, (stored + ("status" to "finished")).toBookDto()?.toDomain("id-1"))
+        assertEquals(dune, withAddedAt.toBookDto()?.toDomain("id-1"))
+    }
+
+    @Test
+    fun `a stored book with an unknown status is skipped`() {
+        val stored = dune.toDto().toFields(updatedAt = "server-time")
+
+        listOf<Any>("reading", "WISHLIST", "", 1L).forEach { status ->
+            assertNull("status $status", (stored + ("status" to status)).toBookDto())
+            assertNull("status $status", (wishlistDocument + ("status" to status)).toBookDto())
+        }
+    }
+
+    @Test
+    fun `a stored wishlist book carrying a rating, a review or a date is skipped`() {
+        listOf<Pair<String, Any>>(
+            "rating" to 7L,
+            "review" to "Great",
+            "review" to "",
+            "dateFinishedEpochDay" to 19000L
+        ).forEach { field ->
+            assertNull("$field", (wishlistDocument + field).toBookDto())
+        }
+    }
+
+    @Test
+    fun `a stored finished book without its date or review is skipped`() {
+        val stored = dune.toDto().toFields(updatedAt = "server-time")
+
+        assertNull((stored - "dateFinishedEpochDay").toBookDto())
+        assertNull((stored - "review").toBookDto())
+        assertNull((stored + ("status" to "finished") - "dateFinishedEpochDay").toBookDto())
+    }
+
+    @Test
+    fun `a status of another type or case is skipped`() {
+        val stored = dune.toDto().toFields(updatedAt = "server-time")
+
+        listOf<Any>(true, "Finished").forEach { status ->
+            assertNull("status $status", (stored + ("status" to status)).toBookDto())
+        }
+    }
+
+    @Test
+    fun `a pending marker or a nanosecond timestamp as date added`() {
+        val pendingMarker = Any()
+        val nanos = Instant.parse("2026-03-01T10:00:00.123456789Z")
+        val stamped = wishlistDocument + ("addedAt" to Timestamp(nanos.epochSecond, nanos.nano))
+
+        assertEquals(
+            kindred,
+            (wishlistDocument + ("addedAt" to pendingMarker)).toBookDto()?.toDomain("id-3")
+        )
+        assertEquals(kindred.copy(addedAt = nanos), stamped.toBookDto()?.toDomain("id-3"))
+    }
+
+    // Accepted behaviour: the rules never let such a document be written, and the next
+    // save rewrites it without the key.
+    @Test
+    fun `a stored wishlist book with an explicit null rating, review or date is read as unrated`() {
+        listOf("rating", "review", "dateFinishedEpochDay").forEach { key ->
+            assertEquals(
+                key,
+                kindred.copy(addedAt = addedAt),
+                (wishlistDocument + (key to null)).toBookDto()?.toDomain("id-3")
+            )
+        }
+    }
+
+    @Test
+    fun `both statuses survive the round trip, date added to the microsecond`() {
+        val marker = Any()
+        val books = listOf(
+            dune,
+            dune.copy(rating = null, coverUrl = null),
+            kindred.copy(addedAt = addedAt)
+        )
+
+        books.forEach { book ->
+            val stored = book.toDto().toFields(updatedAt = marker)
+            assertEquals(book, stored.toBookDto()?.toDomain(book.id))
+        }
     }
 }

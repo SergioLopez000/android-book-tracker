@@ -1,14 +1,18 @@
 package com.librosleidos.data.firebase
 
+import com.google.firebase.Timestamp
 import com.librosleidos.domain.model.BookSort
+import com.librosleidos.domain.model.EntryStatus
 import com.librosleidos.domain.model.Movie
 import com.librosleidos.domain.model.Rating
+import java.time.Instant
 import java.time.LocalDate
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertThrows
 import org.junit.Test
 
@@ -195,4 +199,254 @@ class MovieMapperTest {
                 repository.observe(BookSort.DATE_FINISHED_DESC, null, null).first()
             )
         }
+
+    private val poster = "https://image.tmdb.org/t/p/w185/abc_1-2.jpg"
+
+    @Test
+    fun `a poster url round trips and is written unchanged under posterUrl`() {
+        val movie = pastLives.copy(posterUrl = poster)
+
+        assertEquals(poster, stored(movie)["posterUrl"])
+        assertEquals(movie, stored(movie).toMovieDto()!!.toDomain("m-1"))
+        assertEquals(
+            movie,
+            MovieCodec.decode(MovieCodec.encode(movie.toDto(), "x"))!!.toDomain("m-1")
+        )
+        assertEquals(poster, movie.copy(title = "Other").posterUrl)
+    }
+
+    @Test
+    fun `a movie without a poster has no posterUrl key and reads as null`() {
+        val fields = stored()
+
+        assertFalse(fields.containsKey("posterUrl"))
+        assertEquals(
+            setOf(
+                "title",
+                "director",
+                "year",
+                "rating",
+                "review",
+                "dateWatchedEpochDay",
+                "updatedAt"
+            ),
+            fields.keys
+        )
+        assertNull(fields.toMovieDto()!!.toDomain("m-1").posterUrl)
+        assertNull((fields + ("posterUrl" to null)).toMovieDto()!!.toDomain("m-1").posterUrl)
+    }
+
+    @Test
+    fun `a stored poster that is not a valid tmdb url is dropped and the movie still loads`() {
+        val invalid = listOf(
+            42L,
+            true,
+            "",
+            "http://image.tmdb.org/t/p/w185/a.jpg",
+            "https://evil.example/t/p/w185/a.jpg",
+            "https://image.tmdb.org.evil.example/t/p/a.jpg",
+            "https://image.tmdb.org@evil.example/t/p/a.jpg",
+            "https://image.tmdb.org/t/p/a.jpg?x=1",
+            "https://image.tmdb.org/t/p/a b.jpg",
+            "https://image.tmdb.org/t/p/" + "a".repeat(300)
+        )
+        for (value in invalid) {
+            val movie = (stored() + ("posterUrl" to value)).toMovieDto()!!.toDomain("m-1")
+            assertNull("$value", movie.posterUrl)
+            assertEquals(pastLives, movie)
+        }
+        val max = "https://image.tmdb.org/t/p/" + "a".repeat(300 - 27)
+        assertEquals(max, (stored() + ("posterUrl" to max)).toMovieDto()!!.posterUrl)
+    }
+
+    @Test
+    fun `the movie repository keeps the poster on save and observe`() = runTest {
+        val remote = FakeEntriesRemote<MovieDto>()
+        val repository = FirestoreMovieRepository(remote, "lists/l/movies")
+        val movie = pastLives.copy(posterUrl = poster)
+
+        repository.save(movie)
+
+        assertEquals(poster, remote.stored("lists/l/movies", "m-1")!!.posterUrl)
+        assertEquals(
+            listOf(movie),
+            repository.observe(BookSort.DATE_FINISHED_DESC, null, null).first()
+        )
+    }
+
+    // want-to-read slice 4b (design D6, D7, D8; cloud-book-sync "Stored Movie Fields",
+    // "Stored Date Added", "Reading the Entry Status", "No Status Migration"; S11, S12, S15).
+
+    private val aftersun = Movie(
+        id = "m-2",
+        title = "Aftersun",
+        director = "Charlotte Wells",
+        year = 2022,
+        rating = null,
+        review = "",
+        dateWatched = null,
+        posterUrl = poster,
+        status = EntryStatus.WISHLIST
+    )
+    private val addedAt = Instant.parse("2026-03-01T10:00:00.123456Z")
+    private val wishlistDocument = mapOf<String, Any?>(
+        "title" to "Aftersun",
+        "director" to "Charlotte Wells",
+        "year" to 2022L,
+        "posterUrl" to poster,
+        "status" to "wishlist",
+        "addedAt" to Timestamp(addedAt.epochSecond, addedAt.nano),
+        "updatedAt" to "server-time"
+    )
+
+    @Test
+    fun `an unstamped wishlist movie is written with the marker as its date added`() {
+        val marker = Any()
+
+        val fields = aftersun.toDto().toFields(updatedAt = marker)
+
+        assertEquals(
+            setOf("title", "director", "year", "posterUrl", "status", "addedAt", "updatedAt"),
+            fields.keys
+        )
+        assertEquals("Aftersun", fields["title"])
+        assertEquals("Charlotte Wells", fields["director"])
+        assertEquals(2022L, fields["year"])
+        assertEquals(poster, fields["posterUrl"])
+        assertEquals("wishlist", fields["status"])
+        assertSame(marker, fields["addedAt"])
+        assertSame(marker, fields["updatedAt"])
+    }
+
+    @Test
+    fun `a wishlist movie without year or poster has neither key`() {
+        val fields = aftersun.copy(year = null, posterUrl = null).toDto().toFields(updatedAt = "x")
+
+        assertEquals(setOf("title", "director", "status", "addedAt", "updatedAt"), fields.keys)
+    }
+
+    @Test
+    fun `a stamped wishlist movie writes back its date added as a timestamp`() {
+        val marker = Any()
+
+        val fields = aftersun.copy(addedAt = addedAt).toDto().toFields(updatedAt = marker)
+
+        assertEquals(
+            setOf("title", "director", "year", "posterUrl", "status", "addedAt", "updatedAt"),
+            fields.keys
+        )
+        assertEquals(Timestamp(addedAt.epochSecond, addedAt.nano), fields["addedAt"])
+        assertEquals(addedAt, (fields["addedAt"] as Timestamp).toInstant())
+        assertSame(marker, fields["updatedAt"])
+    }
+
+    @Test
+    fun `a finished movie is written without status or date added`() {
+        val fields = stored(pastLives.copy(posterUrl = poster))
+
+        assertFalse(fields.containsKey("status"))
+        assertFalse(fields.containsKey("addedAt"))
+    }
+
+    @Test
+    fun `a stored wishlist timestamp reads as the instant the movie was added`() {
+        val movie = wishlistDocument.toMovieDto()!!.toDomain("m-2")
+
+        assertEquals(aftersun.copy(addedAt = addedAt), movie)
+    }
+
+    @Test
+    fun `a stored wishlist movie without a valid date added is kept as not yet stamped`() {
+        val stored = listOf(
+            wishlistDocument - "addedAt",
+            wishlistDocument + ("addedAt" to null),
+            wishlistDocument + ("addedAt" to "2026-03-01"),
+            wishlistDocument + ("addedAt" to 1L),
+            wishlistDocument + ("addedAt" to Any())
+        )
+
+        stored.forEach { document ->
+            assertEquals("$document", aftersun, document.toMovieDto()?.toDomain("m-2"))
+        }
+    }
+
+    @Test
+    fun `a stored wishlist poster that is not a valid tmdb url reads as unset`() {
+        listOf<Any>(42L, "", "http://image.tmdb.org/t/p/w185/a.jpg").forEach { value ->
+            assertEquals(
+                "$value",
+                aftersun.copy(addedAt = addedAt, posterUrl = null),
+                (wishlistDocument + ("posterUrl" to value)).toMovieDto()?.toDomain("m-2")
+            )
+        }
+    }
+
+    @Test
+    fun `a stored finished status reads as finished and ignores a date added`() {
+        val withAddedAt = stored() + ("addedAt" to Timestamp(addedAt.epochSecond, addedAt.nano))
+
+        assertEquals(pastLives, (stored() + ("status" to "finished")).toMovieDto()?.toDomain("m-1"))
+        assertEquals(pastLives, withAddedAt.toMovieDto()?.toDomain("m-1"))
+    }
+
+    @Test
+    fun `a stored movie with an unknown status is skipped`() {
+        listOf<Any>("reading", "WISHLIST", "Finished", "", 1L, true).forEach { status ->
+            assertNull("status $status", (stored() + ("status" to status)).toMovieDto())
+            assertNull("status $status", (wishlistDocument + ("status" to status)).toMovieDto())
+        }
+    }
+
+    @Test
+    fun `a stored wishlist movie carrying a rating, a review or a date is skipped`() {
+        listOf<Pair<String, Any>>(
+            "rating" to 7L,
+            "review" to "Great",
+            "review" to "",
+            "dateWatchedEpochDay" to 19000L
+        ).forEach { field ->
+            assertNull("$field", (wishlistDocument + field).toMovieDto())
+        }
+    }
+
+    @Test
+    fun `a stored wishlist movie with a wrongly typed field is skipped`() {
+        assertNull((wishlistDocument + ("year" to "2022")).toMovieDto())
+        assertNull((wishlistDocument - "title").toMovieDto())
+        assertNull((wishlistDocument - "director").toMovieDto())
+    }
+
+    @Test
+    fun `a stored finished movie without its date or review is skipped`() {
+        assertNull((stored() + ("status" to "finished") - "dateWatchedEpochDay").toMovieDto())
+        assertNull((stored() + ("status" to "finished") - "review").toMovieDto())
+    }
+
+    // Accepted behaviour, as for books: the rules never let such a document be written, and
+    // the next save rewrites it without the key.
+    @Test
+    fun `a wishlist movie with an explicit null rating, review or date reads as unrated`() {
+        listOf("rating", "review", "dateWatchedEpochDay").forEach { key ->
+            assertEquals(
+                key,
+                aftersun.copy(addedAt = addedAt),
+                (wishlistDocument + (key to null)).toMovieDto()?.toDomain("m-2")
+            )
+        }
+    }
+
+    @Test
+    fun `both statuses survive the round trip, date added to the microsecond`() {
+        val movies = listOf(
+            pastLives,
+            pastLives.copy(posterUrl = poster, year = null, rating = null),
+            aftersun.copy(addedAt = addedAt),
+            aftersun.copy(addedAt = addedAt, year = null, posterUrl = null)
+        )
+
+        movies.forEach { movie ->
+            val fields = MovieCodec.encode(movie.toDto(), updatedAt = Any())
+            assertEquals(movie, MovieCodec.decode(fields)?.toDomain(movie.id))
+        }
+    }
 }

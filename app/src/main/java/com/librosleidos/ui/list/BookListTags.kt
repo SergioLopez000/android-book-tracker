@@ -2,6 +2,7 @@ package com.librosleidos.ui.list
 
 import com.librosleidos.domain.model.BookSort
 import com.librosleidos.domain.model.DateRangeFilter
+import com.librosleidos.domain.model.EntryStatus
 import com.librosleidos.domain.model.MinRatingFilter
 import com.librosleidos.ui.components.SearchTags
 
@@ -22,9 +23,12 @@ object BookListTags {
     const val FILTER_EMPTY = "book_list_filter_empty"
     const val COUNT = "book_list_count"
     const val SEARCH_BUTTON = "book_list_search_button"
+    const val STATS_BUTTON = "book_list_stats_button"
     const val SEARCH_FIELD = "book_list_search_field"
     const val SEARCH_CLOSE_BUTTON = "book_list_search_close_button"
     const val SEARCH_EMPTY = "book_list_search_empty"
+    const val TAB_FINISHED = "book_list_tab_finished"
+    const val TAB_WISHLIST = "book_list_tab_wishlist"
 
     /** The top-bar search tags of My books (design D11). */
     val SEARCH = SearchTags(
@@ -45,4 +49,10 @@ object BookListTags {
     fun removeButton(id: String): String = "book_list_remove_button_$id"
 
     fun ratingBadge(id: String): String = "book_list_rating_badge_$id"
+
+    /** The tab of [status] (want-to-read D13). */
+    fun tab(status: EntryStatus): String = "book_list_tab_${status.name.lowercase()}"
+
+    /** The "Mark as read" action of a wishlist row (want-to-read D13). */
+    fun markFinishedButton(id: String): String = "book_list_mark_finished_button_$id"
 }

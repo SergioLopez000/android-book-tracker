@@ -6,7 +6,7 @@ context: |
   App (root, module :app): Kotlin 2.4.21, AGP 9.1.1 (built-in Kotlin), JDK 17, Jetpack Compose (Material3, BOM 2026.08.00), Firebase (BoM 35.2.0: Auth, Firestore, App Check with Play Integrity in release and the debug provider in debug/e2e; Credential Manager for Google sign-in), Coil 3.
   Firebase config: the committed app/google-services.json is an inert placeholder; the real file goes in app/src/{debug,release}/ and is git-ignored. Rules, indexes and emulator config live in firebase/ and firebase.json (project rincon-de-lectura-b22af).
   Hexagonal architecture (ports and adapters): domain/{model,port,usecase}, data/{firebase,remote}, ui/*, di.
-  Remote metadata: Open Library with Google Books fallback (optional API key in local.properties).
+  Remote metadata: Open Library with Google Books fallback through the searchBookMetadata callable (server-side key); movies through the searchMovieMetadata callable (TMDB). The app holds no provider key.
   Tests: JUnit4 + Robolectric + Compose UI test + Turbine + coroutines-test under app/src/test; Firestore rules tests (node --test + @firebase/rules-unit-testing) under firebase/tests, run against the emulator.
 
 strict_tdd: true
