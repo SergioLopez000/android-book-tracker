@@ -10,6 +10,20 @@ const {
   KILLSWITCH_SERVICE_ACCOUNT,
 } = require("../../src/options");
 const config = require("../../src/config");
+const { RESET_VALUE } = require("firebase-functions/v1");
+
+// "No secrets bound" in the deploy manifest: firebase-functions <= 7.4.0 leaves
+// secretEnvironmentVariables undefined; >= 7.4.1 sets it to RESET_VALUE (a
+// ResetValue that serializes to null, i.e. reset to platform default = none).
+// Anything else, in particular an array of secrets, must fail.
+function assertNoSecretsBound(value) {
+  if (value === undefined) return;
+  assert.ok(
+    value instanceof RESET_VALUE.constructor,
+    `expected no secrets (undefined or RESET_VALUE), got ${JSON.stringify(value)}`,
+  );
+  assert.equal(value.toJSON(), null);
+}
 
 test("killSwitchOptions pin topic, region, maxInstances 1, retry, dedicated service account and NO secrets", () => {
   assert.equal(KILLSWITCH_TOPIC, "billing-budget-alerts");
@@ -46,7 +60,7 @@ test("index exports disableBillingOnBudget as a 2nd-gen Pub/Sub trigger with ret
   assert.deepEqual(endpoint.region, ["europe-southwest1"]);
   assert.equal(endpoint.maxInstances, 1);
   assert.equal(endpoint.serviceAccountEmail, "billing-killswitch@");
-  assert.equal(endpoint.secretEnvironmentVariables, undefined);
+  assertNoSecretsBound(endpoint.secretEnvironmentVariables);
   assert.equal(endpoint.eventTrigger.eventType, "google.cloud.pubsub.topic.v1.messagePublished");
   assert.deepEqual(endpoint.eventTrigger.eventFilters, { topic: "billing-budget-alerts" });
   assert.equal(endpoint.eventTrigger.retry, true);
