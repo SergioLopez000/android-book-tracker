@@ -4,7 +4,7 @@ evidence_revision: dev 1139b35c (slices 1a–10 merged; last slice #257)
 verdict: pass_with_warnings
 blockers: 0
 critical_findings: 0
-requirements: 35/35 added or modified (25 added, 10 modified, 0 removed)
+requirements: 35/35 added or modified (26 added, 9 modified, 0 removed)
 scenarios: 163/163
 test_command: ./gradlew :app:testDebugUnitTest; firebase rules suite under the emulator; scripts/run-firestore-adapter-it.sh; cd e2e && npm run test:unit (CI unit-tests, rules-tests, e2e-tests on every slice PR #239–#257)
 test_exit_code: 0 in CI on every slice PR (after the fixes recorded below)
@@ -59,7 +59,7 @@ U1 (rules deploy to dev before slice 9) was ticked at archive with a note: `fire
 - Firestore rules (emulator, `npm test` in `firebase/`): 436/436 after 1a (RED 7/49), 478/478 after 1b (RED 12/100), 481/481 after 4a (`wishlistBookEncoding.test.js`). Non-vacuity: a relaxed 1a copy failed the 2 expected cases; relaxed 1b copies (any timestamp, optional `addedAt`) failed 6 and 3 cases. Copies not committed. CI `rules-tests` green on every later PR.
 - Adapter ITs (`scripts/run-firestore-adapter-it.sh`, local only, against the deployed 1a/1b rules): 20/20 on 4b and on 5. The offline create-then-edit re-stamp is asserted (later `addedAt`) since slice 5 (L13).
 - e2e unit (`cd e2e && npm run test:unit`): 48/48 on #257. `npm run typecheck` exit 0.
-- CI: green on every slice PR. Three e2e failures were fixed before merge: #246 (first book row below the bottom bar on 320x640, fixed in 9a4b8916), #253 (a scroll starting on the empty `RatingSlider` rated it, fixed in 21087185 and refined in #254), #256 (`reveal()` stopped after one swipe, fixed in db1beedc), #257 (`rowTitles` strict selector, fixed before merge). CI rerun green each time, including `wantToRead.e2e.ts` on #257.
+- CI: green on every slice PR. Four e2e failures were fixed before merge: #246 (first book row below the bottom bar on 320x640, fixed in 9a4b8916), #253 (a scroll starting on the empty `RatingSlider` rated it, fixed in 21087185 and refined in #254), #256 (`reveal()` stopped after one swipe, fixed in db1beedc), #257 (`rowTitles` strict selector, fixed before merge). CI rerun green each time, including `wantToRead.e2e.ts` on #257.
 - Manual: **not done** (U2 pending).
 
 **Coverage**: not measured in this verification.

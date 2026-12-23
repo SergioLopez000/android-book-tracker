@@ -62,7 +62,7 @@ Counts are requirements / scenarios, before -> after.
 | `shared-book-lists` | Modified | 1 ADDED (Only Finished Entries in Lists); 12/49 -> 13/54 |
 | `e2e-testing` | Modified | 2 ADDED (Want-to-Read Tags and Page Objects, Want-to-Read Flow); 12/42 -> 14/50 |
 
-Totals: 25 ADDED, 10 MODIFIED, 0 REMOVED. No spec was created or deleted.
+Totals: 26 ADDED, 9 MODIFIED, 0 REMOVED. No spec was created or deleted.
 
 Merge rules applied:
 - MODIFIED requirements were replaced in place, and their "(Previously: ...)" notes were dropped. This includes the older notes inside the replaced blocks: `book-entry` Add Book Manually, `movie-library` List Movies, `firestore-security-rules` Movie Data Validation and Emulator Rules Tests.
